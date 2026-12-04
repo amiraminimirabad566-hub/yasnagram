@@ -270,8 +270,9 @@ export async function installSocialFeatures(app, pool, requireUser) {
         SELECT p.id,p.body,p.created_at,u.username,pr.display_name,
           (SELECT count(*)::int FROM likes l WHERE l.post_id=p.id) likes_count
         FROM posts p JOIN users u ON u.id=p.user_id JOIN profiles pr ON pr.user_id=u.id
-        WHERE p.status='published' AND p.visibility='public' AND u.is_active=true
+        WHERE p.status='published' AND p.visibility='public' AND u.is_active=true AND pr.is_private=false
           AND NOT EXISTS(SELECT 1 FROM blocks b WHERE b.blocker_id=$1 AND b.blocked_id=u.id)
+          AND NOT EXISTS(SELECT 1 FROM blocks b WHERE b.blocker_id=u.id AND b.blocked_id=$1)
           AND NOT EXISTS(SELECT 1 FROM blocks b WHERE b.blocker_id=u.id AND b.blocked_id=$1)
         ORDER BY likes_count DESC,p.created_at DESC LIMIT 60
       `, [me]);
