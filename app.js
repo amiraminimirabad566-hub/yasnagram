@@ -40,7 +40,7 @@ async function authRequest(path,payload){
 }
 function setUser(user){
   state.user=user||null;
-  if(user){state.profile={name:user.displayName||user.username,bio:user.bio||""}}
+  if(user){state.profile={name:user.displayName||user.username,bio:user.bio||""}}else{state.profile={name:"کاربر مهمان",bio:"عضو تازه یسناگرام"}}
   profile();render();authView();
   $("#authOpen").textContent=user?"حساب من":"ورود / ثبت‌نام";$("#adminOpen").hidden=!(user&&user.isAdmin);
 }
@@ -88,7 +88,7 @@ $("#adminOpen")?.addEventListener("click",()=>{$("#adminDialog").showModal();loa
 document.querySelectorAll("[data-auth-mode]").forEach(b=>b.addEventListener("click",()=>authView(b.dataset.authMode)));
 $("#loginForm")?.addEventListener("submit",async e=>{e.preventDefault();const button=e.submitter;button.disabled=true;authMessage("در حال ورود...");try{const data=await authRequest("/api/auth/login",{login:$("#loginIdentity").value.trim(),password:$("#loginPassword").value});setUser(data.user);$("#loginPassword").value="";$("#authDialog").close();toast("با موفقیت وارد شدی.")}catch(err){authMessage(err.message,true)}finally{button.disabled=false}});
 $("#registerForm")?.addEventListener("submit",async e=>{e.preventDefault();const button=e.submitter;button.disabled=true;authMessage("در حال ساخت حساب...");try{const data=await authRequest("/api/auth/register",{username:$("#registerUsername").value.trim(),email:$("#registerEmail").value.trim(),password:$("#registerPassword").value});setUser(data.user);$("#registerPassword").value="";$("#authDialog").close();toast("حسابت ساخته شد.")}catch(err){authMessage(err.message,true)}finally{button.disabled=false}});
-$("#logoutButton")?.addEventListener("click",async()=>{try{await authRequest("/api/auth/logout",{});state.user=null;state.profile={name:"کاربر مهمان",bio:"عضو تازه یسناگرام"};profile();render();authView();$("#authDialog").close();toast("از حساب خارج شدی.")}catch(err){authMessage(err.message,true)}});
+$("#logoutButton")?.addEventListener("click",async()=>{try{await authRequest("/api/auth/logout",{});setUser(null);authView();$("#authDialog").close();toast("از حساب خارج شدی.")}catch(err){authMessage(err.message,true)}});
 $("#postForm")?.addEventListener("submit",async e=>{e.preventDefault();const v=$("#postInput").value.trim();if(!v)return;if(!state.user){toast("برای انتشار پست ابتدا وارد حساب شو.");$("#authDialog").showModal();authView("login");return}if(bad(v))return toast("این محتوا با قوانین ایمنی سازگار نیست.");const submit=e.submitter;submit.disabled=true;try{const response=await fetch("/api/posts",{method:"POST",credentials:"same-origin",headers:{"content-type":"application/json"},body:JSON.stringify({body:v})});const data=await response.json().catch(()=>({}));if(!response.ok)throw new Error(data.error||"انتشار پست انجام نشد.");$("#postInput").value="";$("#charCount").textContent="۰ / ۱۲۰۰";state.filter="all";if(data.status==="pending"){toast(data.message||"پست برای بررسی نگه داشته شد.");}else{await refreshServerPosts();toast("پست در یسناگرام منتشر شد.")}}catch(err){toast(err.message)}finally{submit.disabled=false}});
 $("#postInput")?.addEventListener("input",e=>$("#charCount").textContent=fa(e.target.value.length)+" / ۱۲۰۰");
 $("#searchInput")?.addEventListener("input",render);
