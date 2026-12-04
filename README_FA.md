@@ -55,6 +55,8 @@ npm run build
 | POST / DELETE | `/api/posts/:id/likes` | پسندیدن / برداشتن پسندیدن |
 | GET / POST | `/api/posts/:id/comments` | دریافت / ثبت دیدگاه |
 | POST | `/api/reports` | گزارش محتوا |
+| GET / PUT | `/api/profile` | دریافت و ویرایش نمایه |
+| GET / PUT | `/api/admin/reports` | صف و رسیدگی گزارش‌ها برای مدیر |
 | GET | `/api/health` | بررسی اتصال D1 |
 
 ## ایمنی و محتوای +۱۸
