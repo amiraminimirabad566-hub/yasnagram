@@ -4,6 +4,7 @@ import crypto from "node:crypto";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { installSocialFeatures } from "./social-routes.js";
+import { installReelFeatures } from "./reel-routes.js";
 
 const { Pool } = pg;
 const app = express();
@@ -111,4 +112,5 @@ app.get("*",(req,res)=>res.sendFile(path.join(ROOT,"dist","index.html")));
 app.use((err,req,res,next)=>{console.error("request_error",err?.message||"unknown");if(res.headersSent)return next(err);res.status(500).json({error:"خطای داخلی سرور رخ داد. کمی بعد دوباره تلاش کن."})});
 await initDb();
 await installSocialFeatures(app, pool, requireUser);
+await installReelFeatures(app, pool, requireUser);
 app.listen(PORT,"0.0.0.0",()=>console.log(`YasnaGram listening on ${PORT}`));
