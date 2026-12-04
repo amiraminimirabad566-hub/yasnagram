@@ -116,6 +116,17 @@ export async function installReelFeatures(app, pool, requireUser) {
       res.json({reels:rows});
     } catch(e) { next(e); }
   });
+  app.get("/api/admin/reels/:id/video", requireUser, async(req,res,next) => {
+    try {
+      if(!req.user.is_admin) return res.status(403).end();
+      const {rows}=await pool.query("SELECT mime_type,video_data,byte_size FROM reels WHERE id=$1 AND status='pending'",[req.params.id]);
+      if(!rows.length) return res.status(404).end();
+      res.set("Content-Type",rows[0].mime_type);
+      res.set("Content-Length",String(rows[0].byte_size));
+      res.set("Cache-Control","no-store");
+      res.send(rows[0].video_data);
+    } catch(e) { next(e); }
+  });
   app.put("/api/admin/reels/:id", requireUser, async(req,res,next) => {
     try {
       if(!req.user.is_admin) return res.status(403).json({error:"دسترسی مدیر لازم است."});
