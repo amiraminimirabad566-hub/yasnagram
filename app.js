@@ -1,84 +1,37 @@
-document.addEventListener("DOMContentLoaded", function () {
-  const form = document.getElementById("postForm");
-  const input = document.getElementById("postInput");
-  const feed = document.getElementById("feed");
-  const search = document.getElementById("searchInput");
-
-  const blockedWords = [
-    "porn",
-    "xxx",
-    "پورن",
-    "سکس",
-    "برهنه",
-    "هرزه"
-  ];
-
-  function createPost(content) {
-    const post = document.createElement("article");
-    post.className = "post";
-
-    const title = document.createElement("h3");
-    title.textContent = "کاربر یسناگرام";
-
-    const paragraph = document.createElement("p");
-    paragraph.textContent = content;
-
-    const actions = document.createElement("div");
-    actions.className = "post-actions";
-
-    const likeButton = document.createElement("button");
-    likeButton.type = "button";
-    likeButton.textContent = "♡ پسندیدن";
-
-    let liked = false;
-
-    likeButton.addEventListener("click", function () {
-      liked = !liked;
-      likeButton.textContent = liked
-        ? "♥ پسندیدم"
-        : "♡ پسندیدن";
-    });
-
-    actions.appendChild(likeButton);
-    post.appendChild(title);
-    post.appendChild(paragraph);
-    post.appendChild(actions);
-
-    return post;
-  }
-
-  if (form && input && feed) {
-    form.addEventListener("submit", function (event) {
-      event.preventDefault();
-
-      const content = input.value.trim();
-
-      if (!content) {
-        alert("لطفاً متن پست را بنویس.");
-        return;
-      }
-
-      const normalized = content.toLowerCase();
-
-      if (blockedWords.some(word => normalized.includes(word))) {
-        alert("این محتوا در یسناگرام مجاز نیست.");
-        return;
-      }
-
-      feed.prepend(createPost(content));
-      input.value = "";
-    });
-  }
-
-  if (search && feed) {
-    search.addEventListener("input", function () {
-      const query = search.value.trim().toLowerCase();
-
-      feed.querySelectorAll(".post").forEach(function (post) {
-        post.hidden = !post.textContent.toLowerCase().includes(query);
-      });
-    });
-  }
-
-  console.log("YASNAGRAM READY");
-});
+(() => {
+"use strict";
+const $=s=>document.querySelector(s), KEY="yasnagram.v1";
+const blocked=["porn","xxx","پورن","برهنه","هرزه","محتوای جنسی صریح"];
+const state={posts:[],stories:[],profile:{name:"کاربر مهمان",bio:"عضو تازه یسناگرام"},filter:"all",sort:"new",theme:"light"};
+const fa=n=>new Intl.NumberFormat("fa-IR").format(n);
+const bad=s=>blocked.some(w=>s.toLowerCase().includes(w));
+const toast=s=>{const n=$("#toast");if(!n)return;n.textContent=s;n.classList.add("show");clearTimeout(window.__yt);window.__yt=setTimeout(()=>n.classList.remove("show"),2500)};
+function save(){try{localStorage.setItem(KEY,JSON.stringify({posts:state.posts,stories:state.stories,profile:state.profile,theme:state.theme}))}catch(e){toast("فضای ذخیره‌سازی مرورگر پر شده است.")}}
+function node(tag,cls,txt){const n=document.createElement(tag);if(cls)n.className=cls;if(txt!==undefined)n.textContent=txt;return n}
+function load(){try{const x=JSON.parse(localStorage.getItem(KEY)||"{}");state.posts=Array.isArray(x.posts)?x.posts:[];state.stories=Array.isArray(x.stories)?x.stories.filter(s=>s.expiresAt>Date.now()):[];state.profile={...state.profile,...(x.profile||{})};state.theme=x.theme==="dark"?"dark":"light"}catch(e){}}
+function profile(){const name=state.profile.name||"کاربر مهمان";["#headerName","#composerName","#profileCardName"].forEach(s=>{if($(s))$(s).textContent=name});["#headerAvatar","#composerAvatar","#profileAvatar"].forEach(s=>{if($(s))$(s).textContent=name[0]||"ی"});if($("#profileBio"))$("#profileBio").textContent=state.profile.bio||"عضو تازه یسناگرام";if($("#nameInput"))$("#nameInput").value=name==="کاربر مهمان"?"":name;if($("#bioInput"))$("#bioInput").value=state.profile.bio||"";stats()}
+function stats(){if($("#myPostCount"))$("#myPostCount").textContent=fa(state.posts.filter(p=>p.author===state.profile.name).length)}
+function card(p){const a=node("article","post-card");a.dataset.id=p.id;const h=node("div","post-head"),av=node("span","post-avatar",(p.author||"ی")[0]),who=node("div","post-author");who.append(node("strong","",p.author||"کاربر یسناگرام"),node("small","",new Date(p.createdAt).toLocaleString("fa-IR")));const more=node("button","more-button","•••");more.type="button";more.title="گزارش پست";more.onclick=()=>{if(confirm("این پست را برای بررسی گزارش می‌کنی؟"))toast("گزارش در نسخه آزمایشی ثبت شد.")};h.append(av,who,more);const body=node("p","post-content",p.content),actions=node("div","post-actions");
+const like=node("button",p.liked?"action-button liked":"action-button",(p.liked?"♥":"♡")+" پسندیدن · "+fa(p.likes||0));like.type="button";like.onclick=()=>{p.liked=!p.liked;p.likes=Math.max(0,(p.likes||0)+(p.liked?1:-1));save();render()};
+const toggle=node("button","action-button","◯ دیدگاه‌ها · "+fa((p.comments||[]).length));toggle.type="button";
+const bookmark=node("button",p.saved?"action-button saved":"action-button",p.saved?"▣ ذخیره شد":"▢ ذخیره");bookmark.type="button";bookmark.onclick=()=>{p.saved=!p.saved;save();render();toast(p.saved?"پست ذخیره شد.":"از ذخیره‌شده‌ها برداشته شد.")};actions.append(like,toggle,bookmark);
+const comments=node("div","comments-area");comments.hidden=true;(p.comments||[]).forEach(c=>{const line=node("p","comment-item");line.append(node("strong","",c.author+" "),document.createTextNode(c.text));comments.append(line)});
+const form=node("form","comment-form"),input=node("input"),send=node("button","small-button","ارسال");input.placeholder="دیدگاهت را بنویس...";input.maxLength=300;input.setAttribute("aria-label","متن دیدگاه");send.type="submit";form.append(input,send);form.onsubmit=e=>{e.preventDefault();const v=input.value.trim();if(!v)return;if(bad(v))return toast("این متن با قوانین محتوایی یسناگرام سازگار نیست.");p.comments=p.comments||[];p.comments.push({author:state.profile.name,text:v});save();render();toast("دیدگاهت ثبت شد.")};toggle.onclick=()=>{comments.hidden=!comments.hidden;input.focus()};comments.append(form);a.append(h,body,actions,comments);return a}
+function render(){const feed=$("#feed");if(!feed)return;feed.replaceChildren();let list=[...state.posts];if(state.filter==="saved")list=list.filter(p=>p.saved);if(state.filter==="mine")list=list.filter(p=>p.author===state.profile.name);const q=($("#searchInput")?.value||"").trim().toLowerCase();if(q)list=list.filter(p=>(p.content+" "+p.author).toLowerCase().includes(q));list.sort((a,b)=>state.sort==="popular"?(b.likes||0)-(a.likes||0):b.createdAt-a.createdAt);list.forEach(p=>feed.append(card(p)));if($("#emptyState"))$("#emptyState").hidden=list.length>0;if($("#feedTitle"))$("#feedTitle").textContent=state.filter==="saved"?"ذخیره‌شده‌ها":state.filter==="mine"?"پست‌های من":"برای تو";stats()}
+function stories(){const row=$("#storiesRow");if(!row)return;row.querySelectorAll(".user-story").forEach(n=>n.remove());state.stories.forEach(s=>{const b=node("button","story user-story"),c=node("span","story-circle story-purple",s.author[0]),t=node("span","",s.author);b.type="button";b.append(c,t);b.onclick=()=>alert(s.author+"\n\n"+s.text);row.append(b)})}
+function bind(){
+$("#postForm")?.addEventListener("submit",e=>{e.preventDefault();const v=$("#postInput").value.trim();if(!v)return;if(bad(v))return toast("این محتوا در یسناگرام مجاز نیست.");state.posts.push({id:String(Date.now())+Math.random(),author:state.profile.name,content:v,createdAt:Date.now(),likes:0,liked:false,saved:false,comments:[]});$("#postInput").value="";$("#charCount").textContent="۰ / ۱۲۰۰";state.filter="all";save();render();toast("پستت با موفقیت منتشر شد.")});
+$("#postInput")?.addEventListener("input",e=>$("#charCount").textContent=fa(e.target.value.length)+" / ۱۲۰۰");
+$("#searchInput")?.addEventListener("input",render);
+document.querySelectorAll("[data-filter]").forEach(b=>b.onclick=()=>{state.filter=b.dataset.filter;document.querySelectorAll("[data-filter]").forEach(x=>x.classList.toggle("active",x===b));render()});
+document.querySelectorAll("[data-sort]").forEach(b=>b.onclick=()=>{state.sort=b.dataset.sort;document.querySelectorAll("[data-sort]").forEach(x=>x.classList.toggle("active",x===b));render()});
+document.querySelectorAll("[data-focus-composer]").forEach(b=>b.onclick=()=>{$("#composer").scrollIntoView({behavior:"smooth"});$("#postInput").focus()});
+$("#profileOpen")?.addEventListener("click",()=>$("#profileDialog").showModal());$("#editProfile")?.addEventListener("click",()=>$("#profileDialog").showModal());
+$("#profileForm")?.addEventListener("submit",e=>{e.preventDefault();const n=$("#nameInput").value.trim();if(!n)return toast("نام نمایشی را وارد کن.");state.profile={name:n,bio:$("#bioInput").value.trim()};save();profile();render();$("#profileDialog").close();toast("نمایه به‌روزرسانی شد.")});
+$("#addStory")?.addEventListener("click",()=>$("#storyDialog").showModal());
+$("#storyForm")?.addEventListener("submit",e=>{e.preventDefault();const v=$("#storyInput").value.trim();if(!v)return;if(bad(v))return toast("این متن برای استوری مجاز نیست.");state.stories.push({id:String(Date.now()),author:state.profile.name,text:v,expiresAt:Date.now()+86400000});save();stories();$("#storyInput").value="";$("#storyDialog").close();toast("لحظه‌ات برای ۲۴ ساعت ثبت شد.")});
+$("#themeToggle")?.addEventListener("click",()=>{state.theme=state.theme==="dark"?"light":"dark";document.documentElement.dataset.theme=state.theme;save()});
+document.querySelectorAll("[data-topic]").forEach(b=>b.onclick=()=>{$("#searchInput").value=b.dataset.topic;render();$("#searchInput").scrollIntoView({behavior:"smooth",block:"center"})});
+}
+load();document.documentElement.dataset.theme=state.theme;bind();profile();stories();render();
+})();
