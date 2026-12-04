@@ -4,18 +4,18 @@
   const toast = msg => { const n=$("#toast"); if(n){n.textContent=msg;n.classList.add("show");setTimeout(()=>n.classList.remove("show"),2600);} };
   const style = document.createElement("style");
   style.textContent = `
-    .reels-dialog{width:min(720px,96vw);height:min(88vh,900px);max-height:92vh;padding:0;border:1px solid var(--line);border-radius:20px;background:var(--surface);color:var(--text);overflow:hidden}
+    .reels-dialog{width:min(560px,96vw);height:min(94vh,980px);max-height:96vh;padding:0;border:1px solid var(--line);border-radius:20px;background:#090909;color:#fff;overflow:hidden;flex-direction:column}
     .reels-dialog::backdrop{background:#10101bcc;backdrop-filter:blur(5px)}
-    .reels-head{height:60px;display:flex;align-items:center;justify-content:space-between;padding:10px 16px;border-bottom:1px solid var(--line)}
+    .reels-dialog[open]{display:flex}.reels-head{height:60px;flex:0 0 60px;display:flex;align-items:center;justify-content:space-between;padding:10px 16px;border-bottom:1px solid #ffffff22;background:#111;color:#fff}
     .reels-head h2{font-size:17px;margin:0}.reels-head-actions{display:flex;gap:8px;align-items:center}
-    .reels-scroll{height:calc(100% - 60px);overflow-y:auto;scroll-snap-type:y mandatory;background:#101018}
-    .reel-card{min-height:100%;height:100%;position:relative;display:grid;place-items:center;scroll-snap-align:start;background:#111;overflow:hidden}
-    .reel-card video{width:100%;height:100%;max-height:calc(88vh - 60px);object-fit:contain;background:#090909}
+    .reels-scroll{height:auto;min-height:0;flex:1;overflow-y:auto;overscroll-behavior:contain;scroll-snap-type:y mandatory;background:#101018}
+    .reel-card{min-height:100%;height:100%;position:relative;display:grid;place-items:center;scroll-snap-align:start;background:#000;overflow:hidden}
+    .reel-card video{width:100%;height:100%;min-height:100%;max-height:100%;object-fit:cover;background:#090909}
     .reel-overlay{position:absolute;inset:auto 0 0;padding:55px 18px 22px;background:linear-gradient(transparent,#000b);color:white;display:flex;align-items:end;justify-content:space-between;gap:15px;pointer-events:none}
-    .reel-info{min-width:0}.reel-info strong{font-size:14px}.reel-info p{font-size:13px;margin:5px 0 0;white-space:pre-wrap;overflow-wrap:anywhere}
-    .reel-actions{display:grid;gap:9px;pointer-events:auto}.reel-actions button{border:1px solid #ffffff55;border-radius:20px;background:#1119;color:white;padding:9px 11px;font-size:12px}
+    .reel-info{min-width:0;display:grid;grid-template-columns:34px minmax(0,1fr);align-items:center;column-gap:8px}.reel-info strong{font-size:14px}.reel-info p{grid-column:1/-1}.reel-avatar{width:34px;height:34px;border-radius:50%;object-fit:cover;border:1px solid #ffffff88}.reel-info p{font-size:13px;margin:5px 0 0;white-space:pre-wrap;overflow-wrap:anywhere}
+    .reel-actions{display:grid;gap:9px;pointer-events:auto}.reel-actions button{min-width:76px}.reel-actions button.saved{color:#f6d36b}.reel-actions button{border:1px solid #ffffff55;border-radius:20px;background:#1119;color:white;padding:9px 11px;font-size:12px}
     .reel-actions button.liked{color:#ff789b}.reel-empty{color:white;text-align:center;padding:35px 20px}
-    .reel-upload{padding:14px;background:var(--surface);border-bottom:1px solid var(--line);display:grid;gap:9px}
+    .reel-upload{flex:0 0 auto;max-height:38vh;overflow:auto;padding:14px;background:#181818;color:#fff;border-bottom:1px solid #ffffff22;display:grid;gap:9px}
     .reel-upload input,.reel-upload textarea{width:100%;padding:10px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--text);font:inherit}
     .reel-upload small{font-size:11px;color:var(--muted)}
     .reel-admin{padding:14px;background:var(--surface);color:var(--text);display:grid;gap:10px}
@@ -32,7 +32,7 @@
     .reel-nav-button{width:100%;text-align:right;border:0;background:transparent;color:var(--muted);padding:12px 15px;border-radius:12px;font-weight:700}
     .reel-nav-button.active,.reel-nav-button:hover{background:var(--soft);color:var(--primary)}
     .reel-nav-button span{display:inline-block;width:29px;font-size:18px}
-    @media(max-width:700px){.reels-dialog{width:100vw;height:100dvh;max-height:100dvh;border:0;border-radius:0}.reel-card video{max-height:calc(100dvh - 60px)}.reel-nav-button{padding:9px;font-size:12px}}
+    @media(max-width:700px){.reels-dialog{width:100vw;height:100dvh;max-height:100dvh;border:0;border-radius:0}.reel-nav-button{padding:9px;font-size:12px}.reel-card video{object-fit:contain}}
   `;
   document.head.append(style);
 
@@ -43,7 +43,7 @@
       <strong>انتشار ریلز جدید</strong>
       <input id="reelFile" type="file" accept="video/mp4,video/webm">
       <textarea id="reelCaption" maxlength="180" rows="2" placeholder="برای ویدئوت توضیح بنویس..."></textarea>
-      <small>MP4 یا WebM، حداکثر ۸ مگابایت و ۶۰ ثانیه. همه ویدئوها قبل از انتشار در صف بررسی مدیر قرار می‌گیرند.</small>
+      <small>MP4 یا WebM، حداکثر ۱۰۰ مگابایت و ۶۰ ثانیه. همه ویدئوها قبل از انتشار در صف بررسی مدیر قرار می‌گیرند.</small>
       <button type="button" class="primary-button" id="reelUploadSubmit">ارسال برای بررسی</button>
     </section>
     <section class="reels-scroll" id="reelFeed"><div class="reel-empty">در حال دریافت ریلزها...</div></section>
@@ -86,6 +86,7 @@
         video.src="/api/reels/"+encodeURIComponent(reel.id)+"/video";video.controls=true;video.playsInline=true;video.loop=true;video.muted=true;video.preload="metadata";
         const overlay=el("div","reel-overlay"),info=el("div","reel-info");
         info.append(el("strong","", "@"+reel.username+" · "+(reel.display_name||reel.username)));
+        if(reel.avatar_url){const avatar=el("img","reel-avatar");avatar.src=reel.avatar_url;avatar.alt="";avatar.loading="lazy";info.prepend(avatar);}
         if(reel.caption)info.append(el("p","",reel.caption));
         const actions=el("div","reel-actions"),like=el("button","", (reel.liked?"♥ ":"♡ ")+reel.likes_count+" پسند");
         if(reel.liked)like.classList.add("liked");
@@ -94,7 +95,10 @@
           try{const d=await json("/api/reels/"+reel.id+"/likes",{method:reel.liked?"DELETE":"POST"});reel.liked=d.liked;reel.likes_count=d.likes;like.textContent=(reel.liked?"♥ ":"♡ ")+d.likes+" پسند";like.classList.toggle("liked",reel.liked);}catch(e){toast(e.message);}
         });
         const comment=el("button","","◯ "+reel.comments_count+" دیدگاه");comment.addEventListener("click",()=>showComments(card,reel));
-        actions.append(like,comment);overlay.append(info,actions);card.append(video,overlay);root.append(card);
+        const save=el("button","",reel.saved?"🔖 ذخیره‌شده":"🔖 ذخیره");if(reel.saved)save.classList.add("saved");
+        save.addEventListener("click",async()=>{if(!signedIn){toast("برای ذخیره کردن وارد حساب شو.");return;}try{const d=await json("/api/reels/"+reel.id+"/saves",{method:reel.saved?"DELETE":"POST"});reel.saved=d.saved;save.textContent=reel.saved?"🔖 ذخیره‌شده":"🔖 ذخیره";save.classList.toggle("saved",reel.saved);}catch(e){toast(e.message);}});
+        const share=el("button","","↗ اشتراک");share.addEventListener("click",async()=>{const shareUrl=location.origin+"/?reel="+encodeURIComponent(reel.id);try{if(navigator.share)await navigator.share({title:"ریلز یسناگرام",text:reel.caption||("ریلز از @"+reel.username),url:shareUrl});else if(navigator.clipboard?.writeText){await navigator.clipboard.writeText(shareUrl);toast("پیوند ریلز کپی شد.");}else{toast("اشتراک‌گذاری در این مرورگر پشتیبانی نمی‌شود.");}}catch(e){if(e.name!=="AbortError")toast("اشتراک‌گذاری انجام نشد.");}});
+        actions.append(like,comment,save,share);overlay.append(info,actions);card.append(video,overlay);root.append(card);
       });
       const observer=new IntersectionObserver(entries=>entries.forEach(entry=>{const v=$("video",entry.target);if(entry.isIntersecting){v?.play().catch(()=>{});}else v?.pause();}),{root,threshold:.65});
       root.querySelectorAll(".reel-card").forEach(card=>observer.observe(card));
@@ -115,7 +119,7 @@
     const file=$("#reelFile").files[0],caption=$("#reelCaption").value.trim(),button=$("#reelUploadSubmit");
     if(!file){toast("ابتدا یک ویدئو انتخاب کن.");return;}
     if(!["video/mp4","video/webm"].includes(file.type)){toast("فقط MP4 یا WebM انتخاب کن.");return;}
-    if(file.size>8*1024*1024){toast("حجم ویدئو باید حداکثر ۸ مگابایت باشد.");return;}
+    if(file.size>100*1024*1024){toast("حجم ویدئو باید حداکثر ۱۰۰ مگابایت باشد.");return;}
     const url=URL.createObjectURL(file),probe=document.createElement("video");probe.preload="metadata";probe.src=url;
     const duration=await new Promise(resolve=>{probe.onloadedmetadata=()=>resolve(probe.duration);probe.onerror=()=>resolve(Infinity);});
     URL.revokeObjectURL(url);
