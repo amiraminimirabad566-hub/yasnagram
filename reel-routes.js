@@ -1,0 +1,164 @@
+import crypto from "node:crypto";
+
+export async function installReelFeatures(app, pool, requireUser) {
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS reels (
+      id TEXT PRIMARY KEY,
+      user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      caption VARCHAR(180) NOT NULL DEFAULT '',
+      mime_type VARCHAR(40) NOT NULL,
+      video_data BYTEA NOT NULL,
+      byte_size INTEGER NOT NULL,
+      status VARCHAR(16) NOT NULL DEFAULT 'pending',
+      created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+    );
+    CREATE INDEX IF NOT EXISTS reels_feed_idx ON reels(status, created_at DESC);
+    CREATE TABLE IF NOT EXISTS reel_likes (
+      reel_id TEXT NOT NULL REFERENCES reels(id) ON DELETE CASCADE,
+      user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+      PRIMARY KEY(reel_id,user_id)
+    );
+    CREATE TABLE IF NOT EXISTS reel_comments (
+      id TEXT PRIMARY KEY,
+      reel_id TEXT NOT NULL REFERENCES reels(id) ON DELETE CASCADE,
+      user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      body VARCHAR(500) NOT NULL,
+      status VARCHAR(16) NOT NULL DEFAULT 'published',
+      created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+    );
+  `);
+
+  app.post("/api/reels", requireUser, expressRawVideo(), async (req,res,next) => {
+    try {
+      if (!sameOrigin(req)) return res.status(403).json({error:"درخواست نامعتبر است."});
+      const mime = req.get("x-reel-mime") || "";
+      const caption = String(req.get("x-reel-caption") || "").trim().slice(0,180);
+      if (!["video/mp4","video/webm"].includes(mime)) return res.status(400).json({error:"فقط ویدئوی MP4 یا WebM پذیرفته می‌شود."});
+      if (!Buffer.isBuffer(req.body) || req.body.length < 1024) return res.status(400).json({error:"فایل ویدئو معتبر نیست."});
+      const {rows:rate}=await pool.query("SELECT count(*)::int total FROM reels WHERE user_id=$1 AND created_at>now()-interval '24 hours'",[req.user.id]);
+      if(rate[0].total>=3) return res.status(429).json({error:"در هر ۲۴ ساعت حداکثر ۳ ریلز می‌توانی ارسال کنی."});
+      const id=crypto.randomUUID();
+      await pool.query("INSERT INTO reels(id,user_id,caption,mime_type,video_data,byte_size,status) VALUES($1,$2,$3,$4,$5,$6,'pending')",[id,req.user.id,caption,mime,req.body,req.body.length]);
+      res.status(202).json({ok:true,status:"pending",message:"ریلز دریافت شد و تا بررسی مدیر منتشر نمی‌شود."});
+    } catch(e) { next(e); }
+  });
+
+  app.get("/api/reels", async (req,res,next) => {
+    try {
+      const me=await getViewer(req,pool);
+      const {rows}=await pool.query(`
+        SELECT r.id,r.caption,r.mime_type,r.created_at,u.username,p.display_name,
+          (SELECT count(*)::int FROM reel_likes l WHERE l.reel_id=r.id) likes_count,
+          (SELECT count(*)::int FROM reel_comments c WHERE c.reel_id=r.id AND c.status='published') comments_count,
+          EXISTS(SELECT 1 FROM reel_likes l WHERE l.reel_id=r.id AND l.user_id=$1) liked
+        FROM reels r JOIN users u ON u.id=r.user_id JOIN profiles p ON p.user_id=u.id
+        WHERE r.status='published' AND u.is_active=true
+        ORDER BY r.created_at DESC LIMIT 50
+      `,[me?.id||null]);
+      res.json({reels:rows});
+    } catch(e) { next(e); }
+  });
+
+  app.get("/api/reels/:id/video", async (req,res,next) => {
+    try {
+      const {rows}=await pool.query("SELECT mime_type,video_data,byte_size FROM reels WHERE id=$1 AND status='published'",[req.params.id]);
+      if(!rows.length) return res.status(404).end();
+      res.set("Content-Type",rows[0].mime_type);
+      res.set("Content-Length",String(rows[0].byte_size));
+      res.set("Cache-Control","public, max-age=3600");
+      res.set("Accept-Ranges","none");
+      res.send(rows[0].video_data);
+    } catch(e) { next(e); }
+  });
+
+  app.post("/api/reels/:id/likes", requireUser, async(req,res,next) => {
+    try {
+      if(!sameOrigin(req)) return res.status(403).json({error:"درخواست نامعتبر است."});
+      const exists=await pool.query("SELECT id FROM reels WHERE id=$1 AND status='published'",[req.params.id]);
+      if(!exists.rowCount) return res.status(404).json({error:"ریلز پیدا نشد."});
+      await pool.query("INSERT INTO reel_likes(reel_id,user_id) VALUES($1,$2) ON CONFLICT DO NOTHING",[req.params.id,req.user.id]);
+      const {rows}=await pool.query("SELECT count(*)::int total FROM reel_likes WHERE reel_id=$1",[req.params.id]);
+      res.json({liked:true,likes:rows[0].total});
+    } catch(e) { next(e); }
+  });
+  app.delete("/api/reels/:id/likes", requireUser, async(req,res,next) => {
+    try {
+      if(!sameOrigin(req)) return res.status(403).json({error:"درخواست نامعتبر است."});
+      await pool.query("DELETE FROM reel_likes WHERE reel_id=$1 AND user_id=$2",[req.params.id,req.user.id]);
+      const {rows}=await pool.query("SELECT count(*)::int total FROM reel_likes WHERE reel_id=$1",[req.params.id]);
+      res.json({liked:false,likes:rows[0].total});
+    } catch(e) { next(e); }
+  });
+  app.get("/api/reels/:id/comments", async(req,res,next) => {
+    try {
+      const {rows}=await pool.query("SELECT c.id,c.body,c.created_at,u.username,p.display_name FROM reel_comments c JOIN users u ON u.id=c.user_id JOIN profiles p ON p.user_id=u.id WHERE c.reel_id=$1 AND c.status='published' ORDER BY c.created_at ASC LIMIT 100",[req.params.id]);
+      res.json({comments:rows});
+    } catch(e) { next(e); }
+  });
+  app.post("/api/reels/:id/comments", requireUser, async(req,res,next) => {
+    try {
+      if(!sameOrigin(req)) return res.status(403).json({error:"درخواست نامعتبر است."});
+      const body=String(req.body?.body||"").trim();
+      if(!body || body.length>500) return res.status(400).json({error:"دیدگاه باید حداکثر ۵۰۰ نویسه باشد."});
+      const exists=await pool.query("SELECT id FROM reels WHERE id=$1 AND status='published'",[req.params.id]);
+      if(!exists.rowCount) return res.status(404).json({error:"ریلز پیدا نشد."});
+      const id=crypto.randomUUID();
+      await pool.query("INSERT INTO reel_comments(id,reel_id,user_id,body) VALUES($1,$2,$3,$4)",[id,req.params.id,req.user.id,body]);
+      res.status(201).json({ok:true});
+    } catch(e) { next(e); }
+  });
+
+  app.get("/api/admin/reels", requireUser, async(req,res,next) => {
+    try {
+      if(!req.user.is_admin) return res.status(403).json({error:"دسترسی مدیر لازم است."});
+      const {rows}=await pool.query("SELECT r.id,r.caption,r.mime_type,r.byte_size,r.created_at,u.username FROM reels r JOIN users u ON u.id=r.user_id WHERE r.status='pending' ORDER BY r.created_at ASC LIMIT 30");
+      res.json({reels:rows});
+    } catch(e) { next(e); }
+  });
+  app.put("/api/admin/reels/:id", requireUser, async(req,res,next) => {
+    try {
+      if(!req.user.is_admin) return res.status(403).json({error:"دسترسی مدیر لازم است."});
+      if(!sameOrigin(req)) return res.status(403).json({error:"درخواست نامعتبر است."});
+      const status=req.body?.status;
+      if(!["published","rejected"].includes(status)) return res.status(400).json({error:"وضعیت نامعتبر است."});
+      const result=await pool.query("UPDATE reels SET status=$1 WHERE id=$2 AND status='pending'",[status,req.params.id]);
+      if(!result.rowCount) return res.status(404).json({error:"ریلز در انتظار بررسی پیدا نشد."});
+      res.json({ok:true});
+    } catch(e) { next(e); }
+  });
+}
+
+function expressRawVideo() {
+  return (req,res,next) => {
+    const chunks=[];
+    let size=0;
+    req.on("data",chunk=>{
+      size+=chunk.length;
+      if(size>8*1024*1024) {
+        res.status(413).json({error:"حجم هر ریلز حداکثر ۸ مگابایت است."});
+        req.destroy();
+      } else chunks.push(chunk);
+    });
+    req.on("end",()=>{
+      if(res.headersSent) return;
+      req.body=Buffer.concat(chunks);
+      next();
+    });
+    req.on("error",next);
+  };
+}
+function sameOrigin(req) {
+  const origin=req.get("origin");
+  return !!origin && origin===`${req.protocol}://${req.get("host")}`;
+}
+async function getViewer(req,pool) {
+  const token=req.headers.cookie?.split(";").map(x=>x.trim()).find(x=>x.startsWith("yasnagram_session="))?.slice(18);
+  if(!token) return null;
+  try {
+    const raw=decodeURIComponent(token);
+    const hash=crypto.createHash("sha256").update(raw).digest("hex");
+    const {rows}=await pool.query("SELECT u.id FROM sessions s JOIN users u ON u.id=s.user_id WHERE s.token_hash=$1 AND s.expires_at>now() AND u.is_active=true",[hash]);
+    return rows[0]||null;
+  } catch { return null; }
+}
