@@ -33,7 +33,7 @@ export async function onRequestPost({ request, env }) {
       env.DB.prepare("INSERT INTO profiles (user_id,display_name,bio) VALUES (?,?,?)").bind(id, username, ""),
     ]);
     const user = await env.DB.prepare(
-      "SELECT u.id,u.username,u.email,p.display_name,p.bio,p.avatar_url FROM users u LEFT JOIN profiles p ON p.user_id=u.id WHERE u.id=?"
+      "SELECT u.id,u.username,u.email,u.is_admin,p.display_name,p.bio,p.avatar_url FROM users u LEFT JOIN profiles p ON p.user_id=u.id WHERE u.id=?"
     ).bind(id).first();
     const token = await createSession(id, env);
     return json({ ok: true, user: publicUser(user) }, 201, { "set-cookie": cookie("yasnagram_session", token, 604800) });
