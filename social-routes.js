@@ -1,0 +1,281 @@
+import crypto from "node:crypto";
+
+const id = () => crypto.randomUUID();
+const fail = (res, status, error) => res.status(status).json({ error });
+const clean = (value, max = 4000) => typeof value === "string" ? value.trim().slice(0, max) : "";
+const validOrigin = req => !!req.get("origin") && req.get("origin") === `${req.protocol}://${req.get("host")}`;
+
+export async function installSocialFeatures(app, pool, requireUser) {
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS saved_posts(
+      user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      post_id TEXT NOT NULL REFERENCES posts(id) ON DELETE CASCADE,
+      created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+      PRIMARY KEY(user_id, post_id)
+    );
+    CREATE TABLE IF NOT EXISTS blocks(
+      blocker_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      blocked_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+      PRIMARY KEY(blocker_id, blocked_id),
+      CHECK(blocker_id <> blocked_id)
+    );
+    CREATE INDEX IF NOT EXISTS messages_conversation_created_idx ON messages(conversation_id, created_at DESC);
+    CREATE INDEX IF NOT EXISTS notifications_user_created_idx ON notifications(user_id, created_at DESC);
+  `);
+
+  app.get("/api/users/:id", async (req, res, next) => {
+    try {
+      const me = await pool.query("SELECT id FROM users WHERE id=$1 AND is_active=true", [req.params.id]);
+      if (!me.rowCount) return fail(res, 404, "کاربر پیدا نشد.");
+      const viewer = req.headers.cookie ? await (async () => {
+        const token = req.headers.cookie.split(";").map(x => x.trim()).find(x => x.startsWith("yasnagram_session="))?.slice(18);
+        if (!token) return null;
+        const { rows } = await pool.query("SELECT user_id FROM sessions WHERE token_hash=$1 AND expires_at>now()", [crypto.createHash("sha256").update(decodeURIComponent(token)).digest("hex")]);
+        return rows[0]?.user_id || null;
+      })() : null;
+      const { rows } = await pool.query(`
+        SELECT u.id,u.username,p.display_name,p.bio,p.avatar_url,p.website,p.is_private,
+          (SELECT count(*)::int FROM posts WHERE user_id=u.id AND status='published') posts_count,
+          (SELECT count(*)::int FROM follows WHERE followed_id=u.id AND status='accepted') followers_count,
+          (SELECT count(*)::int FROM follows WHERE follower_id=u.id AND status='accepted') following_count,
+          (SELECT status FROM follows WHERE follower_id=$2 AND followed_id=u.id) follow_status,
+          EXISTS(SELECT 1 FROM blocks WHERE blocker_id=u.id AND blocked_id=$2) blocked_viewer,
+          EXISTS(SELECT 1 FROM blocks WHERE blocker_id=$2 AND blocked_id=u.id) blocked_by_viewer
+        FROM users u JOIN profiles p ON p.user_id=u.id WHERE u.id=$1 AND u.is_active=true
+      `, [req.params.id, viewer]);
+      const user = rows[0];
+      if (!user) return fail(res,404,"کاربر پیدا نشد.");
+      if (user.blocked_viewer || user.blocked_by_viewer) return fail(res,403,"این نمایه در دسترس نیست.");
+      if (user.is_private && user.id !== viewer && user.follow_status !== "accepted") {
+        return res.json({ user: { ...user, bio: "", avatar_url: null }, private: true, posts: [] });
+      }
+      const posts = await pool.query(`
+        SELECT p.id,p.body,p.created_at,
+          (SELECT count(*)::int FROM likes l WHERE l.post_id=p.id) likes_count,
+          EXISTS(SELECT 1 FROM likes l WHERE l.post_id=p.id AND l.user_id=$2) liked
+        FROM posts p WHERE p.user_id=$1 AND p.status='published'
+        ORDER BY p.created_at DESC LIMIT 30
+      `, [req.params.id, viewer]);
+      res.json({ user, private: false, posts: posts.rows });
+    } catch (e) { next(e); }
+  });
+
+  app.get("/api/users/:id/follow-status", requireUser, async (req,res,next) => {
+    try {
+      const { rows } = await pool.query("SELECT status FROM follows WHERE follower_id=$1 AND followed_id=$2", [req.user.id, req.params.id]);
+      res.json({ status: rows[0]?.status || "none" });
+    } catch(e) { next(e); }
+  });
+
+  app.delete("/api/users/:id/follow", requireUser, async (req,res,next) => {
+    try {
+      if (!validOrigin(req)) return fail(res,403,"درخواست نامعتبر است.");
+      await pool.query("DELETE FROM follows WHERE follower_id=$1 AND followed_id=$2", [req.user.id, req.params.id]);
+      res.json({ ok:true, status:"none" });
+    } catch(e) { next(e); }
+  });
+
+  app.get("/api/follow-requests", requireUser, async (req,res,next) => {
+    try {
+      const { rows } = await pool.query(`
+        SELECT f.follower_id id,u.username,p.display_name,f.created_at
+        FROM follows f JOIN users u ON u.id=f.follower_id JOIN profiles p ON p.user_id=u.id
+        WHERE f.followed_id=$1 AND f.status='pending' ORDER BY f.created_at DESC LIMIT 50
+      `, [req.user.id]);
+      res.json({ requests: rows });
+    } catch(e) { next(e); }
+  });
+
+  app.post("/api/follow-requests/:id/accept", requireUser, async (req,res,next) => {
+    try {
+      if (!validOrigin(req)) return fail(res,403,"درخواست نامعتبر است.");
+      const result = await pool.query("UPDATE follows SET status='accepted' WHERE follower_id=$1 AND followed_id=$2 AND status='pending' RETURNING follower_id", [req.params.id, req.user.id]);
+      if (!result.rowCount) return fail(res,404,"درخواست دنبال‌کردن پیدا نشد.");
+      await pool.query("INSERT INTO notifications(id,user_id,actor_id,kind,target_id) VALUES($1,$2,$3,'follow_accepted',$4)", [id(), req.params.id, req.user.id, req.user.id]);
+      res.json({ ok:true });
+    } catch(e) { next(e); }
+  });
+
+  app.post("/api/posts/:id/save", requireUser, async (req,res,next) => {
+    try {
+      if (!validOrigin(req)) return fail(res,403,"درخواست نامعتبر است.");
+      const exists = await pool.query("SELECT id FROM posts WHERE id=$1 AND status='published'", [req.params.id]);
+      if (!exists.rowCount) return fail(res,404,"پست پیدا نشد.");
+      await pool.query("INSERT INTO saved_posts(user_id,post_id) VALUES($1,$2) ON CONFLICT DO NOTHING", [req.user.id, req.params.id]);
+      res.json({ ok:true, saved:true });
+    } catch(e) { next(e); }
+  });
+
+  app.delete("/api/posts/:id/save", requireUser, async (req,res,next) => {
+    try {
+      if (!validOrigin(req)) return fail(res,403,"درخواست نامعتبر است.");
+      await pool.query("DELETE FROM saved_posts WHERE user_id=$1 AND post_id=$2", [req.user.id, req.params.id]);
+      res.json({ ok:true, saved:false });
+    } catch(e) { next(e); }
+  });
+
+  app.get("/api/saved", requireUser, async (req,res,next) => {
+    try {
+      const { rows } = await pool.query(`
+        SELECT p.id,p.body,p.created_at,u.username,pr.display_name,
+          (SELECT count(*)::int FROM likes l WHERE l.post_id=p.id) likes_count,
+          EXISTS(SELECT 1 FROM likes l WHERE l.post_id=p.id AND l.user_id=$1) liked
+        FROM saved_posts s JOIN posts p ON p.id=s.post_id
+        JOIN users u ON u.id=p.user_id JOIN profiles pr ON pr.user_id=u.id
+        WHERE s.user_id=$1 AND p.status='published' ORDER BY s.created_at DESC LIMIT 100
+      `, [req.user.id]);
+      res.json({ posts: rows });
+    } catch(e) { next(e); }
+  });
+
+  app.post("/api/users/:id/block", requireUser, async (req,res,next) => {
+    try {
+      if (!validOrigin(req)) return fail(res,403,"درخواست نامعتبر است.");
+      if (req.params.id === req.user.id) return fail(res,400,"نمی‌توانی خودت را مسدود کنی.");
+      const exists = await pool.query("SELECT id FROM users WHERE id=$1 AND is_active=true", [req.params.id]);
+      if (!exists.rowCount) return fail(res,404,"کاربر پیدا نشد.");
+      const client = await pool.connect();
+      try {
+        await client.query("BEGIN");
+        await client.query("INSERT INTO blocks(blocker_id,blocked_id) VALUES($1,$2) ON CONFLICT DO NOTHING", [req.user.id,req.params.id]);
+        await client.query("DELETE FROM follows WHERE (follower_id=$1 AND followed_id=$2) OR (follower_id=$2 AND followed_id=$1)", [req.user.id,req.params.id]);
+        await client.query("COMMIT");
+      } catch(e) { await client.query("ROLLBACK"); throw e; } finally { client.release(); }
+      res.json({ ok:true, blocked:true });
+    } catch(e) { next(e); }
+  });
+
+  app.delete("/api/users/:id/block", requireUser, async (req,res,next) => {
+    try {
+      if (!validOrigin(req)) return fail(res,403,"درخواست نامعتبر است.");
+      await pool.query("DELETE FROM blocks WHERE blocker_id=$1 AND blocked_id=$2", [req.user.id,req.params.id]);
+      res.json({ ok:true, blocked:false });
+    } catch(e) { next(e); }
+  });
+
+  app.get("/api/blocks", requireUser, async (req,res,next) => {
+    try {
+      const { rows } = await pool.query(`
+        SELECT u.id,u.username,p.display_name FROM blocks b
+        JOIN users u ON u.id=b.blocked_id JOIN profiles p ON p.user_id=u.id
+        WHERE b.blocker_id=$1 ORDER BY b.created_at DESC
+      `, [req.user.id]);
+      res.json({ users: rows });
+    } catch(e) { next(e); }
+  });
+
+  app.get("/api/conversations", requireUser, async (req,res,next) => {
+    try {
+      const { rows } = await pool.query(`
+        SELECT c.id,c.created_at,
+          u.id other_user_id,u.username other_username,p.display_name other_display_name,
+          m.body last_message,m.created_at last_message_at
+        FROM conversations c
+        JOIN conversation_members mine ON mine.conversation_id=c.id AND mine.user_id=$1
+        JOIN conversation_members other ON other.conversation_id=c.id AND other.user_id<>$1
+        JOIN users u ON u.id=other.user_id JOIN profiles p ON p.user_id=u.id
+        LEFT JOIN LATERAL (SELECT body,created_at FROM messages WHERE conversation_id=c.id ORDER BY created_at DESC LIMIT 1) m ON true
+        WHERE NOT EXISTS(SELECT 1 FROM blocks b WHERE (b.blocker_id=$1 AND b.blocked_id=u.id) OR (b.blocker_id=u.id AND b.blocked_id=$1))
+        ORDER BY COALESCE(m.created_at,c.created_at) DESC LIMIT 50
+      `, [req.user.id]);
+      res.json({ conversations: rows });
+    } catch(e) { next(e); }
+  });
+
+  app.post("/api/conversations", requireUser, async (req,res,next) => {
+    try {
+      if (!validOrigin(req)) return fail(res,403,"درخواست نامعتبر است.");
+      const username = clean(req.body.username,24).toLowerCase();
+      if (!username) return fail(res,400,"نام کاربری را وارد کن.");
+      const { rows } = await pool.query("SELECT id FROM users WHERE username=$1 AND is_active=true", [username]);
+      if (!rows.length) return fail(res,404,"کاربر پیدا نشد.");
+      const otherId = rows[0].id;
+      if (otherId === req.user.id) return fail(res,400,"نمی‌توانی به خودت پیام بدهی.");
+      const blocked = await pool.query("SELECT 1 FROM blocks WHERE (blocker_id=$1 AND blocked_id=$2) OR (blocker_id=$2 AND blocked_id=$1)", [req.user.id,otherId]);
+      if (blocked.rowCount) return fail(res,403,"امکان شروع گفت‌وگو با این کاربر وجود ندارد.");
+      const client = await pool.connect();
+      let conversationId;
+      try {
+        await client.query("BEGIN");
+        const existing = await client.query(`
+          SELECT c.id FROM conversations c
+          JOIN conversation_members a ON a.conversation_id=c.id AND a.user_id=$1
+          JOIN conversation_members b ON b.conversation_id=c.id AND b.user_id=$2
+          WHERE (SELECT count(*) FROM conversation_members WHERE conversation_id=c.id)=2 LIMIT 1
+        `, [req.user.id,otherId]);
+        conversationId = existing.rows[0]?.id;
+        if (!conversationId) {
+          conversationId = id();
+          await client.query("INSERT INTO conversations(id) VALUES($1)", [conversationId]);
+          await client.query("INSERT INTO conversation_members(conversation_id,user_id) VALUES($1,$2),($1,$3)", [conversationId,req.user.id,otherId]);
+        }
+        await client.query("COMMIT");
+      } catch(e) { await client.query("ROLLBACK"); throw e; } finally { client.release(); }
+      res.status(201).json({ ok:true, conversationId });
+    } catch(e) { next(e); }
+  });
+
+  app.get("/api/conversations/:id/messages", requireUser, async (req,res,next) => {
+    try {
+      const member = await pool.query("SELECT 1 FROM conversation_members WHERE conversation_id=$1 AND user_id=$2", [req.params.id,req.user.id]);
+      if (!member.rowCount) return fail(res,404,"گفت‌وگو پیدا نشد.");
+      const { rows } = await pool.query(`
+        SELECT m.id,m.body,m.created_at,m.sender_id,u.username,p.display_name
+        FROM messages m JOIN users u ON u.id=m.sender_id JOIN profiles p ON p.user_id=u.id
+        WHERE m.conversation_id=$1 ORDER BY m.created_at ASC LIMIT 200
+      `, [req.params.id]);
+      res.json({ messages: rows });
+    } catch(e) { next(e); }
+  });
+
+  app.post("/api/conversations/:id/messages", requireUser, async (req,res,next) => {
+    try {
+      if (!validOrigin(req)) return fail(res,403,"درخواست نامعتبر است.");
+      const body = clean(req.body.body,4000);
+      if (!body) return fail(res,400,"متن پیام خالی است.");
+      const member = await pool.query(`
+        SELECT 1 FROM conversation_members mine
+        JOIN conversation_members other ON other.conversation_id=mine.conversation_id AND other.user_id<>mine.user_id
+        WHERE mine.conversation_id=$1 AND mine.user_id=$2
+          AND NOT EXISTS(SELECT 1 FROM blocks b WHERE (b.blocker_id=mine.user_id AND b.blocked_id=other.user_id) OR (b.blocker_id=other.user_id AND b.blocked_id=mine.user_id))
+      `, [req.params.id,req.user.id]);
+      if (!member.rowCount) return fail(res,404,"گفت‌وگو در دسترس نیست.");
+      const { rows } = await pool.query("INSERT INTO messages(id,conversation_id,sender_id,body) VALUES($1,$2,$3,$4) RETURNING id,body,created_at", [id(),req.params.id,req.user.id,body]);
+      const recipients = await pool.query("SELECT user_id FROM conversation_members WHERE conversation_id=$1 AND user_id<>$2", [req.params.id,req.user.id]);
+      for (const recipient of recipients.rows) {
+        await pool.query("INSERT INTO notifications(id,user_id,actor_id,kind,target_id) VALUES($1,$2,$3,'message',$4)", [id(),recipient.user_id,req.user.id,req.params.id]);
+      }
+      res.status(201).json({ message: rows[0] });
+    } catch(e) { next(e); }
+  });
+
+  app.put("/api/notifications/read", requireUser, async (req,res,next) => {
+    try {
+      if (!validOrigin(req)) return fail(res,403,"درخواست نامعتبر است.");
+      const result = await pool.query("UPDATE notifications SET read_at=now() WHERE user_id=$1 AND read_at IS NULL", [req.user.id]);
+      res.json({ ok:true, updated:result.rowCount });
+    } catch(e) { next(e); }
+  });
+
+  app.get("/api/explore", async (req,res,next) => {
+    try {
+      const me = req.headers.cookie ? await (async () => {
+        const token = req.headers.cookie.split(";").map(x=>x.trim()).find(x=>x.startsWith("yasnagram_session="))?.slice(18);
+        if (!token) return null;
+        const { rows } = await pool.query("SELECT user_id FROM sessions WHERE token_hash=$1 AND expires_at>now()", [crypto.createHash("sha256").update(decodeURIComponent(token)).digest("hex")]);
+        return rows[0]?.user_id || null;
+      })() : null;
+      const { rows } = await pool.query(`
+        SELECT p.id,p.body,p.created_at,u.username,pr.display_name,
+          (SELECT count(*)::int FROM likes l WHERE l.post_id=p.id) likes_count
+        FROM posts p JOIN users u ON u.id=p.user_id JOIN profiles pr ON pr.user_id=u.id
+        WHERE p.status='published' AND p.visibility='public' AND u.is_active=true
+          AND NOT EXISTS(SELECT 1 FROM blocks b WHERE b.blocker_id=$1 AND b.blocked_id=u.id)
+          AND NOT EXISTS(SELECT 1 FROM blocks b WHERE b.blocker_id=u.id AND b.blocked_id=$1)
+        ORDER BY likes_count DESC,p.created_at DESC LIMIT 60
+      `, [me]);
+      res.json({ posts:rows });
+    } catch(e) { next(e); }
+  });
+}
