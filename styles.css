@@ -32,3 +32,20 @@
 .admin-report-actions button{border:1px solid var(--line);border-radius:9px;padding:6px 9px;background:var(--surface);color:var(--text);font:inherit;font-size:10px;cursor:pointer}
 .admin-report-actions button.danger{color:#d34b65}
 .admin-empty{font-size:12px;color:var(--muted);text-align:center;padding:20px}
+
+
+.social-modal{width:min(720px,94vw);max-height:85vh;overflow:auto}
+.social-search{width:100%;padding:12px 14px;border:1px solid var(--line);border-radius:12px;background:var(--bg);color:var(--text);margin:10px 0}
+.social-results{display:grid;gap:10px;margin-top:12px;max-height:48vh;overflow:auto}
+.social-result{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:13px;border:1px solid var(--line);border-radius:13px;background:var(--bg);font-size:13px}
+.social-result p{margin:5px 0}.social-result-actions{display:flex;gap:7px;flex-wrap:wrap}
+.social-result .outline-button,.social-result .small-button{padding:6px 10px;font-size:11px}
+.message-layout{display:grid;grid-template-columns: minmax(130px, .8fr) minmax(0,1.4fr);gap:12px;min-height:360px}
+.message-threads{border:1px solid var(--line);border-radius:13px;padding:8px;overflow:auto}
+.thread-choice{display:block;width:100%;text-align:right;padding:10px;border:0;border-radius:9px;background:var(--soft);color:var(--text);margin-bottom:6px}
+.message-thread{display:flex;flex-direction:column;min-width:0;border:1px solid var(--line);border-radius:13px;padding:10px}
+.message-list{flex:1;min-height:220px;max-height:45vh;overflow:auto;display:flex;flex-direction:column;gap:8px;padding:10px 0}
+.message-bubble{align-self:flex-start;max-width:85%;margin:0;padding:9px 12px;border-radius:13px;background:var(--soft);overflow-wrap:anywhere;font-size:13px}
+.message-bubble.mine{align-self:flex-end;background:var(--primary);color:white}
+.message-send{display:flex;gap:8px}.message-send input{min-width:0;flex:1;padding:10px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--text)}
+@media(max-width:620px){.topbar{gap:8px;padding:0 10px}.top-actions{gap:5px}.top-actions .auth-button{font-size:10px;padding:7px}.message-layout{grid-template-columns:1fr}.message-threads{max-height:120px}.message-thread{min-height:280px}.social-result{align-items:flex-start;flex-direction:column}}
