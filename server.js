@@ -97,7 +97,7 @@ app.get("/api/profile/privacy",requireUser,async(req,res,next)=>{try{
  res.json({isPrivate:!!rows[0]?.is_private});
 }catch(e){next(e)}});
 app.put("/api/profile",requireUser,async(req,res,next)=>{try{if(!originOk(req))return jsonError(res,403,"درخواست نامعتبر است.");const displayName=String(req.body.displayName||"").trim(),bio=String(req.body.bio||"").trim();if(!validText(displayName,32)||bio.length>120)return jsonError(res,400,"نام نمایشی یا معرفی معتبر نیست.");const {rows}=await pool.query("UPDATE profiles SET display_name=$1,bio=$2,updated_at=now() WHERE user_id=$3 RETURNING *",[displayName,bio,req.user.id]);res.json({ok:true,user:{...publicUser({...req.user,...rows[0],display_name:rows[0].display_name}),bio}})}catch(e){next(e)}});
-app.get("/api/posts",async(req,res,next)=>{try{const me=await currentUser(req);const {rows}=await pool.query(`SELECT p.id,p.body,p.created_at,u.username,pr.display_name,
+app.get("/api/posts",async(req,res,next)=>{try{const me=await currentUser(req);const {rows}=await pool.query(`SELECT p.id,p.user_id,p.body,p.created_at,u.username,pr.display_name,
  (SELECT count(*)::int FROM likes l WHERE l.post_id=p.id) likes_count,
  (SELECT count(*)::int FROM comments c WHERE c.post_id=p.id AND c.status='published') comments_count,
  EXISTS(SELECT 1 FROM likes l WHERE l.post_id=p.id AND l.user_id=$1) liked
