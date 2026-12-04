@@ -16,6 +16,7 @@
     <a class="brand" href="#home" aria-label="یسناگرام، صفحه اصلی"><span class="brand-mark">ی</span><span>یسناگرام</span></a>
     <label class="top-search"><span>⌕</span><input id="searchInput" type="search" placeholder="جست‌وجو در یسناگرام" aria-label="جست‌وجو"></label>
     <div class="top-actions">
+      <button class="icon-button create-top-button" data-focus-composer type="button" aria-label="ساخت پست">＋</button>
       <button class="auth-button" id="adminOpen" type="button" hidden>مدیریت گزارش‌ها</button>
       <button class="auth-button" id="authOpen" type="button">ورود / ثبت‌نام</button>
       <button class="icon-button" id="themeToggle" type="button" aria-label="تغییر حالت نمایش" title="تغییر حالت نمایش">☼</button>
@@ -25,12 +26,12 @@
 
   <main class="app-shell" id="home">
     <aside class="left-sidebar">
-      <div class="welcome-card">
-        <div class="welcome-orb">✦</div>
-        <p class="eyebrow">به جمع ما خوش آمدی</p>
-        <h2>اینجا صدای تو<br>شنیده می‌شه.</h2>
-        <p class="muted">لحظه‌ها، فکرها و ایده‌هات رو با دیگران به اشتراک بذار.</p>
-        <button class="primary-button full" data-focus-composer type="button">＋ نوشتن پست</button>
+      <div class="welcome-card instagram-brand-card">
+        <div class="welcome-orb">◎</div>
+        <p class="eyebrow">YASNAGRAM</p>
+        <h2>با آدم‌ها و لحظه‌ها ارتباط بگیر.</h2>
+        <p class="muted">خانه‌ی عکس‌ها، ویدئوها و گفت‌وگوهای تو.</p>
+        <button class="primary-button full" data-focus-composer type="button">＋ ساخت پست</button>
       </div>
       <nav class="side-nav" aria-label="ناوبری اصلی">
         <button class="nav-item active" data-filter="all"><span>⌂</span> خانه</button>
@@ -47,7 +48,7 @@
     </aside>
 
     <section class="main-column" aria-label="فید یسناگرام">
-      <section class="hero-strip">
+      <section class="hero-strip" hidden>
         <div><span class="eyebrow light">یک شروع تازه</span><h1>داستان تو، <em>اینجا</em> شروع می‌شه.</h1><p>با هم یک فضای بهتر برای ارتباط می‌سازیم.</p></div>
         <div class="hero-art" aria-hidden="true"><span class="art-star star-one">✦</span><span class="art-star star-two">✧</span><span class="art-ring"></span><span class="art-letter">ی</span></div>
       </section>
@@ -55,11 +56,7 @@
       <section class="stories-panel">
         <div class="section-heading"><div><h2>لحظه‌ها</h2><p>یک جمله از حال و هوای امروزت</p></div><span class="live-dot">● تازه</span></div>
         <div class="stories-row" id="storiesRow">
-          <button class="story add-story" id="addStory" type="button"><span class="story-circle add-circle">＋</span><span>لحظه تو</span></button>
-          <div class="story"><span class="story-circle story-purple">م</span><span>مینا</span></div>
-          <div class="story"><span class="story-circle story-orange">آ</span><span>آراد</span></div>
-          <div class="story"><span class="story-circle story-blue">ن</span><span>نیکا</span></div>
-          <div class="story"><span class="story-circle story-green">ر</span><span>رها</span></div>
+          <button class="story add-story" id="addStory" type="button"><span class="story-circle add-circle">＋</span><span>استوری تو</span></button>
         </div>
       </section>
 
