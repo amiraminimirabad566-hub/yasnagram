@@ -2,7 +2,7 @@
 "use strict";
 const $=s=>document.querySelector(s), KEY="yasnagram.v1";
 const blocked=["porn","xxx","پورن","برهنه","هرزه","محتوای جنسی صریح"];
-const state={posts:[],remotePosts:[],serverReady:false,stories:[],profile:{name:"کاربر مهمان",bio:"عضو تازه یسناگرام"},filter:"all",sort:"new",theme:"light",user:null,authAvailable:null};
+const state={posts:[],remotePosts:[],serverReady:false,stories:[],remoteStories:[],profile:{name:"کاربر مهمان",bio:"عضو تازه یسناگرام"},filter:"all",sort:"new",theme:"light",user:null,authAvailable:null};
 const fa=n=>new Intl.NumberFormat("fa-IR").format(n);
 const bad=s=>blocked.some(w=>s.toLowerCase().includes(w));
 const toast=s=>{const n=$("#toast");if(!n)return;n.textContent=s;n.classList.add("show");clearTimeout(window.__yt);window.__yt=setTimeout(()=>n.classList.remove("show"),2500)};
@@ -98,9 +98,9 @@ document.querySelectorAll("[data-focus-composer]").forEach(b=>b.onclick=()=>{$("
 $("#profileOpen")?.addEventListener("click",()=>$("#profileDialog").showModal());$("#editProfile")?.addEventListener("click",()=>$("#profileDialog").showModal());
 $("#profileForm")?.addEventListener("submit",async e=>{e.preventDefault();const n=$("#nameInput").value.trim(),bio=$("#bioInput").value.trim();if(!n)return toast("نام نمایشی را وارد کن.");if(state.user){const button=e.submitter;button.disabled=true;try{const response=await fetch("/api/profile",{method:"PUT",credentials:"same-origin",headers:{"content-type":"application/json"},body:JSON.stringify({displayName:n,bio})});const data=await response.json();if(!response.ok)throw new Error(data.error||"ذخیره نمایه انجام نشد.");state.user=data.user;state.profile={name:data.user.displayName,bio:data.user.bio};profile();render();$("#profileDialog").close();toast("نمایه در حساب ذخیره شد.")}catch(err){toast(err.message)}finally{button.disabled=false}return}state.profile={name:n,bio};save();profile();render();$("#profileDialog").close();toast("نمایه محلی به‌روزرسانی شد.")});
 $("#addStory")?.addEventListener("click",()=>$("#storyDialog").showModal());
-$("#storyForm")?.addEventListener("submit",e=>{e.preventDefault();const v=$("#storyInput").value.trim();if(!v)return;if(bad(v))return toast("این متن برای استوری مجاز نیست.");state.stories.push({id:String(Date.now()),author:state.profile.name,text:v,expiresAt:Date.now()+86400000});save();stories();$("#storyInput").value="";$("#storyDialog").close();toast("لحظه‌ات برای ۲۴ ساعت ثبت شد.")});
+$("#storyForm")?.addEventListener("submit",async e=>{e.preventDefault();const v=$("#storyInput").value.trim();if(!v)return;if(!state.user){toast("برای ثبت لحظه ابتدا وارد حساب شو.");$("#authDialog").showModal();authView("login");return}if(bad(v))return toast("این متن برای استوری مجاز نیست.");const button=e.submitter;button.disabled=true;try{const response=await fetch("/api/stories",{method:"POST",credentials:"same-origin",headers:{"content-type":"application/json"},body:JSON.stringify({text:v})});const data=await response.json();if(!response.ok)throw new Error(data.error||"ثبت لحظه انجام نشد.");$("#storyInput").value="";$("#storyDialog").close();if(data.status==="pending")toast(data.message||"استوری برای بررسی نگه داشته شد.");else{await refreshServerStories();toast("لحظه‌ات برای ۲۴ ساعت ثبت شد.")}}catch(err){toast(err.message)}finally{button.disabled=false}});
 $("#themeToggle")?.addEventListener("click",()=>{state.theme=state.theme==="dark"?"light":"dark";document.documentElement.dataset.theme=state.theme;save()});
 document.querySelectorAll("[data-topic]").forEach(b=>b.onclick=()=>{$("#searchInput").value=b.dataset.topic;render();$("#searchInput").scrollIntoView({behavior:"smooth",block:"center"})});
 }
-load();document.documentElement.dataset.theme=state.theme;bind();profile();stories();render();checkSession();refreshServerPosts();
+load();document.documentElement.dataset.theme=state.theme;bind();profile();stories();render();checkSession();refreshServerPosts();refreshServerStories();
 })();
