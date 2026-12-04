@@ -1,0 +1,97 @@
+(() => {
+  "use strict";
+  const $ = (s, root=document) => root.querySelector(s);
+  const el = (tag, cls, text) => { const n=document.createElement(tag); if(cls)n.className=cls; if(text!==undefined)n.textContent=text; return n; };
+  const toast = message => { const n=$("#toast"); if(n){n.textContent=message;n.classList.add("show");setTimeout(()=>n.classList.remove("show"),2600);} };
+  const request = async (url, options={}) => {
+    const response=await fetch(url,{credentials:"same-origin",...options,headers:{"content-type":"application/json",...(options.headers||{})}});
+    const data=await response.json().catch(()=>({}));
+    if(!response.ok) throw new Error(data.error||"درخواست انجام نشد.");
+    return data;
+  };
+  const signedIn = () => $("#authOpen")?.textContent==="حساب من";
+  const openDialog = id => { const d=$("#"+id); if(d&&!d.open)d.showModal(); };
+  const modal=(id,title,subtitle) => {
+    const d=el("dialog","modal social-modal");d.id=id;
+    const close=el("form","modal-close");close.method="dialog";const cb=el("button","close-button","×");cb.type="submit";cb.setAttribute("aria-label","بستن");close.append(cb);
+    d.append(close,el("h2","",title),el("p","muted",subtitle));
+    document.body.append(d);return d;
+  };
+  const explore=modal("exploreDialog","کاوش در یسناگرام","کاربران و پست‌های عمومی را پیدا کن.");
+  const search=el("input","social-search");search.placeholder="جست‌وجوی نام کاربری...";
+  const people=el("div","social-results");const popular=el("button","outline-button full","نمایش پست‌های محبوب");
+  explore.append(search,people,popular);
+  const messages=modal("messagesDialog","پیام‌های خصوصی","گفت‌وگوهای حساب تو.");
+  const messageLayout=el("div","message-layout"),threads=el("div","message-threads"),thread=el("section","message-thread");
+  const threadTitle=el("strong","","یک گفت‌وگو انتخاب کن"),messageList=el("div","message-list"),sendForm=el("form","message-send"),messageInput=el("input");messageInput.placeholder="پیامت را بنویس...";
+  const send=el("button","primary-button","ارسال");send.type="submit";sendForm.append(messageInput,send);thread.append(threadTitle,messageList,sendForm);messageLayout.append(threads,thread);messages.append(messageLayout);
+  const notifications=modal("notificationsDialog","اعلان‌ها","فعالیت‌های جدید حساب تو.");
+  const notificationList=el("div","social-results");notifications.append(notificationList);
+  const requests=modal("requestsDialog","درخواست‌های دنبال‌کردن","درخواست‌های منتظر تأیید.");
+  const requestList=el("div","social-results");requests.append(requestList);
+  let activeConversation=null;
+  async function loadExplore(q=""){
+    people.replaceChildren();
+    if(!q){people.append(el("p","muted","برای پیدا کردن کاربران، نام کاربری را جست‌وجو کن."));return;}
+    try{
+      const data=await request("/api/search?q="+encodeURIComponent(q));
+      if(!data.users?.length){people.append(el("p","muted","کاربری پیدا نشد."));return;}
+      data.users.forEach(user=>{
+        const item=el("article","social-result"),info=el("div","",user.display_name+" · @"+user.username),actions=el("div","social-result-actions");
+        const follow=el("button","small-button","دنبال‌کردن");follow.type="button";follow.onclick=async()=>{try{const result=await request("/api/users/"+encodeURIComponent(user.id)+"/follow",{method:"POST",body:"{}"});follow.textContent=result.status==="pending"?"درخواست ارسال شد":"دنبال می‌کنی";follow.disabled=true;}catch(e){toast(e.message)}};
+        const dm=el("button","outline-button","پیام");dm.type="button";dm.onclick=async()=>{try{const result=await request("/api/conversations",{method:"POST",body:JSON.stringify({username:user.username})});openDialog("messagesDialog");await loadConversations();await loadMessages(result.conversationId,user.display_name||user.username);}catch(e){toast(e.message)}};
+        actions.append(follow,dm);item.append(info,actions);people.append(item);
+      });
+    }catch(e){people.append(el("p","muted",e.message));}
+  }
+  async function loadConversations(){
+    threads.replaceChildren();
+    try{
+      const data=await request("/api/conversations");
+      if(!data.conversations?.length){threads.append(el("p","muted","هنوز گفت‌وگویی نداری."));return;}
+      data.conversations.forEach(c=>{const b=el("button","thread-choice",c.other_display_name||c.other_username);b.type="button";b.onclick=()=>loadMessages(c.id,c.other_display_name||c.other_username);threads.append(b);});
+    }catch(e){threads.append(el("p","muted",e.message));}
+  }
+  async function loadMessages(id,name){
+    activeConversation=id;threadTitle.textContent=name;messageList.replaceChildren();
+    try{
+      const data=await request("/api/conversations/"+encodeURIComponent(id)+"/messages");
+      data.messages.forEach(m=>{const item=el("p",m.sender_id===window.__yasnagramUserId?"message-bubble mine":"message-bubble",m.body);messageList.append(item);});
+      messageList.scrollTop=messageList.scrollHeight;
+    }catch(e){toast(e.message);}
+  }
+  sendForm.addEventListener("submit",async e=>{
+    e.preventDefault();const body=messageInput.value.trim();if(!body||!activeConversation)return;
+    send.disabled=true;
+    try{await request("/api/conversations/"+encodeURIComponent(activeConversation)+"/messages",{method:"POST",body:JSON.stringify({body})});messageInput.value="";await loadMessages(activeConversation,threadTitle.textContent);}
+    catch(err){toast(err.message);}finally{send.disabled=false;}
+  });
+  async function loadNotifications(){
+    notificationList.replaceChildren();
+    try{
+      const data=await request("/api/notifications");
+      if(!data.notifications?.length)notificationList.append(el("p","muted","اعلان تازه‌ای نداری."));
+      data.notifications.forEach(n=>notificationList.append(el("article","social-result",(n.display_name||n.username||"یسناگرام")+" · "+({message:"پیام جدید",follow_accepted:"درخواست دنبال‌کردن پذیرفته شد",like:"پسندیدن",comment:"دیدگاه"}[n.kind]||"فعالیت جدید"))));
+      await request("/api/notifications/read",{method:"PUT",body:"{}"});
+    }catch(e){notificationList.append(el("p","muted",e.message));}
+  }
+  async function loadRequests(){
+    requestList.replaceChildren();
+    try{
+      const data=await request("/api/follow-requests");
+      if(!data.requests?.length)requestList.append(el("p","muted","درخواستی برای تأیید وجود ندارد."));
+      data.requests.forEach(u=>{const item=el("article","social-result"),name=el("span","",u.display_name+" · @"+u.username),accept=el("button","small-button","تأیید");accept.type="button";accept.onclick=async()=>{try{await request("/api/follow-requests/"+encodeURIComponent(u.id)+"/accept",{method:"POST",body:"{}"});item.remove();toast("درخواست پذیرفته شد.");}catch(e){toast(e.message)}};item.append(name,accept);requestList.append(item);});
+    }catch(e){requestList.append(el("p","muted",e.message));}
+  }
+  function addAction(label,handler){const b=el("button","auth-button",label);b.type="button";b.addEventListener("click",handler);$(".top-actions")?.prepend(b);}
+  addAction("کاوش",()=>{openDialog("exploreDialog");loadExplore(search.value);});
+  addAction("پیام‌ها",()=>{if(!signedIn())return toast("ابتدا وارد حساب شو.");openDialog("messagesDialog");loadConversations();});
+  addAction("اعلان‌ها",()=>{if(!signedIn())return toast("ابتدا وارد حساب شو.");openDialog("notificationsDialog");loadNotifications();});
+  addAction("درخواست‌ها",()=>{if(!signedIn())return toast("ابتدا وارد حساب شو.");openDialog("requestsDialog");loadRequests();});
+  search.addEventListener("input",()=>loadExplore(search.value.trim()));
+  popular.addEventListener("click",async()=>{
+    people.replaceChildren();
+    try{const data=await request("/api/explore");data.posts.forEach(p=>{const item=el("article","social-result");item.append(el("strong","",p.display_name||p.username),el("p","",p.body),el("small","muted","♥ "+p.likes_count));people.append(item);});if(!data.posts.length)people.append(el("p","muted","هنوز محتوای عمومی کافی وجود ندارد."));}
+    catch(e){people.append(el("p","muted",e.message));}
+  });
+})();
