@@ -64,7 +64,7 @@
           <textarea id="postInput" maxlength="1200" placeholder="یک فکر خوب، یک اتفاق قشنگ یا یک ایده تازه بنویس..." required></textarea>
           <div class="composer-bottom"><span id="charCount">۰ / ۱۲۰۰</span><button class="primary-button" type="submit">انتشار پست <span>↗</span></button></div>
         </form>
-        <p class="demo-hint">نسخه آزمایشی: پست‌ها فعلاً فقط در همین مرورگر ذخیره می‌شوند.</p>
+        
       </section>
 
       <div class="feed-heading"><div><h2 id="feedTitle">برای تو</h2><p>گفت‌وگوهای تازه جامعه یسناگرام</p></div><div class="feed-tabs"><button class="feed-tab active" data-sort="new">تازه‌ترین</button><button class="feed-tab" data-sort="popular">محبوب</button></div></div>
@@ -94,6 +94,12 @@
     <div class="modal-icon">✧</div><h2>لحظه امروزت</h2><p class="muted">یک جمله کوتاه برای ۲۴ ساعت آینده بنویس.</p>
     <form id="storyForm" class="modal-form"><textarea id="storyInput" maxlength="160" placeholder="امروز حالم..." required></textarea><button class="primary-button full" type="submit">ثبت لحظه</button></form>
   </dialog>
+  <dialog id="storyViewer" class="modal story-viewer">
+    <form method="dialog" class="modal-close"><button aria-label="بستن" class="close-button">×</button></form>
+    <div class="story-viewer-progress"><span></span></div>
+    <p class="story-viewer-author" id="storyViewerName">کاربر</p>
+    <p class="story-viewer-text" id="storyViewerText"></p>
+  </dialog>
   <dialog id="adminDialog" class="modal admin-modal">
     <form method="dialog" class="modal-close"><button aria-label="بستن" class="close-button">×</button></form>
     <div class="modal-icon">⬡</div><h2>مدیریت گزارش‌ها</h2><p class="muted">گزارش‌های در انتظار رسیدگی جامعه یسناگرام</p>
@@ -122,7 +128,7 @@
     <p class="auth-footnote">امنیت حساب با کوکی امن مدیریت می‌شود؛ رمز عبور در مرورگر ذخیره نمی‌شود. انتشار پست در این نسخه هنوز آزمایشی و محلی است.</p>
   </dialog>
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
-  <footer class="mobile-footer"><span>یسناگرام</span><span>نسخه آزمایشی</span></footer>
+  <footer class="mobile-footer"><span>یسناگرام</span><span>جامعه‌ای برای ارتباط بهتر</span></footer>
   <script src="app.js"></script>
 </body>
 </html>
