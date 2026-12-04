@@ -80,7 +80,7 @@ export async function currentUser(request, env) {
   if (!token) return null;
   const tokenHash = await sha256(token);
   return env.DB.prepare(
-    `SELECT u.id, u.username, u.email, p.display_name, p.bio, p.avatar_url
+    `SELECT u.id, u.username, u.email, u.is_admin, p.display_name, p.bio, p.avatar_url
      FROM sessions s JOIN users u ON u.id = s.user_id
      LEFT JOIN profiles p ON p.user_id = u.id
      WHERE s.token_hash = ? AND s.expires_at > strftime('%Y-%m-%dT%H:%M:%fZ','now') AND u.is_active = 1`
@@ -106,5 +106,6 @@ export function publicUser(user) {
     displayName: user.display_name || user.username,
     bio: user.bio || "",
     avatarUrl: user.avatar_url || null,
+    isAdmin: user.is_admin === 1,
   };
 }
