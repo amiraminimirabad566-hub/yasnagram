@@ -1,3 +1,9 @@
 name = "yasnagram"
 compatibility_date = "2026-11-24"
 pages_build_output_dir = "./dist"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "yasnagram_db"
+database_id = "f05a2c20-c246-49e3-b9df-6de027607a38"
+migrations_dir = "migrations"
