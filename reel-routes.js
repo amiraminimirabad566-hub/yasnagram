@@ -165,12 +165,15 @@ export async function installReelFeatures(app, pool, requireUser) {
 function expressRawVideo() {
   return (req,res,next) => {
     const chunks=[];
-    let size=0;
+    let size=0, tooLarge=false;
     req.on("data",chunk=>{
+      if(tooLarge) return;
       size+=chunk.length;
       if(size>100*1024*1024) {
+        tooLarge=true;
+        chunks.length=0;
         res.status(413).json({error:"حجم هر ریلز حداکثر ۱۰۰ مگابایت است."});
-        req.pause();
+        req.resume();
       } else chunks.push(chunk);
     });
     req.on("end",()=>{
