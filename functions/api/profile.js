@@ -9,7 +9,8 @@ export async function onRequestGet({ request, env }) {
     username: user.username,
     displayName: user.display_name || user.username,
     bio: user.bio || "",
-    avatarUrl: user.avatar_url || null
+    avatarUrl: user.avatar_url || null,
+    isAdmin: user.is_admin === 1
   }});
 }
 
@@ -28,5 +29,5 @@ export async function onRequestPut({ request, env }) {
   await env.DB.prepare(
     "UPDATE profiles SET display_name=?,bio=?,updated_at=strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE user_id=?"
   ).bind(displayName,bio,user.id).run();
-  return json({ ok: true, user: { id:user.id,username:user.username,displayName,bio,avatarUrl:user.avatar_url||null } });
+  return json({ ok: true, user: { id:user.id,username:user.username,displayName,bio,avatarUrl:user.avatar_url||null,isAdmin:user.is_admin===1 } });
 }
