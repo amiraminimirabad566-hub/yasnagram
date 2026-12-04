@@ -42,7 +42,7 @@ function setUser(user){
   state.user=user||null;
   if(user){state.profile={name:user.displayName||user.username,bio:user.bio||""}}
   profile();render();authView();
-  $("#authOpen").textContent=user?"حساب من":"ورود / ثبت‌نام";
+  $("#authOpen").textContent=user?"حساب من":"ورود / ثبت‌نام";$("#adminOpen").hidden=!(user&&user.isAdmin);
 }
 async function checkSession(){
   try{
@@ -62,8 +62,29 @@ async function refreshServerPosts(){
     render();
   }catch(e){state.serverReady=false}
 }
+
+async function loadAdminReports(){
+  const status=$("#adminStatus"),list=$("#adminReports");
+  status.textContent="در حال دریافت گزارش‌ها...";list.replaceChildren();
+  try{
+    const response=await fetch("/api/admin/reports",{credentials:"same-origin",cache:"no-store"});
+    const data=await response.json();if(!response.ok)throw new Error(data.error||"دریافت گزارش‌ها ممکن نشد.");
+    status.textContent=(data.reports||[]).length+" گزارش برای رسیدگی";
+    if(!data.reports?.length){list.append(node("p","admin-empty","گزارش در انتظار رسیدگی وجود ندارد."));return}
+    data.reports.forEach(report=>{
+      const card=node("article","admin-report"),title=node("strong","",report.target_type+" · "+report.reason),detail=node("p","",report.details||("شناسه محتوا: "+report.target_id)),meta=node("p","","گزارش‌دهنده: "+report.reporter_username+" · "+new Date(report.created_at).toLocaleString("fa-IR")),actions=node("div","admin-report-actions");
+      [["reviewing","در حال بررسی",""],["actioned","پنهان‌سازی محتوا","danger"],["dismissed","رد گزارش",""]].forEach(([value,label,cls])=>{const b=node("button",cls,label);b.type="button";b.onclick=()=>reviewReport(report.id,value);actions.append(b)});
+      card.append(title,detail,meta,actions);list.append(card);
+    });
+  }catch(err){status.textContent=err.message;status.classList.add("error")}
+}
+async function reviewReport(reportId,status){
+  try{const response=await fetch("/api/admin/reports",{method:"PUT",credentials:"same-origin",headers:{"content-type":"application/json"},body:JSON.stringify({reportId,status})});const data=await response.json();if(!response.ok)throw new Error(data.error||"رسیدگی انجام نشد.");await loadAdminReports();toast("وضعیت گزارش به‌روزرسانی شد.")}catch(err){$("#adminStatus").textContent=err.message}
+}
+
 function bind(){
 $("#authOpen")?.addEventListener("click",()=>{authView();$("#authDialog").showModal();if(state.authAvailable===null)checkSession()});
+$("#adminOpen")?.addEventListener("click",()=>{$("#adminDialog").showModal();loadAdminReports()});$("#refreshReports")?.addEventListener("click",loadAdminReports);
 document.querySelectorAll("[data-auth-mode]").forEach(b=>b.addEventListener("click",()=>authView(b.dataset.authMode)));
 $("#loginForm")?.addEventListener("submit",async e=>{e.preventDefault();const button=e.submitter;button.disabled=true;authMessage("در حال ورود...");try{const data=await authRequest("/api/auth/login",{login:$("#loginIdentity").value.trim(),password:$("#loginPassword").value});setUser(data.user);$("#loginPassword").value="";$("#authDialog").close();toast("با موفقیت وارد شدی.")}catch(err){authMessage(err.message,true)}finally{button.disabled=false}});
 $("#registerForm")?.addEventListener("submit",async e=>{e.preventDefault();const button=e.submitter;button.disabled=true;authMessage("در حال ساخت حساب...");try{const data=await authRequest("/api/auth/register",{username:$("#registerUsername").value.trim(),email:$("#registerEmail").value.trim(),password:$("#registerPassword").value});setUser(data.user);$("#registerPassword").value="";$("#authDialog").close();toast("حسابت ساخته شد.")}catch(err){authMessage(err.message,true)}finally{button.disabled=false}});
