@@ -33,7 +33,7 @@ export async function installReelFeatures(app, pool, requireUser) {
     try {
       if (!sameOrigin(req)) return res.status(403).json({error:"درخواست نامعتبر است."});
       const mime = req.get("x-reel-mime") || "";
-      const caption = String(req.get("x-reel-caption") || "").trim().slice(0,180);
+      const caption = decodeURIComponent(String(req.get("x-reel-caption") || "")).trim().slice(0,180);
       if (!["video/mp4","video/webm"].includes(mime)) return res.status(400).json({error:"فقط ویدئوی MP4 یا WebM پذیرفته می‌شود."});
       if (!Buffer.isBuffer(req.body) || req.body.length < 1024) return res.status(400).json({error:"فایل ویدئو معتبر نیست."});
       const {rows:rate}=await pool.query("SELECT count(*)::int total FROM reels WHERE user_id=$1 AND created_at>now()-interval '24 hours'",[req.user.id]);
