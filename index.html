@@ -34,8 +34,13 @@
       </div>
       <nav class="side-nav" aria-label="ناوبری اصلی">
         <button class="nav-item active" data-filter="all"><span>⌂</span> خانه</button>
+        <button class="nav-item" data-open-social="explore"><span>⌕</span> کاوش</button>
+        <button class="nav-item" data-open-social="messages"><span>✉</span> پیام‌ها</button>
+        <button class="nav-item" data-open-social="notifications"><span>♡</span> اعلان‌ها</button>
+        <button class="nav-item" data-open-social="requests"><span>♧</span> درخواست‌ها</button>
         <button class="nav-item" data-filter="saved"><span>▣</span> ذخیره‌شده‌ها</button>
         <button class="nav-item" data-filter="mine"><span>◉</span> پست‌های من</button>
+        <button class="nav-item" id="navProfile"><span>◎</span> پروفایل من</button>
       </nav>
       <div class="sidebar-note"><span class="shield">⬡</span><div><strong>جامعه امن‌تر</strong><p>محتوای آسیب‌زا را گزارش کن. امنیت با همکاری همه ساخته می‌شود.</p></div></div>
       <p class="sidebar-foot">YASNAGRAM <span>•</span> نسخه آزمایشی</p>
@@ -128,7 +133,14 @@
     <p class="auth-footnote">امنیت حساب با کوکی امن مدیریت می‌شود؛ رمز عبور در مرورگر ذخیره نمی‌شود. انتشار پست در این نسخه هنوز آزمایشی و محلی است.</p>
   </dialog>
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
-  <footer class="mobile-footer"><span>یسناگرام</span><span>جامعه‌ای برای ارتباط بهتر</span></footer>
+  <footer class="mobile-footer" aria-label="ناوبری موبایل">
+    <button type="button" data-mobile-home>⌂<small>خانه</small></button>
+    <button type="button" data-open-social="explore">⌕<small>کاوش</small></button>
+    <button type="button" data-focus-composer>＋<small>ساخت</small></button>
+    <button type="button" data-open-social="reels">▣<small>ریلز</small></button>
+    <button type="button" data-open-social="messages">✉<small>پیام‌ها</small></button>
+    <button type="button" id="mobileProfile">◎<small>من</small></button>
+  </footer>
   <script type="module" src="/app.js"></script>
   <script type="module" src="/social-ui.js"></script>
   <script type="module" src="/reels-ui.js"></script>
