@@ -83,11 +83,17 @@
       data.requests.forEach(u=>{const item=el("article","social-result"),name=el("span","",u.display_name+" · @"+u.username),accept=el("button","small-button","تأیید");accept.type="button";accept.onclick=async()=>{try{await request("/api/follow-requests/"+encodeURIComponent(u.id)+"/accept",{method:"POST",body:"{}"});item.remove();toast("درخواست پذیرفته شد.");}catch(e){toast(e.message)}};item.append(name,accept);requestList.append(item);});
     }catch(e){requestList.append(el("p","muted",e.message));}
   }
-  function addAction(label,handler){const b=el("button","auth-button",label);b.type="button";b.addEventListener("click",handler);$(".top-actions")?.prepend(b);}
-  addAction("کاوش",()=>{openDialog("exploreDialog");loadExplore(search.value);});
-  addAction("پیام‌ها",()=>{if(!signedIn())return toast("ابتدا وارد حساب شو.");openDialog("messagesDialog");loadConversations();});
-  addAction("اعلان‌ها",()=>{if(!signedIn())return toast("ابتدا وارد حساب شو.");openDialog("notificationsDialog");loadNotifications();});
-  addAction("درخواست‌ها",()=>{if(!signedIn())return toast("ابتدا وارد حساب شو.");openDialog("requestsDialog");loadRequests();});
+  function openSocialSection(section){
+    if(section==="explore"){openDialog("exploreDialog");loadExplore(search.value);}
+    if(section==="messages"){if(!signedIn())return toast("ابتدا وارد حساب شو.");openDialog("messagesDialog");loadConversations();}
+    if(section==="notifications"){if(!signedIn())return toast("ابتدا وارد حساب شو.");openDialog("notificationsDialog");loadNotifications();}
+    if(section==="requests"){if(!signedIn())return toast("ابتدا وارد حساب شو.");openDialog("requestsDialog");loadRequests();}
+    if(section==="reels")$(".reel-nav-button")?.click();
+  }
+  document.querySelectorAll("[data-open-social]").forEach(b=>b.addEventListener("click",()=>openSocialSection(b.dataset.openSocial)));
+  $("#navProfile")?.addEventListener("click",()=>openDialog("profileDialog"));
+  $("#mobileProfile")?.addEventListener("click",()=>openDialog("profileDialog"));
+  $("[data-mobile-home]")?.addEventListener("click",()=>{document.querySelector('[data-filter="all"]')?.click();window.scrollTo({top:0,behavior:"smooth"});});
   search.addEventListener("input",()=>loadExplore(search.value.trim()));
   popular.addEventListener("click",async()=>{
     people.replaceChildren();
