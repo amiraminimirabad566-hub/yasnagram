@@ -86,6 +86,16 @@ app.post("/api/auth/login",async(req,res,next)=>{try{
 app.get("/api/auth/me",async(req,res,next)=>{try{const u=await currentUser(req);res.json(u?{authenticated:true,user:publicUser(u)}:{authenticated:false})}catch(e){next(e)}});
 app.post("/api/auth/logout",async(req,res,next)=>{try{const token=req.headers.cookie?.split(";").map(x=>x.trim()).find(x=>x.startsWith("yasnagram_session="))?.slice(18);if(token)await pool.query("DELETE FROM sessions WHERE token_hash=$1",[hash(decodeURIComponent(token))]);res.clearCookie("yasnagram_session",{...cookieOptions,maxAge:0}).json({ok:true})}catch(e){next(e)}});
 app.get("/api/profile",requireUser,async(req,res)=>res.json({user:publicUser(req.user)}));
+app.put("/api/profile/privacy",requireUser,async(req,res,next)=>{try{
+ if(!originOk(req))return jsonError(res,403,"درخواست نامعتبر است.");
+ if(typeof req.body.isPrivate!=="boolean")return jsonError(res,400,"وضعیت حریم خصوصی معتبر نیست.");
+ const {rows}=await pool.query("UPDATE profiles SET is_private=$1,updated_at=now() WHERE user_id=$2 RETURNING is_private",[req.body.isPrivate,req.user.id]);
+ res.json({ok:true,isPrivate:rows[0].is_private});
+}catch(e){next(e)}});
+app.get("/api/profile/privacy",requireUser,async(req,res,next)=>{try{
+ const {rows}=await pool.query("SELECT is_private FROM profiles WHERE user_id=$1",[req.user.id]);
+ res.json({isPrivate:!!rows[0]?.is_private});
+}catch(e){next(e)}});
 app.put("/api/profile",requireUser,async(req,res,next)=>{try{if(!originOk(req))return jsonError(res,403,"درخواست نامعتبر است.");const displayName=String(req.body.displayName||"").trim(),bio=String(req.body.bio||"").trim();if(!validText(displayName,32)||bio.length>120)return jsonError(res,400,"نام نمایشی یا معرفی معتبر نیست.");const {rows}=await pool.query("UPDATE profiles SET display_name=$1,bio=$2,updated_at=now() WHERE user_id=$3 RETURNING *",[displayName,bio,req.user.id]);res.json({ok:true,user:{...publicUser({...req.user,...rows[0],display_name:rows[0].display_name}),bio}})}catch(e){next(e)}});
 app.get("/api/posts",async(req,res,next)=>{try{const me=await currentUser(req);const {rows}=await pool.query(`SELECT p.id,p.body,p.created_at,u.username,pr.display_name,
  (SELECT count(*)::int FROM likes l WHERE l.post_id=p.id) likes_count,
