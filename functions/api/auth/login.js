@@ -13,7 +13,7 @@ export async function onRequestPost({ request, env }) {
   }
 
   const user = await env.DB.prepare(
-    `SELECT u.id,u.username,u.email,u.password_hash,p.display_name,p.bio,p.avatar_url
+    `SELECT u.id,u.username,u.email,u.is_admin,u.password_hash,p.display_name,p.bio,p.avatar_url
      FROM users u LEFT JOIN profiles p ON p.user_id=u.id
      WHERE (u.username=? COLLATE NOCASE OR u.email=? COLLATE NOCASE) AND u.is_active=1 LIMIT 1`
   ).bind(login, login).first();
