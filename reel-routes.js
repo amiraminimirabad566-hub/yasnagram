@@ -13,6 +13,12 @@ export async function installReelFeatures(app, pool, requireUser) {
       created_at TIMESTAMPTZ NOT NULL DEFAULT now()
     );
     CREATE INDEX IF NOT EXISTS reels_feed_idx ON reels(status, created_at DESC);
+    CREATE TABLE IF NOT EXISTS reel_saves (
+      reel_id TEXT NOT NULL REFERENCES reels(id) ON DELETE CASCADE,
+      user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+      PRIMARY KEY(reel_id,user_id)
+    );
     CREATE TABLE IF NOT EXISTS reel_likes (
       reel_id TEXT NOT NULL REFERENCES reels(id) ON DELETE CASCADE,
       user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
@@ -36,8 +42,7 @@ export async function installReelFeatures(app, pool, requireUser) {
       const caption = decodeURIComponent(String(req.get("x-reel-caption") || "")).trim().slice(0,180);
       if (!["video/mp4","video/webm"].includes(mime)) return res.status(400).json({error:"فقط ویدئوی MP4 یا WebM پذیرفته می‌شود."});
       if (!Buffer.isBuffer(req.body) || req.body.length < 1024) return res.status(400).json({error:"فایل ویدئو معتبر نیست."});
-      const {rows:rate}=await pool.query("SELECT count(*)::int total FROM reels WHERE user_id=$1 AND created_at>now()-interval '24 hours'",[req.user.id]);
-      if(rate[0].total>=3) return res.status(429).json({error:"در هر ۲۴ ساعت حداکثر ۳ ریلز می‌توانی ارسال کنی."});
+      
       const id=crypto.randomUUID();
       await pool.query("INSERT INTO reels(id,user_id,caption,mime_type,video_data,byte_size,status) VALUES($1,$2,$3,$4,$5,$6,'pending')",[id,req.user.id,caption,mime,req.body,req.body.length]);
       res.status(202).json({ok:true,status:"pending",message:"ریلز دریافت شد و تا بررسی مدیر منتشر نمی‌شود."});
@@ -48,10 +53,11 @@ export async function installReelFeatures(app, pool, requireUser) {
     try {
       const me=await getViewer(req,pool);
       const {rows}=await pool.query(`
-        SELECT r.id,r.caption,r.mime_type,r.created_at,u.username,p.display_name,
+        SELECT r.id,r.caption,r.mime_type,r.created_at,u.username,p.display_name,p.avatar_url,
           (SELECT count(*)::int FROM reel_likes l WHERE l.reel_id=r.id) likes_count,
           (SELECT count(*)::int FROM reel_comments c WHERE c.reel_id=r.id AND c.status='published') comments_count,
-          EXISTS(SELECT 1 FROM reel_likes l WHERE l.reel_id=r.id AND l.user_id=$1) liked
+          EXISTS(SELECT 1 FROM reel_likes l WHERE l.reel_id=r.id AND l.user_id=$1) liked,
+          EXISTS(SELECT 1 FROM reel_saves s WHERE s.reel_id=r.id AND s.user_id=$1) saved
         FROM reels r JOIN users u ON u.id=r.user_id JOIN profiles p ON p.user_id=u.id
         WHERE r.status='published' AND u.is_active=true
         ORDER BY r.created_at DESC LIMIT 50
@@ -88,6 +94,22 @@ export async function installReelFeatures(app, pool, requireUser) {
       await pool.query("DELETE FROM reel_likes WHERE reel_id=$1 AND user_id=$2",[req.params.id,req.user.id]);
       const {rows}=await pool.query("SELECT count(*)::int total FROM reel_likes WHERE reel_id=$1",[req.params.id]);
       res.json({liked:false,likes:rows[0].total});
+    } catch(e) { next(e); }
+  });
+  app.post("/api/reels/:id/saves", requireUser, async(req,res,next) => {
+    try {
+      if(!sameOrigin(req)) return res.status(403).json({error:"درخواست نامعتبر است."});
+      const exists=await pool.query("SELECT id FROM reels WHERE id=$1 AND status='published'",[req.params.id]);
+      if(!exists.rowCount) return res.status(404).json({error:"ریلز پیدا نشد."});
+      await pool.query("INSERT INTO reel_saves(reel_id,user_id) VALUES($1,$2) ON CONFLICT DO NOTHING",[req.params.id,req.user.id]);
+      res.json({saved:true});
+    } catch(e) { next(e); }
+  });
+  app.delete("/api/reels/:id/saves", requireUser, async(req,res,next) => {
+    try {
+      if(!sameOrigin(req)) return res.status(403).json({error:"درخواست نامعتبر است."});
+      await pool.query("DELETE FROM reel_saves WHERE reel_id=$1 AND user_id=$2",[req.params.id,req.user.id]);
+      res.json({saved:false});
     } catch(e) { next(e); }
   });
   app.get("/api/reels/:id/comments", async(req,res,next) => {
@@ -146,9 +168,9 @@ function expressRawVideo() {
     let size=0;
     req.on("data",chunk=>{
       size+=chunk.length;
-      if(size>8*1024*1024) {
-        res.status(413).json({error:"حجم هر ریلز حداکثر ۸ مگابایت است."});
-        req.destroy();
+      if(size>100*1024*1024) {
+        res.status(413).json({error:"حجم هر ریلز حداکثر ۱۰۰ مگابایت است."});
+        req.pause();
       } else chunks.push(chunk);
     });
     req.on("end",()=>{
