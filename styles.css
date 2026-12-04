@@ -49,3 +49,6 @@
 .message-bubble.mine{align-self:flex-end;background:var(--primary);color:white}
 .message-send{display:flex;gap:8px}.message-send input{min-width:0;flex:1;padding:10px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--text)}
 @media(max-width:620px){.topbar{gap:8px;padding:0 10px}.top-actions{gap:5px}.top-actions .auth-button{font-size:10px;padding:7px}.message-layout{grid-template-columns:1fr}.message-threads{max-height:120px}.message-thread{min-height:280px}.social-result{align-items:flex-start;flex-direction:column}}
+
+.reel-nav-button{cursor:pointer}
+@media(max-width:700px){.mobile-footer{position:sticky;bottom:0;background:var(--surface);z-index:18;border-top:1px solid var(--line);align-items:center;gap:12px}.mobile-footer .reel-nav-button{width:auto;flex:1;text-align:center;background:var(--soft);color:var(--primary);border-radius:10px}}
