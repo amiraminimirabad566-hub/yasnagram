@@ -16,6 +16,7 @@
     <a class="brand" href="#home" aria-label="یسناگرام، صفحه اصلی"><span class="brand-mark">ی</span><span>یسناگرام</span></a>
     <label class="top-search"><span>⌕</span><input id="searchInput" type="search" placeholder="جست‌وجو در یسناگرام" aria-label="جست‌وجو"></label>
     <div class="top-actions">
+      <button class="auth-button" id="authOpen" type="button">ورود / ثبت‌نام</button>
       <button class="icon-button" id="themeToggle" type="button" aria-label="تغییر حالت نمایش" title="تغییر حالت نمایش">☼</button>
       <button class="profile-chip" id="profileOpen" type="button"><span class="mini-avatar" id="headerAvatar">ی</span><span id="headerName">کاربر مهمان</span></button>
     </div>
@@ -91,6 +92,26 @@
     <form method="dialog" class="modal-close"><button aria-label="بستن" class="close-button">×</button></form>
     <div class="modal-icon">✧</div><h2>لحظه امروزت</h2><p class="muted">یک جمله کوتاه برای ۲۴ ساعت آینده بنویس.</p>
     <form id="storyForm" class="modal-form"><textarea id="storyInput" maxlength="160" placeholder="امروز حالم..." required></textarea><button class="primary-button full" type="submit">ثبت لحظه</button></form>
+  </dialog>
+  <dialog id="authDialog" class="modal auth-modal">
+    <form method="dialog" class="modal-close"><button aria-label="بستن" class="close-button">×</button></form>
+    <div class="modal-icon">✦</div><h2 id="authTitle">ورود به یسناگرام</h2>
+    <p class="muted" id="authDescription">برای ورود، نام کاربری یا ایمیل و رمز عبورت را وارد کن.</p>
+    <div class="auth-tabs" id="authTabs"><button type="button" class="auth-tab active" data-auth-mode="login">ورود</button><button type="button" class="auth-tab" data-auth-mode="register">ساخت حساب</button></div>
+    <p class="auth-status" id="authStatus" role="status" aria-live="polite"></p>
+    <form id="loginForm" class="modal-form">
+      <label>نام کاربری یا ایمیل<input id="loginIdentity" autocomplete="username" maxlength="254" required></label>
+      <label>رمز عبور<input id="loginPassword" type="password" autocomplete="current-password" minlength="10" maxlength="128" required></label>
+      <button class="primary-button full" type="submit">ورود امن</button>
+    </form>
+    <form id="registerForm" class="modal-form" hidden>
+      <label>نام کاربری انگلیسی<input id="registerUsername" autocomplete="username" minlength="3" maxlength="24" pattern="[A-Za-z0-9_]{3,24}" placeholder="مثلاً yasna_2026" required></label>
+      <label>ایمیل (اختیاری)<input id="registerEmail" type="email" autocomplete="email" maxlength="254"></label>
+      <label>رمز عبور<input id="registerPassword" type="password" autocomplete="new-password" minlength="10" maxlength="128" required><small>حداقل ۱۰ نویسه؛ رمزت را در اختیار کسی نگذار.</small></label>
+      <button class="primary-button full" type="submit">ساخت حساب</button>
+    </form>
+    <div id="authAccount" hidden><p class="account-name" id="authAccountName"></p><button class="outline-button full" id="logoutButton" type="button">خروج از حساب</button></div>
+    <p class="auth-footnote">امنیت حساب با کوکی امن مدیریت می‌شود؛ رمز عبور در مرورگر ذخیره نمی‌شود. انتشار پست در این نسخه هنوز آزمایشی و محلی است.</p>
   </dialog>
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
   <footer class="mobile-footer"><span>یسناگرام</span><span>نسخه آزمایشی</span></footer>
