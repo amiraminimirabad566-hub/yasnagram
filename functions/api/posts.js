@@ -11,20 +11,21 @@ function needsReview(value) {
   return REVIEW_TERMS.some(term => normalized.includes(term));
 }
 
-export async function onRequestGet({ env }) {
+export async function onRequestGet({ request, env }) {
   if (!env.DB) return json({ error: "سرویس پایگاه داده هنوز راه‌اندازی نشده است." }, 503);
   try {
     const { results } = await env.DB.prepare(
       `SELECT p.id,p.body,p.created_at,u.username,
         COALESCE(pr.display_name,u.username) AS display_name,
         (SELECT COUNT(*) FROM likes l WHERE l.post_id=p.id) AS likes_count,
-        (SELECT COUNT(*) FROM comments c WHERE c.post_id=p.id AND c.status='published') AS comments_count
+        (SELECT COUNT(*) FROM comments c WHERE c.post_id=p.id AND c.status='published') AS comments_count,
+        CASE WHEN EXISTS (SELECT 1 FROM likes mine WHERE mine.post_id=p.id AND mine.user_id=?) THEN 1 ELSE 0 END AS liked
        FROM posts p
        JOIN users u ON u.id=p.user_id
        LEFT JOIN profiles pr ON pr.user_id=u.id
        WHERE p.status='published' AND p.visibility='public' AND u.is_active=1
        ORDER BY p.created_at DESC LIMIT 50`
-    ).all();
+    ).bind((await currentUser(request, env))?.id || "").all();
     return json({ posts: results || [] });
   } catch {
     return json({ error: "دریافت پست‌ها ممکن نشد." }, 500);
