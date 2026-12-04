@@ -40,7 +40,8 @@
         const item=el("article","social-result"),info=el("div","",user.display_name+" · @"+user.username),actions=el("div","social-result-actions");
         const follow=el("button","small-button","دنبال‌کردن");follow.type="button";follow.onclick=async()=>{try{const result=await request("/api/users/"+encodeURIComponent(user.id)+"/follow",{method:"POST",body:"{}"});follow.textContent=result.status==="pending"?"درخواست ارسال شد":"دنبال می‌کنی";follow.disabled=true;}catch(e){toast(e.message)}};
         const dm=el("button","outline-button","پیام");dm.type="button";dm.onclick=async()=>{try{const result=await request("/api/conversations",{method:"POST",body:JSON.stringify({username:user.username})});openDialog("messagesDialog");await loadConversations();await loadMessages(result.conversationId,user.display_name||user.username);}catch(e){toast(e.message)}};
-        actions.append(follow,dm);item.append(info,actions);people.append(item);
+        const block=el("button","outline-button","مسدود");block.type="button";block.onclick=async()=>{if(!confirm("این کاربر مسدود شود؟ ارتباط و دنبال‌کردن دوطرفه قطع می‌شود."))return;try{await request("/api/users/"+encodeURIComponent(user.id)+"/block",{method:"POST",body:"{}"});item.remove();toast("کاربر مسدود شد.")}catch(e){toast(e.message)}};
+        actions.append(follow,dm,block);item.append(info,actions);people.append(item);
       });
     }catch(e){people.append(el("p","muted",e.message));}
   }
