@@ -47,10 +47,32 @@
   }
   async function loadConversations(){
     threads.replaceChildren();
+    const createGroup=el("button","outline-button","＋ ساخت گروه");
+    createGroup.type="button";
+    createGroup.addEventListener("click",async()=>{
+      const raw=prompt("نام کاربری اعضای گروه را با ویرگول جدا کن (حداکثر ۲۰ نفر):");
+      if(raw===null)return;
+      const usernames=raw.split(",").map(x=>x.trim().replace(/^@/,"")).filter(Boolean);
+      if(!usernames.length)return toast("نام کاربری اعضا را وارد کن.");
+      const title=prompt("نام گروه را وارد کن:","گروه جدید")||"گروه جدید";
+      try{
+        const result=await request("/api/conversations",{method:"POST",body:JSON.stringify({usernames,title})});
+        await loadConversations();
+        await loadMessages(result.conversationId,title);
+        toast("گروه ساخته شد.");
+      }catch(e){toast(e.message);}
+    });
+    threads.append(createGroup);
     try{
       const data=await request("/api/conversations");
       if(!data.conversations?.length){threads.append(el("p","muted","هنوز گفت‌وگویی نداری."));return;}
-      data.conversations.forEach(c=>{const b=el("button","thread-choice",c.other_display_name||c.other_username);b.type="button";b.onclick=()=>loadMessages(c.id,c.other_display_name||c.other_username);threads.append(b);});
+      data.conversations.forEach(c=>{
+        const label=c.conversation_name||c.title||"گفت‌وگو";
+        const b=el("button","thread-choice",label+(c.unread_count>0?" · "+c.unread_count+" خوانده‌نشده":""));
+        b.type="button";
+        b.onclick=()=>loadMessages(c.id,label);
+        threads.append(b);
+      });
     }catch(e){threads.append(el("p","muted",e.message));}
   }
   async function loadMessages(id,name){
