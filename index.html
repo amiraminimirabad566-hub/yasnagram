@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/styles.css?v=ig-layout-4">
+  <link rel="stylesheet" href="/styles.css?v=ig-mobile-app-1">
 </head>
 <body>
   <div class="ig-layout" id="home">
@@ -39,6 +39,14 @@
         <button class="ig-quiet-button" id="themeToggle" type="button">☼ حالت نمایش</button>
       </div>
     </aside>
+
+    <header class="ig-mobile-header">
+      <a class="ig-mobile-brand" href="#home">یسناگرام</a>
+      <div class="ig-mobile-actions">
+        <button type="button" data-focus-composer aria-label="ساخت پست">＋</button>
+        <button type="button" data-open-social="notifications" aria-label="اعلان‌ها">♡</button>
+      </div>
+    </header>
 
     <main class="ig-center" aria-label="صفحه اصلی یسناگرام">
       <section class="ig-stories">
@@ -121,12 +129,11 @@
   </dialog>
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
   <footer class="mobile-footer" aria-label="ناوبری موبایل">
-    <button type="button" data-mobile-home>⌂<small>خانه</small></button>
-    <button type="button" data-open-social="explore">⌕<small>کاوش</small></button>
-    <button type="button" data-focus-composer>＋<small>ساخت</small></button>
-    <button type="button" data-reels-open>▣<small>ریلز</small></button>
-    <button type="button" data-open-social="messages">✉<small>پیام‌ها</small></button>
-    <button type="button" id="mobileProfile">◎<small>من</small></button>
+    <button type="button" class="mobile-tab active" data-mobile-home aria-label="خانه"><span>⌂</span><small>خانه</small></button>
+    <button type="button" class="mobile-tab" data-reels-open aria-label="ریلز"><span>▣</span><small>ریلز</small></button>
+    <button type="button" class="mobile-tab" data-open-social="messages" aria-label="پیام‌ها"><span>✉</span><small>پیام‌ها</small></button>
+    <button type="button" class="mobile-tab" data-open-social="explore" aria-label="جست‌وجو و کاوش"><span>⌕</span><small>کاوش</small></button>
+    <button type="button" class="mobile-tab" id="mobileProfile" aria-label="پروفایل"><span>◎</span><small>پروفایل</small></button>
   </footer>
   <script type="module" src="/app.js"></script>
   <script type="module" src="/social-ui.js"></script>
