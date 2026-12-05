@@ -132,7 +132,7 @@ async function sendAccountEmail(to,subject,html){
 }
 app.post("/api/auth/password-reset",async(req,res,next)=>{try{
  const email=String(req.body.email||"").trim().toLowerCase();
- if(email.length<=254&&/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email)){
+ if(email.length<=254&&email.includes("@")&&email.lastIndexOf(".")>email.indexOf("@")+1){
   const {rows}=await pool.query("SELECT id,email FROM users WHERE lower(email)=$1 AND is_active=true",[email]);
   if(rows.length&&process.env.RESEND_API_KEY&&process.env.EMAIL_FROM&&process.env.APP_URL){
    const token=random();await pool.query("INSERT INTO account_tokens(id,user_id,token_hash,kind,expires_at) VALUES($1,$2,$3,'password_reset',now()+interval '30 minutes')",[crypto.randomUUID(),rows[0].id,hash(token)]);
