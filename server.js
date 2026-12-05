@@ -60,6 +60,8 @@ async function initDb(){
  CREATE TABLE IF NOT EXISTS conversations(id TEXT PRIMARY KEY,created_at TIMESTAMPTZ NOT NULL DEFAULT now());
  CREATE TABLE IF NOT EXISTS conversation_members(conversation_id TEXT NOT NULL REFERENCES conversations(id) ON DELETE CASCADE,user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,PRIMARY KEY(conversation_id,user_id));
  CREATE TABLE IF NOT EXISTS messages(id TEXT PRIMARY KEY,conversation_id TEXT NOT NULL REFERENCES conversations(id) ON DELETE CASCADE,sender_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,body VARCHAR(4000) NOT NULL,created_at TIMESTAMPTZ NOT NULL DEFAULT now());
+ ALTER TABLE messages ADD COLUMN IF NOT EXISTS media_type VARCHAR(40);
+ ALTER TABLE messages ADD COLUMN IF NOT EXISTS media_data BYTEA;
  CREATE INDEX IF NOT EXISTS messages_conversation_idx ON messages(conversation_id,created_at);
  CREATE TABLE IF NOT EXISTS auth_attempts(id TEXT PRIMARY KEY,ip_hash TEXT NOT NULL,login_hash TEXT NOT NULL,created_at TIMESTAMPTZ NOT NULL DEFAULT now());
  `);
