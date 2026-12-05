@@ -52,3 +52,54 @@
  .ig-mobile-header{display:none!important}
  .mobile-footer{display:none!important}
 }
+
+
+/* YasnaGram desktop layout refinement — wider feed, compact navigation, useful right rail */
+@media (min-width:1200px){
+  .ig-layout{
+    width:min(1540px,100%);
+    grid-template-columns:220px minmax(480px,600px) 290px;
+    column-gap:clamp(24px,3vw,42px);
+    justify-content:center;
+    padding:24px clamp(18px,3vw,44px) 60px;
+  }
+  .ig-left{padding-left:16px}
+  .ig-brand{font-size:23px;margin-bottom:26px}
+  .ig-nav{gap:3px}
+  .ig-nav-item{height:47px;font-size:14px;gap:12px}
+  .ig-center{width:100%;max-width:600px;padding-top:5px}
+  .ig-right{padding-top:26px}
+  .ig-profile-card{position:sticky;top:24px}
+  .ig-feed{gap:25px}
+  .post-card{
+    border:1px solid var(--line);
+    border-radius:12px;
+    padding:0 14px 14px;
+    background:var(--surface);
+    overflow:hidden;
+  }
+  .post-head{padding:12px 0}
+  .post-media{border-radius:8px;max-height:680px}
+  .post-content{font-size:14px}
+}
+@media (min-width:1000px) and (max-width:1199px){
+  .ig-layout{
+    width:100%;
+    grid-template-columns:68px minmax(0,1fr) 260px;
+    column-gap:24px;
+    padding:22px 24px 48px;
+  }
+  .ig-left{padding-left:10px}
+  .ig-brand{justify-content:center;padding:0;margin:8px 0 26px}
+  .ig-brand>span:last-child,.ig-search input,.ig-nav-item b,.ig-account-text,.ig-side-actions{display:none}
+  .ig-search{justify-content:center;padding:0}
+  .ig-nav-item{justify-content:center;padding:0}
+  .ig-nav-item>span{font-size:24px}
+  .ig-center{max-width:none;width:100%}
+  .ig-right{display:block}
+}
+@media (min-width:761px) and (max-width:999px){
+  .ig-layout{grid-template-columns:68px minmax(0,600px);column-gap:24px;max-width:850px;padding:20px 18px 44px}
+  .ig-right{display:none}
+  .ig-center{max-width:600px}
+}
