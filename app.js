@@ -50,7 +50,7 @@ async function checkSession(){
     const response=await fetch("/api/auth/me",{credentials:"same-origin",cache:"no-store"});
     const data=await response.json();
     state.authAvailable=response.status!==503;
-    if(data.authenticated&&data.user){setUser(data.user)}else{$("#authOpen").textContent="ورود / ثبت‌نام";authView("login");const gate=$("#authDialog");if(gate&&!gate.open)gate.showModal()}
+    if(data.authenticated&&data.user){setUser(data.user)}else{$("#authOpen").textContent="ورود / ثبت‌نام";authView("login")}
   }catch(e){state.authAvailable=false;authView()}
 }
 
@@ -85,7 +85,7 @@ async function reviewReport(reportId,status){
 
 function bind(){
 $("#authOpen")?.addEventListener("click",()=>{authView();$("#authDialog").showModal();if(state.authAvailable===null)checkSession()});
-$("#authDialog")?.addEventListener("cancel",e=>{if(!state.user)e.preventDefault()});
+
 $("#adminOpen")?.addEventListener("click",()=>{$("#adminDialog").showModal();loadAdminReports()});$("#refreshReports")?.addEventListener("click",loadAdminReports);
 document.querySelectorAll("[data-auth-mode]").forEach(b=>b.addEventListener("click",()=>authView(b.dataset.authMode)));
 $("#forgotPasswordButton")?.addEventListener("click",async()=>{const email=prompt("ایمیل ثبت‌شده در حساب را وارد کن:");if(email===null)return;try{const data=await authRequest("/api/auth/password-reset",{email:email.trim()});authMessage(data.message||"اگر ایمیل ثبت شده باشد، راهنمای بازیابی ارسال می‌شود.");}catch(err){authMessage(err.message,true)}});
