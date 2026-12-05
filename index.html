@@ -3,83 +3,79 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
-  <meta name="theme-color" content="#6755e8">
-  <meta name="description" content="یسناگرام؛ جایی برای دیدن، گفتن و ساختن لحظه‌ها">
-  <title>یسناگرام | کنار هم، یک قدم جلوتر</title>
+  <meta name="theme-color" content="#ffffff">
+  <meta name="description" content="یسناگرام؛ شبکه اجتماعی برای دیدن و به اشتراک گذاشتن لحظه‌ها">
+  <title>یسناگرام</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="/styles.css?v=ig-layout-3">
 </head>
 <body>
-  
+  <div class="ig-layout" id="home">
+    <aside class="ig-left">
+      <a class="ig-brand" href="#home" aria-label="یسناگرام"><span class="ig-brand-symbol">ی</span><span>یسناگرام</span></a>
+      <label class="ig-search"><span aria-hidden="true">⌕</span><input id="searchInput" type="search" placeholder="جست‌وجو" aria-label="جست‌وجو در یسناگرام"></label>
+      <nav class="ig-nav" aria-label="منوی اصلی">
+        <button class="ig-nav-item active" data-filter="all" type="button"><span>⌂</span><b>خانه</b></button>
+        <button class="ig-nav-item" data-open-social="explore" type="button"><span>⌕</span><b>کاوش</b></button>
+        <button class="ig-nav-item reel-nav-button" type="button"><span>▣</span><b>ریلز</b></button>
+        <button class="ig-nav-item" data-open-social="messages" type="button"><span>✉</span><b>پیام‌ها</b></button>
+        <button class="ig-nav-item" data-open-social="notifications" type="button"><span>♡</span><b>اعلان‌ها</b></button>
+        <button class="ig-nav-item" data-focus-composer type="button"><span>＋</span><b>ساخت پست</b></button>
+        <button class="ig-nav-item" data-open-social="requests" type="button"><span>♧</span><b>درخواست‌ها</b></button>
+        <button class="ig-nav-item" data-filter="saved" type="button"><span>▢</span><b>ذخیره‌شده‌ها</b></button>
+        <button class="ig-nav-item" data-filter="mine" type="button"><span>◉</span><b>پست‌های من</b></button>
+        <button class="ig-nav-item" id="navProfile" type="button"><span>◎</span><b>پروفایل</b></button>
+      </nav>
+      <div class="ig-account">
+        <span class="ig-avatar" id="headerAvatar">ی</span>
+        <span class="ig-account-text"><strong id="headerName">کاربر مهمان</strong><small>حساب یسناگرام</small></span>
+        <button class="ig-more" id="profileOpen" type="button" aria-label="حساب کاربری">•••</button>
+      </div>
+      <div class="ig-side-actions">
+        <button class="ig-quiet-button" id="authOpen" type="button">ورود / ثبت‌نام</button>
+        <button class="ig-quiet-button" id="adminOpen" type="button" hidden>مدیریت گزارش‌ها</button>
+        <button class="ig-quiet-button" id="themeToggle" type="button">☼ حالت نمایش</button>
+      </div>
+    </aside>
 
-  <main class="app-shell" id="home">
-    <aside class="left-sidebar">
-  <a class="brand sidebar-brand" href="#home" aria-label="یسناگرام، صفحه اصلی"><span class="brand-mark">ی</span><span>یسناگرام</span></a>
-  <label class="top-search sidebar-search"><span>⌕</span><input id="searchInput" type="search" placeholder="جست‌وجو در یسناگرام" aria-label="جست‌وجو"></label>
-  <nav class="side-nav" aria-label="ناوبری اصلی">
-    <button class="nav-item active" data-filter="all"><span>⌂</span> خانه</button>
-    <button class="nav-item" data-open-social="explore"><span>⌕</span> جست‌وجو و کاوش</button>
-    <button class="nav-item reel-nav-button" type="button"><span>▶</span> ریلز</button>
-    <button class="nav-item" data-open-social="messages"><span>✉</span> پیام‌ها</button>
-    <button class="nav-item" data-open-social="notifications"><span>♡</span> اعلان‌ها</button>
-    <button class="nav-item" data-focus-composer><span>＋</span> ساخت پست</button>
-    <button class="nav-item" data-open-social="requests"><span>♧</span> درخواست‌ها</button>
-    <button class="nav-item" data-filter="saved"><span>▢</span> ذخیره‌شده‌ها</button>
-    <button class="nav-item" data-filter="mine"><span>◉</span> پست‌های من</button>
-    <button class="nav-item" id="navProfile"><span>◎</span> پروفایل</button>
-  </nav>
-  <div class="sidebar-account">
-    <span class="mini-avatar" id="headerAvatar">ی</span>
-    <span class="account-label"><strong id="headerName">کاربر مهمان</strong><small>حساب یسناگرام</small></span>
-    <button class="more-button" id="profileOpen" type="button" aria-label="حساب کاربری">•••</button>
-  </div>
-  <div class="sidebar-tools">
-    <button class="outline-button" id="authOpen" type="button">ورود / ثبت‌نام</button>
-    <button class="outline-button" id="adminOpen" type="button" hidden>مدیریت گزارش‌ها</button>
-    <button class="outline-button" id="themeToggle" type="button" aria-label="تغییر حالت نمایش">☼ حالت نمایش</button>
-  </div>
-</aside>
+    <main class="ig-center" aria-label="صفحه اصلی یسناگرام">
+      <section class="ig-stories">
+        <div class="ig-section-title"><h2>استوری‌ها</h2><span class="ig-live">● تازه</span></div>
+        <div class="stories-row" id="storiesRow">
+          <button class="story add-story" id="addStory" type="button"><span class="story-circle add-circle">＋</span><span>استوری تو</span></button>
+        </div>
+      </section>
 
-    <section class="main-column" aria-label="فید یسناگرام">
-      
-
-      <section class="stories-panel">
-  <div class="section-heading"><div><h2>استوری‌ها</h2><p>لحظه‌های تازه از جامعه یسناگرام</p></div><span class="live-dot">● تازه</span></div>
-  <div class="stories-row" id="storiesRow"><button class="story add-story" id="addStory" type="button"><span class="story-circle add-circle">＋</span><span>استوری تو</span></button></div>
-</section>
-
-      <section class="composer card" id="composer">
+      <section class="composer" id="composer">
         <div class="composer-top"><span class="mini-avatar composer-avatar" id="composerAvatar">ی</span><div><strong id="composerName">کاربر مهمان</strong><span>چه چیزی دوست داری به اشتراک بذاری؟</span></div></div>
         <form id="postForm">
           <textarea id="postInput" maxlength="1200" placeholder="یک فکر خوب، یک اتفاق قشنگ یا یک ایده تازه بنویس..."></textarea>
           <div class="post-media-tools"><label class="media-pick" for="postMediaInput">▧ افزودن عکس<input id="postMediaInput" type="file" accept="image/jpeg,image/png,image/webp"></label><span id="mediaFileName">عکسی انتخاب نشده</span></div>
           <div class="composer-bottom"><span id="charCount">۰ / ۱۲۰۰</span><button class="primary-button" type="submit">انتشار پست <span>↗</span></button></div>
         </form>
-        
       </section>
 
-      <div class="feed-heading"><div><h2 id="feedTitle">برای تو</h2><p>پست‌های تازه از جامعه یسناگرام</p></div><div class="feed-tabs"><button class="feed-tab active" data-sort="new">تازه‌ترین</button><button class="feed-tab" data-sort="popular">محبوب</button></div></div>
-      <div id="feed" class="feed" aria-live="polite"></div>
+      <div class="ig-feed-heading"><div><h2 id="feedTitle">برای تو</h2><p>پست‌های تازه از جامعه یسناگرام</p></div><div class="feed-tabs"><button class="feed-tab active" data-sort="new" type="button">تازه‌ترین</button><button class="feed-tab" data-sort="popular" type="button">محبوب</button></div></div>
+      <div id="feed" class="ig-feed" aria-live="polite"></div>
       <div id="emptyState" class="empty-state" hidden><span>✧</span><h3>هنوز چیزی اینجا نیست</h3><p>اولین پست رو تو منتشر کن و شروع‌کننده باش.</p><button class="primary-button" data-focus-composer type="button">نوشتن اولین پست</button></div>
-    </section>
+    </main>
 
-    <aside class="right-sidebar">
-  <section class="profile-card card">
-    <div class="profile-summary"><span class="profile-avatar" id="profileAvatar">ی</span><div><h2 id="profileCardName">کاربر مهمان</h2><p class="muted" id="profileBio">عضو تازه یسناگرام</p></div></div>
-    <div class="profile-stats"><div><strong id="myPostCount">۰</strong><span>پست</span></div><div><strong>—</strong><span>دنبال‌کننده</span></div><div><strong>—</strong><span>دنبال‌شونده</span></div></div>
-    <button class="outline-button full" id="editProfile" type="button">ویرایش نمایه</button>
-  </section>
-  <section class="suggestions-card card">
-    <div class="section-heading"><div><h2>پیشنهادهایی برای تو</h2><p>آدم‌های تازه را در یسناگرام پیدا کن</p></div></div>
-    <div id="suggestionList" class="suggestion-list"><p class="muted">در حال پیدا کردن حساب‌های پیشنهادی…</p></div><button class="suggestion-more" data-open-social="explore" type="button">دیدن همه در کاوش</button>
-  </section>
-  <section class="safety-card"><span>♡</span><div><strong>جامعه امن‌تر</strong><p>محتوای نامناسب را گزارش کن و اطلاعات خصوصی‌ات را محافظت کن.</p></div></section>
-  <p class="sidebar-foot">درباره · راهنما · حریم خصوصی · YASNAGRAM</p>
-</aside>
-  </main>
-
+    <aside class="ig-right">
+      <section class="ig-profile-card">
+        <div class="ig-profile-row"><span class="profile-avatar" id="profileAvatar">ی</span><div><h2 id="profileCardName">کاربر مهمان</h2><p id="profileBio">عضو تازه یسناگرام</p></div></div>
+        <div class="ig-stats"><div><strong id="myPostCount">۰</strong><span>پست</span></div><div><strong>—</strong><span>دنبال‌کننده</span></div><div><strong>—</strong><span>دنبال‌شونده</span></div></div>
+        <button class="outline-button full" id="editProfile" type="button">ویرایش نمایه</button>
+      </section>
+      <section class="ig-suggestions">
+        <div class="ig-section-title"><h2>پیشنهادهایی برای تو</h2><button data-open-social="explore" type="button">همه</button></div>
+        <div id="suggestionList" class="suggestion-list"><p class="muted">در حال پیدا کردن حساب‌های پیشنهادی…</p></div>
+      </section>
+      <section class="ig-safety"><span>♡</span><div><strong>جامعه امن‌تر</strong><p>محتوای نامناسب را گزارش کن و اطلاعات خصوصی‌ات را محافظت کن.</p></div></section>
+      <p class="ig-footer">درباره · راهنما · حریم خصوصی · YASNAGRAM</p>
+    </aside>
+  </div>
   <dialog id="profileDialog" class="modal">
     <form method="dialog" class="modal-close"><button aria-label="بستن" class="close-button">×</button></form>
     <div class="modal-icon">◉</div><h2>نمایه تو</h2><p class="muted">نام و معرفی کوتاهت رو وارد کن.</p>
