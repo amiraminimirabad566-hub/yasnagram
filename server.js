@@ -63,6 +63,12 @@ async function initDb(){
  ALTER TABLE messages ADD COLUMN IF NOT EXISTS media_type VARCHAR(40);
  ALTER TABLE messages ADD COLUMN IF NOT EXISTS media_data BYTEA;
  CREATE INDEX IF NOT EXISTS messages_conversation_idx ON messages(conversation_id,created_at);
+ ALTER TABLE profiles ADD COLUMN IF NOT EXISTS avatar_data BYTEA;
+ ALTER TABLE profiles ADD COLUMN IF NOT EXISTS cover_data BYTEA;
+ ALTER TABLE profiles ADD COLUMN IF NOT EXISTS cover_type VARCHAR(40);
+ ALTER TABLE users ADD COLUMN IF NOT EXISTS email_verified_at TIMESTAMPTZ;
+ CREATE TABLE IF NOT EXISTS account_tokens(id TEXT PRIMARY KEY,user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,token_hash TEXT UNIQUE NOT NULL,kind VARCHAR(20) NOT NULL,expires_at TIMESTAMPTZ NOT NULL,used_at TIMESTAMPTZ,created_at TIMESTAMPTZ NOT NULL DEFAULT now());
+ CREATE INDEX IF NOT EXISTS account_tokens_lookup_idx ON account_tokens(token_hash,kind,expires_at);
  CREATE TABLE IF NOT EXISTS auth_attempts(id TEXT PRIMARY KEY,ip_hash TEXT NOT NULL,login_hash TEXT NOT NULL,created_at TIMESTAMPTZ NOT NULL DEFAULT now());
  `);
 }
@@ -90,6 +96,79 @@ app.post("/api/auth/login",async(req,res,next)=>{try{
 app.get("/api/auth/me",async(req,res,next)=>{try{const u=await currentUser(req);res.json(u?{authenticated:true,user:publicUser(u)}:{authenticated:false})}catch(e){next(e)}});
 app.post("/api/auth/logout",async(req,res,next)=>{try{const token=req.headers.cookie?.split(";").map(x=>x.trim()).find(x=>x.startsWith("yasnagram_session="))?.slice(18);if(token)await pool.query("DELETE FROM sessions WHERE token_hash=$1",[hash(decodeURIComponent(token))]);res.clearCookie("yasnagram_session",{...cookieOptions,maxAge:0}).json({ok:true})}catch(e){next(e)}});
 app.get("/api/profile",requireUser,async(req,res)=>res.json({user:publicUser(req.user)}));
+app.get("/api/account/sessions",requireUser,async(req,res,next)=>{try{
+ const token=req.headers.cookie?.split(";").map(x=>x.trim()).find(x=>x.startsWith("yasnagram_session="))?.slice(18),currentHash=token?hash(decodeURIComponent(token)):"";
+ const {rows}=await pool.query("SELECT id,created_at,expires_at,(token_hash=$2) is_current FROM sessions WHERE user_id=$1 AND expires_at>now() ORDER BY created_at DESC",[req.user.id,currentHash]);res.json({sessions:rows});
+}catch(e){next(e)}});
+app.delete("/api/account/sessions/:id",requireUser,async(req,res,next)=>{try{
+ if(!originOk(req))return jsonError(res,403,"درخواست نامعتبر است.");
+ const result=await pool.query("DELETE FROM sessions WHERE id=$1 AND user_id=$2 RETURNING id",[req.params.id,req.user.id]);if(!result.rowCount)return jsonError(res,404,"نشست پیدا نشد.");res.json({ok:true});
+}catch(e){next(e)}});
+app.post("/api/profile/media",requireUser,async(req,res,next)=>{try{
+ if(!originOk(req))return jsonError(res,403,"درخواست نامعتبر است.");
+ const kind=String(req.body.kind||""),mime=String(req.body.mediaType||""),encoded=String(req.body.mediaBase64||"");
+ if(!["avatar","cover"].includes(kind)||!["image/jpeg","image/png","image/webp"].includes(mime)||!/^[A-Za-z0-9+/]+={0,2}$/.test(encoded))return jsonError(res,400,"تصویر یا نوع آن معتبر نیست.");
+ const bytes=Buffer.from(encoded,"base64");if(!bytes.length||bytes.length>3*1024*1024)return jsonError(res,413,"تصویر باید حداکثر ۳ مگابایت باشد.");
+ if(kind==="avatar")await pool.query("UPDATE profiles SET avatar_data=$1,updated_at=now() WHERE user_id=$2",[bytes,req.user.id]);
+ else await pool.query("UPDATE profiles SET cover_data=$1,cover_type=$2,updated_at=now() WHERE user_id=$3",[bytes,mime,req.user.id]);
+ res.json({ok:true,kind});
+}catch(e){next(e)}});
+app.get("/api/users/:id/avatar",async(req,res,next)=>{try{
+ const {rows}=await pool.query("SELECT p.avatar_data,p.is_private FROM profiles p JOIN users u ON u.id=p.user_id WHERE p.user_id=$1 AND u.is_active=true",[req.params.id]);if(!rows.length||!rows[0].avatar_data)return res.status(404).end();
+ const me=await currentUser(req);if(rows[0].is_private&&me?.id!==req.params.id){const f=await pool.query("SELECT 1 FROM follows WHERE follower_id=$1 AND followed_id=$2 AND status='accepted'",[me?.id||"",req.params.id]);if(!f.rowCount)return res.status(404).end();}
+ res.set("Content-Type","image/jpeg");res.set("Cache-Control","private, max-age=300");res.send(rows[0].avatar_data);
+}catch(e){next(e)}});
+app.get("/api/users/:id/cover",async(req,res,next)=>{try{
+ const {rows}=await pool.query("SELECT cover_data,cover_type FROM profiles WHERE user_id=$1",[req.params.id]);if(!rows.length||!rows[0].cover_data)return res.status(404).end();
+ res.set("Content-Type",rows[0].cover_type||"image/jpeg");res.set("Cache-Control","private, max-age=300");res.send(rows[0].cover_data);
+}catch(e){next(e)}});
+async function sendAccountEmail(to,subject,html){
+ if(!process.env.RESEND_API_KEY||!process.env.EMAIL_FROM)return false;
+ const response=await fetch("https://api.resend.com/emails",{method:"POST",headers:{"Authorization":"Bearer "+process.env.RESEND_API_KEY,"Content-Type":"application/json"},body:JSON.stringify({from:process.env.EMAIL_FROM,to:[to],subject,html})});
+ if(!response.ok)throw new Error("email_provider_error");return true;
+}
+app.post("/api/auth/password-reset",async(req,res,next)=>{try{
+ const email=String(req.body.email||"").trim().toLowerCase();
+ if(email.length<=254&&/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email)){
+  const {rows}=await pool.query("SELECT id,email FROM users WHERE lower(email)=$1 AND is_active=true",[email]);
+  if(rows.length&&process.env.RESEND_API_KEY&&process.env.EMAIL_FROM&&process.env.APP_URL){
+   const token=random();await pool.query("INSERT INTO account_tokens(id,user_id,token_hash,kind,expires_at) VALUES($1,$2,$3,'password_reset',now()+interval '30 minutes')",[crypto.randomUUID(),rows[0].id,hash(token)]);
+   const link=process.env.APP_URL.replace(/\\/$/,"")+"/?reset="+encodeURIComponent(token);
+   await sendAccountEmail(email,"بازیابی رمز عبور یسناگرام","<p>برای تنظیم رمز تازه، این پیوند را تا ۳۰ دقیقه باز کن:</p><p><a href=\""+link+"\">بازیابی رمز عبور</a></p>");
+  }
+ }
+ res.json({ok:true,message:"اگر این ایمیل ثبت شده باشد و سرویس ایمیل فعال باشد، راهنمای بازیابی ارسال می‌شود."});
+}catch(e){next(e)}});
+app.post("/api/auth/password-reset/confirm",async(req,res,next)=>{try{
+ if(!originOk(req))return jsonError(res,403,"درخواست نامعتبر است.");
+ const token=String(req.body.token||""),password=String(req.body.password||"");if(token.length<30||password.length<10||password.length>128)return jsonError(res,400,"پیوند یا رمز عبور معتبر نیست.");
+ const client=await pool.connect();try{await client.query("BEGIN");const found=await client.query("SELECT id,user_id FROM account_tokens WHERE token_hash=$1 AND kind='password_reset' AND used_at IS NULL AND expires_at>now() FOR UPDATE",[hash(token)]);
+ if(!found.rowCount){await client.query("ROLLBACK");return jsonError(res,400,"پیوند بازیابی منقضی یا استفاده شده است.");}
+ const salt=crypto.randomBytes(16),derived=crypto.pbkdf2Sync(password,salt,310000,32,"sha256").toString("hex"),passwordHash="pbkdf2-sha256$"+salt.toString("hex")+"$"+derived;
+ await client.query("UPDATE users SET password_hash=$1 WHERE id=$2",[passwordHash,found.rows[0].user_id]);await client.query("UPDATE account_tokens SET used_at=now() WHERE id=$1",[found.rows[0].id]);await client.query("DELETE FROM sessions WHERE user_id=$1",[found.rows[0].user_id]);await client.query("COMMIT");
+ }catch(e){await client.query("ROLLBACK");throw e}finally{client.release()}
+ res.json({ok:true,message:"رمز عبور تغییر کرد؛ دوباره وارد شو."});
+}catch(e){next(e)}});
+app.post("/api/auth/verify-email",requireUser,async(req,res,next)=>{try{
+ const {rows}=await pool.query("SELECT email,email_verified_at FROM users WHERE id=$1",[req.user.id]);if(!rows[0]?.email)return jsonError(res,400,"ابتدا در پروفایل ایمیل ثبت کن.");if(rows[0].email_verified_at)return res.json({ok:true,verified:true});
+ if(!process.env.RESEND_API_KEY||!process.env.EMAIL_FROM||!process.env.APP_URL)return jsonError(res,503,"تنظیمات سرویس ایمیل هنوز روی سرور ثبت نشده است.");
+ const token=random();await pool.query("INSERT INTO account_tokens(id,user_id,token_hash,kind,expires_at) VALUES($1,$2,$3,'email_verify',now()+interval '24 hours')",[crypto.randomUUID(),req.user.id,hash(token)]);
+ const link=process.env.APP_URL.replace(/\\/$/,"")+"/?verify="+encodeURIComponent(token);
+ await sendAccountEmail(rows[0].email,"تأیید ایمیل یسناگرام","<p>برای تأیید ایمیل، پیوند زیر را باز کن:</p><p><a href=\""+link+"\">تأیید ایمیل</a></p>");
+ res.json({ok:true,message:"پیوند تأیید ارسال شد."});
+}catch(e){next(e)}});
+app.post("/api/auth/verify-email/confirm",async(req,res,next)=>{try{
+ if(!originOk(req))return jsonError(res,403,"درخواست نامعتبر است.");const token=String(req.body.token||"");if(token.length<30)return jsonError(res,400,"پیوند معتبر نیست.");
+ const {rows}=await pool.query("UPDATE account_tokens SET used_at=now() WHERE token_hash=$1 AND kind='email_verify' AND used_at IS NULL AND expires_at>now() RETURNING user_id",[hash(token)]);if(!rows.length)return jsonError(res,400,"پیوند تأیید منقضی یا استفاده شده است.");
+ await pool.query("UPDATE users SET email_verified_at=now() WHERE id=$1",[rows[0].user_id]);res.json({ok:true,message:"ایمیل تأیید شد."});
+}catch(e){next(e)}});
+app.get("/api/admin/data-export",requireUser,async(req,res,next)=>{try{
+ if(!req.user.is_admin)return jsonError(res,403,"دسترسی مدیر لازم است.");
+ const tables=["users","profiles","posts","comments","follows","stories","reports","notifications"],result={createdAt:new Date().toISOString(),warning:"این خروجی جایگزین پشتیبان‌گیری کامل پایگاه داده و فایل‌های رسانه‌ای نیست.",data:{}};
+ for(const table of tables){const cols=table==="users"?"id,username,email,is_admin,is_active,created_at":"*";const {rows}=await pool.query("SELECT "+cols+" FROM "+table+" ORDER BY created_at DESC LIMIT 10000");result.data[table]=rows.map(row=>{if(table==="profiles"){const {avatar_data,cover_data,...safe}=row;return safe;}return row;});}
+ res.set("Content-Disposition","attachment; filename=yasnagram-data-export.json");res.json(result);
+}catch(e){next(e)}});
+
 app.put("/api/profile/privacy",requireUser,async(req,res,next)=>{try{
  if(!originOk(req))return jsonError(res,403,"درخواست نامعتبر است.");
  if(typeof req.body.isPrivate!=="boolean")return jsonError(res,400,"وضعیت حریم خصوصی معتبر نیست.");
