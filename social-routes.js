@@ -11,8 +11,10 @@ export async function installSocialFeatures(app, pool, requireUser) {
       user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
       post_id TEXT NOT NULL REFERENCES posts(id) ON DELETE CASCADE,
       created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+      collection_name TEXT NOT NULL DEFAULT 'عمومی',
       PRIMARY KEY(user_id, post_id)
     );
+    ALTER TABLE saved_posts ADD COLUMN IF NOT EXISTS collection_name TEXT NOT NULL DEFAULT 'عمومی';
     CREATE TABLE IF NOT EXISTS blocks(
       blocker_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
       blocked_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
@@ -102,8 +104,9 @@ export async function installSocialFeatures(app, pool, requireUser) {
       if (!validOrigin(req)) return fail(res,403,"درخواست نامعتبر است.");
       const exists = await pool.query("SELECT id FROM posts WHERE id=$1 AND status='published'", [req.params.id]);
       if (!exists.rowCount) return fail(res,404,"پست پیدا نشد.");
-      await pool.query("INSERT INTO saved_posts(user_id,post_id) VALUES($1,$2) ON CONFLICT DO NOTHING", [req.user.id, req.params.id]);
-      res.json({ ok:true, saved:true });
+      const collection = clean(req.body?.collectionName || "عمومی", 40) || "عمومی";
+      await pool.query("INSERT INTO saved_posts(user_id,post_id,collection_name) VALUES($1,$2,$3) ON CONFLICT(user_id,post_id) DO UPDATE SET collection_name=EXCLUDED.collection_name", [req.user.id, req.params.id, collection]);
+      res.json({ ok:true, saved:true, collectionName:collection });
     } catch(e) { next(e); }
   });
 
@@ -115,10 +118,17 @@ export async function installSocialFeatures(app, pool, requireUser) {
     } catch(e) { next(e); }
   });
 
+  app.get("/api/saved/collections", requireUser, async (req,res,next) => {
+    try {
+      const { rows } = await pool.query("SELECT collection_name,count(*)::int post_count FROM saved_posts s JOIN posts p ON p.id=s.post_id WHERE s.user_id=$1 AND p.status='published' GROUP BY collection_name ORDER BY collection_name", [req.user.id]);
+      res.json({ collections: rows });
+    } catch(e) { next(e); }
+  });
+
   app.get("/api/saved", requireUser, async (req,res,next) => {
     try {
       const { rows } = await pool.query(`
-        SELECT p.id,p.body,p.created_at,u.username,pr.display_name,
+        SELECT p.id,p.body,p.created_at,s.collection_name,u.username,pr.display_name,
           (SELECT count(*)::int FROM likes l WHERE l.post_id=p.id) likes_count,
           EXISTS(SELECT 1 FROM likes l WHERE l.post_id=p.id AND l.user_id=$1) liked
         FROM saved_posts s JOIN posts p ON p.id=s.post_id
