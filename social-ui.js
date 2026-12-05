@@ -24,7 +24,7 @@
   const messages=modal("messagesDialog","پیام‌های خصوصی","گفت‌وگوهای حساب تو.");
   const messageLayout=el("div","message-layout"),threads=el("div","message-threads"),thread=el("section","message-thread");
   const threadTitle=el("strong","","یک گفت‌وگو انتخاب کن"),messageList=el("div","message-list"),sendForm=el("form","message-send"),messageInput=el("input");messageInput.placeholder="پیامت را بنویس...";
-  const send=el("button","primary-button","ارسال");send.type="submit";sendForm.append(messageInput,send);thread.append(threadTitle,messageList,sendForm);messageLayout.append(threads,thread);messages.append(messageLayout);
+  const messageFile=el("input","message-image-input");messageFile.type="file";messageFile.accept="image/jpeg,image/png,image/webp";messageFile.setAttribute("aria-label","افزودن تصویر به پیام");const send=el("button","primary-button","ارسال");send.type="submit";sendForm.append(messageInput,messageFile,send);thread.append(threadTitle,messageList,sendForm);messageLayout.append(threads,thread);messages.append(messageLayout);
   const notifications=modal("notificationsDialog","اعلان‌ها","فعالیت‌های جدید حساب تو.");
   const notificationList=el("div","social-results");notifications.append(notificationList);
   const requests=modal("requestsDialog","درخواست‌های دنبال‌کردن","درخواست‌های منتظر تأیید.");
@@ -57,15 +57,16 @@
     activeConversation=id;threadTitle.textContent=name;messageList.replaceChildren();
     try{
       const data=await request("/api/conversations/"+encodeURIComponent(id)+"/messages");
-      data.messages.forEach(m=>{const item=el("p",m.sender_id===window.__yasnagramUserId?"message-bubble mine":"message-bubble",m.body);item.append(el("small","message-time",new Date(m.created_at).toLocaleTimeString("fa-IR",{hour:"2-digit",minute:"2-digit"})));messageList.append(item);});
+      data.messages.forEach(m=>{const item=el("div",m.sender_id===window.__yasnagramUserId?"message-bubble mine":"message-bubble");if(m.body)item.append(el("p","",m.body));if(m.media_type){const image=el("img","message-media");image.src="/api/conversations/"+encodeURIComponent(id)+"/messages/"+encodeURIComponent(m.id)+"/media";image.alt="تصویر پیام";image.loading="lazy";item.append(image);}item.append(el("small","message-time",new Date(m.created_at).toLocaleTimeString("fa-IR",{hour:"2-digit",minute:"2-digit"})));messageList.append(item);});
       messageList.scrollTop=messageList.scrollHeight;
     }catch(e){toast(e.message);}
   }
   setInterval(()=>{if(messages.open&&activeConversation)loadMessages(activeConversation,threadTitle.textContent);},10000);
   sendForm.addEventListener("submit",async e=>{
-    e.preventDefault();const body=messageInput.value.trim();if(!body||!activeConversation)return;
+    e.preventDefault();const body=messageInput.value.trim(),file=messageFile.files?.[0];if((!body&&!file)||!activeConversation)return;
+    if(file&&(!["image/jpeg","image/png","image/webp"].includes(file.type)||file.size>5*1024*1024)){toast("تصویر پیام باید JPG، PNG یا WebP و حداکثر ۵ مگابایت باشد.");return;}
     send.disabled=true;
-    try{await request("/api/conversations/"+encodeURIComponent(activeConversation)+"/messages",{method:"POST",body:JSON.stringify({body})});messageInput.value="";await loadMessages(activeConversation,threadTitle.textContent);}
+    try{let mediaBase64="";if(file)mediaBase64=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(String(reader.result).split(",")[1]||"");reader.onerror=reject;reader.readAsDataURL(file)});await request("/api/conversations/"+encodeURIComponent(activeConversation)+"/messages",{method:"POST",body:JSON.stringify({body,mediaType:file?.type||"",mediaBase64})});messageInput.value="";messageFile.value="";await loadMessages(activeConversation,threadTitle.textContent);}
     catch(err){toast(err.message);}finally{send.disabled=false;}
   });
   async function loadNotifications(){
