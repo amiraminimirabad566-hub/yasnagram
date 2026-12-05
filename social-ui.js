@@ -125,6 +125,7 @@
   }
   window.YasnaGramOpenProfile=loadOwnProfile;
   const publicProfileDialog=modal("yasnaPublicProfileDialog","نمایه کاربر","اطلاعات و نوشته‌های عمومی این حساب.");
+  publicProfileDialog.classList.add("yasnaPublicProfileDialog");
   const publicProfileHero=el("section","yasna-profile-hero"),publicProfileAvatar=el("span","yasna-profile-avatar","ی"),publicProfileIdentity=el("div","yasna-profile-identity"),publicProfileStats=el("div","yasna-profile-stats"),publicProfileBio=el("p","yasna-profile-bio",""),publicProfilePosts=el("div","yasna-profile-posts"),publicFollow=el("button","primary-button","دنبال‌کردن");
   publicFollow.type="button";publicProfileHero.append(publicProfileAvatar,publicProfileIdentity,publicFollow);
   publicProfileDialog.append(publicProfileHero,publicProfileStats,publicProfileBio,el("h3","yasna-profile-section-title","نوشته‌های عمومی"),publicProfilePosts);
@@ -132,13 +133,13 @@
   async function loadPublicProfile(userId){
     openDialog("yasnaPublicProfileDialog");publicProfilePosts.replaceChildren(el("p","muted","در حال دریافت نمایه..."));
     try{
-      const data=await request("/api/users/"+encodeURIComponent(userId)),u=data.user||{};publicProfileUser=u;
+      const [data,me]=await Promise.all([request("/api/users/"+encodeURIComponent(userId)),signedIn()?request("/api/auth/me"):Promise.resolve({user:null})]),u=data.user||{};publicProfileUser=u;
       publicProfileAvatar.textContent=(u.display_name||u.username||"ی").slice(0,1);
       publicProfileIdentity.replaceChildren(el("h2","",u.display_name||u.username),el("p","muted","@"+u.username));
       publicProfileBio.textContent=data.private?"این حساب خصوصی است. برای دیدن نوشته‌ها درخواست دنبال‌کردن بفرست.":(u.bio||"هنوز معرفی‌ای ثبت نشده است.");
       publicProfileStats.replaceChildren();
       [[u.posts_count||0,"نوشته"],[u.followers_count||0,"دنبال‌کننده"],[u.following_count||0,"دنبال‌شونده"]].forEach(([n,l])=>{const cell=el("div","");cell.append(el("strong","",String(n)),el("span","",l));publicProfileStats.append(cell);});
-      publicFollow.hidden=!signedIn()||!u.id;
+      publicFollow.hidden=!signedIn()||!u.id||String(me.user?.id)===String(u.id);
       const status=u.follow_status||"none";publicFollow.textContent=status==="accepted"?"دنبال می‌کنی":status==="pending"?"درخواست ارسال شده":"دنبال‌کردن";publicFollow.disabled=status!=="none";
       publicFollow.onclick=async()=>{if(!publicProfileUser)return;publicFollow.disabled=true;try{const result=await request("/api/users/"+encodeURIComponent(publicProfileUser.id)+"/follow",{method:"POST",body:"{}"});publicFollow.textContent=result.status==="pending"?"درخواست ارسال شد":"دنبال می‌کنی";}catch(e){publicFollow.disabled=false;toast(e.message);}};
       publicProfilePosts.replaceChildren();
