@@ -136,7 +136,7 @@ app.post("/api/auth/password-reset",async(req,res,next)=>{try{
   const {rows}=await pool.query("SELECT id,email FROM users WHERE lower(email)=$1 AND is_active=true",[email]);
   if(rows.length&&process.env.RESEND_API_KEY&&process.env.EMAIL_FROM&&process.env.APP_URL){
    const token=random();await pool.query("INSERT INTO account_tokens(id,user_id,token_hash,kind,expires_at) VALUES($1,$2,$3,'password_reset',now()+interval '30 minutes')",[crypto.randomUUID(),rows[0].id,hash(token)]);
-   const link=process.env.APP_URL.replace(/\\/$/,"")+"/?reset="+encodeURIComponent(token);
+ const base=process.env.APP_URL.endsWith("/")?process.env.APP_URL.slice(0,-1):process.env.APP_URL;const link=base+"/?reset="+encodeURIComponent(token);
    await sendAccountEmail(email,"بازیابی رمز عبور یسناگرام","<p>برای تنظیم رمز تازه، این پیوند را تا ۳۰ دقیقه باز کن:</p><p><a href=\""+link+"\">بازیابی رمز عبور</a></p>");
   }
  }
@@ -156,7 +156,7 @@ app.post("/api/auth/verify-email",requireUser,async(req,res,next)=>{try{
  const {rows}=await pool.query("SELECT email,email_verified_at FROM users WHERE id=$1",[req.user.id]);if(!rows[0]?.email)return jsonError(res,400,"ابتدا در پروفایل ایمیل ثبت کن.");if(rows[0].email_verified_at)return res.json({ok:true,verified:true});
  if(!process.env.RESEND_API_KEY||!process.env.EMAIL_FROM||!process.env.APP_URL)return jsonError(res,503,"تنظیمات سرویس ایمیل هنوز روی سرور ثبت نشده است.");
  const token=random();await pool.query("INSERT INTO account_tokens(id,user_id,token_hash,kind,expires_at) VALUES($1,$2,$3,'email_verify',now()+interval '24 hours')",[crypto.randomUUID(),req.user.id,hash(token)]);
- const link=process.env.APP_URL.replace(/\\/$/,"")+"/?verify="+encodeURIComponent(token);
+ const base=process.env.APP_URL.endsWith("/")?process.env.APP_URL.slice(0,-1):process.env.APP_URL;const link=base+"/?verify="+encodeURIComponent(token);
  await sendAccountEmail(rows[0].email,"تأیید ایمیل یسناگرام","<p>برای تأیید ایمیل، پیوند زیر را باز کن:</p><p><a href=\""+link+"\">تأیید ایمیل</a></p>");
  res.json({ok:true,message:"پیوند تأیید ارسال شد."});
 }catch(e){next(e)}});
