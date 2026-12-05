@@ -112,7 +112,7 @@
     const close=el("button","close-button","×");close.type="button";close.addEventListener("click",()=>panel.remove());head.append(close);
     const list=el("div","reel-comment-list","در حال بارگذاری...");
     const form=el("form","reel-comment-form"),input=el("input"),send=el("button","","ارسال");input.placeholder="دیدگاه بنویس...";send.type="submit";form.append(input,send);
-    form.addEventListener("submit",async e=>{e.preventDefault();if(!signedIn){toast("برای دیدگاه گذاشتن وارد حساب شو.");return;}const body=input.value.trim();if(!body)return;try{await json("/api/reels/"+reel.id+"/comments",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({body})});input.value="";await loadComments();}catch(err){toast(err.message);}});
+    form.addEventListener("submit",async e=>{e.preventDefault();if(!signedIn){toast("برای دیدگاه گذاشتن وارد حساب شو.");return;}const body=input.value.trim();if(!body)return;try{const result=await json("/api/reels/"+reel.id+"/comments",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({body})});input.value="";if(result.status==="pending"){toast(result.message||"دیدگاه برای بررسی ارسال شد.");return;}await loadComments();}catch(err){toast(err.message);}});
     async function loadComments(){try{const d=await json("/api/reels/"+reel.id+"/comments");list.replaceChildren();(d.comments||[]).forEach(c=>{const p=el("p","");p.append(el("strong","",c.display_name||c.username),document.createTextNode(" "+c.body));list.append(p);});reel.comments_count=(d.comments||[]).length;}catch(e){list.textContent=e.message;}}
     panel.append(head,list,form);card.append(panel);await loadComments();
   }
