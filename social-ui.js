@@ -107,8 +107,6 @@
     if(section==="reels")$(".reel-nav-button")?.click();
   }
   document.querySelectorAll("[data-open-social]").forEach(b=>b.addEventListener("click",()=>openSocialSection(b.dataset.openSocial)));
-  $("#navProfile")?.addEventListener("click",()=>openDialog("profileDialog"));
-  $("#mobileProfile")?.addEventListener("click",()=>openDialog("profileDialog"));
   $("[data-mobile-home]")?.addEventListener("click",()=>{document.querySelector('[data-filter="all"]')?.click();window.scrollTo({top:0,behavior:"smooth"});});
   search.addEventListener("input",()=>loadExplore(search.value.trim()));
   popular.addEventListener("click",async()=>{
