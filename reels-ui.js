@@ -52,9 +52,9 @@
   `;
   document.body.append(dialog);
   const nav=$(".side-nav");
-  if(nav){const b=el("button","reel-nav-button","");b.innerHTML="<span>▶</span> ریلز";b.type="button";b.addEventListener("click",openReels);nav.append(b);}
+  if(nav){const existing=nav.querySelector(".reel-nav-button");if(existing){existing.addEventListener("click",openReels);}else{const b=el("button","reel-nav-button","");b.innerHTML="<span>▶</span> ریلز";b.type="button";b.addEventListener("click",openReels);nav.append(b);}}
   const mobile=$(".mobile-footer");
-  if(mobile){const existing=mobile.querySelector('[data-open-social="reels"]');if(existing){existing.classList.add("reel-nav-button");existing.addEventListener("click",openReels);}else{const b=el("button","reel-nav-button","▶ ریلز");b.type="button";b.addEventListener("click",openReels);mobile.prepend(b);}}
+  if(mobile){const existing=mobile.querySelector("[data-reels-open], [data-open-social=\"reels\"]");if(existing){existing.classList.add("reel-nav-button");existing.addEventListener("click",openReels);}else{const b=el("button","reel-nav-button","▶ ریلز");b.type="button";b.addEventListener("click",openReels);mobile.prepend(b);}}
 
   let isAdmin=false, signedIn=false, feed=[];
   async function json(url,options={}) {
