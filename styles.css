@@ -331,3 +331,6 @@ body{background:var(--bg);color:var(--text)}
 .yasna-profile-hero{flex-wrap:wrap}.yasna-profile-hero>.primary-button{width:100%}
 .yasna-profile-avatar{width:68px;height:68px;flex-basis:68px;border-radius:21px}.yasna-profile-posts{grid-template-columns:1fr}
 }
+
+/* Saved post collections */
+.saved-collection-group{display:grid;gap:12px;margin:0 0 22px}.saved-collection-title{margin:4px 2px 2px;padding:12px 14px;border:1px solid var(--line,#e6eaf0);border-radius:14px;background:var(--surface,#fff);font-size:14px;font-weight:800;color:var(--text,#182230)}
