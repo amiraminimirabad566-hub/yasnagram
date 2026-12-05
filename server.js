@@ -122,7 +122,7 @@ app.get("/api/users/:id/avatar",async(req,res,next)=>{try{
  res.set("Content-Type",rows[0].avatar_type||"image/jpeg");res.set("Cache-Control","private, max-age=300");res.send(rows[0].avatar_data);
 }catch(e){next(e)}});
 app.get("/api/users/:id/cover",async(req,res,next)=>{try{
- const {rows}=await pool.query("SELECT cover_data,cover_type FROM profiles WHERE user_id=$1",[req.params.id]);if(!rows.length||!rows[0].cover_data)return res.status(404).end();
+ const {rows}=await pool.query("SELECT cover_data,cover_type,is_private FROM profiles WHERE user_id=$1",[req.params.id]);if(!rows.length||!rows[0].cover_data)return res.status(404).end();const me=await currentUser(req);if(rows[0].is_private&&me?.id!==req.params.id){const f=await pool.query("SELECT 1 FROM follows WHERE follower_id=$1 AND followed_id=$2 AND status=$3",[me?.id||"",req.params.id,"accepted"]);if(!f.rowCount)return res.status(404).end();}
  res.set("Content-Type",rows[0].cover_type||"image/jpeg");res.set("Cache-Control","private, max-age=300");res.send(rows[0].cover_data);
 }catch(e){next(e)}});
 async function sendAccountEmail(to,subject,html){
@@ -168,7 +168,7 @@ app.post("/api/auth/verify-email/confirm",async(req,res,next)=>{try{
 app.get("/api/admin/data-export",requireUser,async(req,res,next)=>{try{
  if(!req.user.is_admin)return jsonError(res,403,"دسترسی مدیر لازم است.");
  const tables=["users","profiles","posts","comments","follows","stories","reports","notifications"],result={createdAt:new Date().toISOString(),warning:"این خروجی جایگزین پشتیبان‌گیری کامل پایگاه داده و فایل‌های رسانه‌ای نیست.",data:{}};
- for(const table of tables){const cols=table==="users"?"id,username,email,is_admin,is_active,created_at":(table==="posts"?"id,user_id,body,visibility,status,created_at,updated_at":table==="stories"?"id,user_id,text,expires_at,created_at":table==="profiles"?"user_id,display_name,bio,avatar_url,website,is_private,updated_at":"*");const {rows}=await pool.query("SELECT "+cols+" FROM "+table+" ORDER BY created_at DESC LIMIT 10000");result.data[table]=rows.map(row=>{if(table==="profiles"){const {avatar_data,cover_data,...safe}=row;return safe;}return row;});}
+ for(const table of tables){const cols=table==="users"?"id,username,email,is_admin,is_active,created_at":(table==="posts"?"id,user_id,body,visibility,status,created_at,updated_at":table==="stories"?"id,user_id,text,expires_at,created_at":table==="profiles"?"user_id,display_name,bio,avatar_url,website,is_private,updated_at":"*");const order=table==="profiles"?"updated_at":"created_at";const {rows}=await pool.query("SELECT "+cols+" FROM "+table+" ORDER BY "+order+" DESC LIMIT 10000");result.data[table]=rows.map(row=>{if(table==="profiles"){const {avatar_data,cover_data,...safe}=row;return safe;}return row;});}
  res.set("Content-Disposition","attachment; filename=yasnagram-data-export.json");res.json(result);
 }catch(e){next(e)}});
 
