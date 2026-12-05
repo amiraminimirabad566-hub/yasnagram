@@ -231,7 +231,7 @@ export async function installSocialFeatures(app, pool, requireUser) {
       const member = await pool.query("SELECT 1 FROM conversation_members WHERE conversation_id=$1 AND user_id=$2", [req.params.id,req.user.id]);
       if (!member.rowCount) return fail(res,404,"گفت‌وگو پیدا نشد.");
       const { rows } = await pool.query(`
-        SELECT m.id,m.body,m.created_at,m.sender_id,u.username,p.display_name
+        SELECT m.id,m.body,m.created_at,m.sender_id,m.media_type,u.username,p.display_name
         FROM messages m JOIN users u ON u.id=m.sender_id JOIN profiles p ON p.user_id=u.id
         WHERE m.conversation_id=$1 ORDER BY m.created_at ASC LIMIT 200
       `, [req.params.id]);
@@ -239,11 +239,31 @@ export async function installSocialFeatures(app, pool, requireUser) {
     } catch(e) { next(e); }
   });
 
+  app.get("/api/conversations/:id/messages/:messageId/media", requireUser, async (req,res,next) => {
+    try {
+      const { rows } = await pool.query(`
+        SELECT m.media_type,m.media_data FROM messages m
+        JOIN conversation_members cm ON cm.conversation_id=m.conversation_id
+        WHERE m.id=$1 AND m.conversation_id=$2 AND cm.user_id=$3 AND m.media_data IS NOT NULL
+      `, [req.params.messageId,req.params.id,req.user.id]);
+      if (!rows.length) return res.status(404).end();
+      res.set("Content-Type",rows[0].media_type);
+      res.set("Cache-Control","private, no-store");
+      res.set("X-Content-Type-Options","nosniff");
+      res.send(rows[0].media_data);
+    } catch(e) { next(e); }
+  });
+
   app.post("/api/conversations/:id/messages", requireUser, async (req,res,next) => {
     try {
       if (!validOrigin(req)) return fail(res,403,"درخواست نامعتبر است.");
-      const body = clean(req.body.body,4000);
-      if (!body) return fail(res,400,"متن پیام خالی است.");
+      const body = clean(req.body?.body,4000);
+      const mediaType = clean(req.body?.mediaType,40);
+      const encoded = clean(req.body?.mediaBase64,7*1024*1024);
+      if (!body && !encoded) return fail(res,400,"متن یا تصویر پیام را وارد کن.");
+      if (encoded && (!["image/jpeg","image/png","image/webp"].includes(mediaType) || !/^[A-Za-z0-9+/]+={0,2}$/.test(encoded))) return fail(res,400,"فرمت تصویر پیام معتبر نیست.");
+      const media = encoded ? Buffer.from(encoded,"base64") : null;
+      if (media && (!media.length || media.length > 5*1024*1024)) return fail(res,413,"حجم تصویر پیام باید حداکثر ۵ مگابایت باشد.");
       const member = await pool.query(`
         SELECT 1 FROM conversation_members mine
         JOIN conversation_members other ON other.conversation_id=mine.conversation_id AND other.user_id<>mine.user_id
@@ -251,7 +271,7 @@ export async function installSocialFeatures(app, pool, requireUser) {
           AND NOT EXISTS(SELECT 1 FROM blocks b WHERE (b.blocker_id=mine.user_id AND b.blocked_id=other.user_id) OR (b.blocker_id=other.user_id AND b.blocked_id=mine.user_id))
       `, [req.params.id,req.user.id]);
       if (!member.rowCount) return fail(res,404,"گفت‌وگو در دسترس نیست.");
-      const { rows } = await pool.query("INSERT INTO messages(id,conversation_id,sender_id,body) VALUES($1,$2,$3,$4) RETURNING id,body,created_at", [id(),req.params.id,req.user.id,body]);
+      const { rows } = await pool.query("INSERT INTO messages(id,conversation_id,sender_id,body,media_type,media_data) VALUES($1,$2,$3,$4,$5,$6) RETURNING id,body,created_at,media_type", [id(),req.params.id,req.user.id,body,media?mediaType:null,media]);
       const recipients = await pool.query("SELECT user_id FROM conversation_members WHERE conversation_id=$1 AND user_id<>$2", [req.params.id,req.user.id]);
       for (const recipient of recipients.rows) {
         await pool.query("INSERT INTO notifications(id,user_id,actor_id,kind,target_id) VALUES($1,$2,$3,'message',$4)", [id(),recipient.user_id,req.user.id,req.params.id]);
