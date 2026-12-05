@@ -24,6 +24,14 @@ export async function installSocialFeatures(app, pool, requireUser) {
     );
     CREATE INDEX IF NOT EXISTS messages_conversation_created_idx ON messages(conversation_id, created_at DESC);
     CREATE INDEX IF NOT EXISTS notifications_user_created_idx ON notifications(user_id, created_at DESC);
+    ALTER TABLE conversations ADD COLUMN IF NOT EXISTS title VARCHAR(80);
+    CREATE TABLE IF NOT EXISTS message_reads(
+      message_id TEXT NOT NULL REFERENCES messages(id) ON DELETE CASCADE,
+      user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      read_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+      PRIMARY KEY(message_id,user_id)
+    );
+    CREATE INDEX IF NOT EXISTS message_reads_user_idx ON message_reads(user_id,read_at DESC);
   `);
 
   app.get("/api/users/:id", async (req, res, next) => {
@@ -178,16 +186,27 @@ export async function installSocialFeatures(app, pool, requireUser) {
   app.get("/api/conversations", requireUser, async (req,res,next) => {
     try {
       const { rows } = await pool.query(`
-        SELECT c.id,c.created_at,
-          u.id other_user_id,u.username other_username,p.display_name other_display_name,
-          m.body last_message,m.created_at last_message_at
+        SELECT c.id,c.title,c.created_at,
+          COALESCE(c.title, string_agg(DISTINCT p.display_name, '، ' ORDER BY p.display_name)) conversation_name,
+          count(DISTINCT cm.user_id)::int member_count,
+          (SELECT m.body FROM messages m WHERE m.conversation_id=c.id ORDER BY m.created_at DESC LIMIT 1) last_message,
+          (SELECT m.created_at FROM messages m WHERE m.conversation_id=c.id ORDER BY m.created_at DESC LIMIT 1) last_message_at,
+          (SELECT count(*)::int FROM messages m
+            WHERE m.conversation_id=c.id AND m.sender_id<>$1
+              AND NOT EXISTS(SELECT 1 FROM message_reads mr WHERE mr.message_id=m.id AND mr.user_id=$1)) unread_count
         FROM conversations c
         JOIN conversation_members mine ON mine.conversation_id=c.id AND mine.user_id=$1
-        JOIN conversation_members other ON other.conversation_id=c.id AND other.user_id<>$1
-        JOIN users u ON u.id=other.user_id JOIN profiles p ON p.user_id=u.id
-        LEFT JOIN LATERAL (SELECT body,created_at FROM messages WHERE conversation_id=c.id ORDER BY created_at DESC LIMIT 1) m ON true
-        WHERE NOT EXISTS(SELECT 1 FROM blocks b WHERE (b.blocker_id=$1 AND b.blocked_id=u.id) OR (b.blocker_id=u.id AND b.blocked_id=$1))
-        ORDER BY COALESCE(m.created_at,c.created_at) DESC LIMIT 50
+        JOIN conversation_members cm ON cm.conversation_id=c.id
+        JOIN users u ON u.id=cm.user_id
+        JOIN profiles p ON p.user_id=u.id
+        WHERE NOT EXISTS(
+          SELECT 1 FROM conversation_members other
+          JOIN blocks b ON (b.blocker_id=$1 AND b.blocked_id=other.user_id) OR (b.blocker_id=other.user_id AND b.blocked_id=$1)
+          WHERE other.conversation_id=c.id AND other.user_id<>$1
+        )
+        GROUP BY c.id
+        ORDER BY COALESCE((SELECT max(created_at) FROM messages WHERE conversation_id=c.id),c.created_at) DESC
+        LIMIT 50
       `, [req.user.id]);
       res.json({ conversations: rows });
     } catch(e) { next(e); }
@@ -196,33 +215,48 @@ export async function installSocialFeatures(app, pool, requireUser) {
   app.post("/api/conversations", requireUser, async (req,res,next) => {
     try {
       if (!validOrigin(req)) return fail(res,403,"درخواست نامعتبر است.");
-      const username = clean(req.body.username,24).toLowerCase();
-      if (!username) return fail(res,400,"نام کاربری را وارد کن.");
-      const { rows } = await pool.query("SELECT id FROM users WHERE username=$1 AND is_active=true", [username]);
-      if (!rows.length) return fail(res,404,"کاربر پیدا نشد.");
-      const otherId = rows[0].id;
-      if (otherId === req.user.id) return fail(res,400,"نمی‌توانی به خودت پیام بدهی.");
-      const blocked = await pool.query("SELECT 1 FROM blocks WHERE (blocker_id=$1 AND blocked_id=$2) OR (blocker_id=$2 AND blocked_id=$1)", [req.user.id,otherId]);
-      if (blocked.rowCount) return fail(res,403,"امکان شروع گفت‌وگو با این کاربر وجود ندارد.");
+      const usernames = Array.isArray(req.body.usernames)
+        ? [...new Set(req.body.usernames.map(x => clean(x,24).toLowerCase()).filter(Boolean))]
+        : [clean(req.body.username,24).toLowerCase()].filter(Boolean);
+      if (!usernames.length || usernames.length > 20) return fail(res,400,"برای گفت‌وگو یک تا ۲۰ کاربر انتخاب کن.");
+      const { rows: people } = await pool.query(
+        "SELECT id,username FROM users WHERE username=ANY($1::text[]) AND is_active=true",
+        [usernames]
+      );
+      if (people.length !== usernames.length) return fail(res,404,"یک یا چند کاربر پیدا نشدند.");
+      const ids = [...new Set([req.user.id,...people.map(x=>x.id)])];
+      if (ids.length < 2) return fail(res,400,"برای ساخت گفت‌وگو حداقل یک عضو دیگر لازم است.");
+      const blocked = await pool.query(
+        "SELECT 1 FROM blocks WHERE (blocker_id=ANY($1::text[]) AND blocked_id=ANY($1::text[]))",
+        [ids]
+      );
+      if (blocked.rowCount) return fail(res,403,"بین اعضای انتخاب‌شده محدودیت مسدودسازی وجود دارد.");
+      const isGroup = ids.length > 2;
+      const title = isGroup ? clean(req.body.title,80) || "گروه جدید" : null;
       const client = await pool.connect();
       let conversationId;
       try {
         await client.query("BEGIN");
-        const existing = await client.query(`
-          SELECT c.id FROM conversations c
-          JOIN conversation_members a ON a.conversation_id=c.id AND a.user_id=$1
-          JOIN conversation_members b ON b.conversation_id=c.id AND b.user_id=$2
-          WHERE (SELECT count(*) FROM conversation_members WHERE conversation_id=c.id)=2 LIMIT 1
-        `, [req.user.id,otherId]);
-        conversationId = existing.rows[0]?.id;
+        if (!isGroup) {
+          const existing = await client.query(`
+            SELECT c.id FROM conversations c
+            JOIN conversation_members a ON a.conversation_id=c.id AND a.user_id=$1
+            JOIN conversation_members b ON b.conversation_id=c.id AND b.user_id=$2
+            WHERE (SELECT count(*) FROM conversation_members WHERE conversation_id=c.id)=2
+            LIMIT 1
+          `, [ids[0],ids[1]]);
+          conversationId = existing.rows[0]?.id;
+        }
         if (!conversationId) {
           conversationId = id();
-          await client.query("INSERT INTO conversations(id) VALUES($1)", [conversationId]);
-          await client.query("INSERT INTO conversation_members(conversation_id,user_id) VALUES($1,$2),($1,$3)", [conversationId,req.user.id,otherId]);
+          await client.query("INSERT INTO conversations(id,title) VALUES($1,$2)", [conversationId,title]);
+          for (const memberId of ids) {
+            await client.query("INSERT INTO conversation_members(conversation_id,user_id) VALUES($1,$2)", [conversationId,memberId]);
+          }
         }
         await client.query("COMMIT");
       } catch(e) { await client.query("ROLLBACK"); throw e; } finally { client.release(); }
-      res.status(201).json({ ok:true, conversationId });
+      res.status(201).json({ ok:true, conversationId, group:isGroup, title });
     } catch(e) { next(e); }
   });
 
@@ -231,10 +265,16 @@ export async function installSocialFeatures(app, pool, requireUser) {
       const member = await pool.query("SELECT 1 FROM conversation_members WHERE conversation_id=$1 AND user_id=$2", [req.params.id,req.user.id]);
       if (!member.rowCount) return fail(res,404,"گفت‌وگو پیدا نشد.");
       const { rows } = await pool.query(`
-        SELECT m.id,m.body,m.created_at,m.sender_id,m.media_type,u.username,p.display_name
+        SELECT m.id,m.body,m.created_at,m.sender_id,m.media_type,u.username,p.display_name,
+          EXISTS(SELECT 1 FROM message_reads mr WHERE mr.message_id=m.id AND mr.user_id=$2) read_by_me
         FROM messages m JOIN users u ON u.id=m.sender_id JOIN profiles p ON p.user_id=u.id
         WHERE m.conversation_id=$1 ORDER BY m.created_at ASC LIMIT 200
-      `, [req.params.id]);
+      `, [req.params.id,req.user.id]);
+      await pool.query(`
+        INSERT INTO message_reads(message_id,user_id)
+        SELECT id,$2 FROM messages WHERE conversation_id=$1 AND sender_id<>$2
+        ON CONFLICT(message_id,user_id) DO NOTHING
+      `, [req.params.id,req.user.id]);
       res.json({ messages: rows });
     } catch(e) { next(e); }
   });
