@@ -1,5 +1,8 @@
 import crypto from "node:crypto";
 
+const reviewTerms = ["porn", "xxx", "پورن", "نود", "سکس", "برهنگی", "برهنه", "محتوای جنسی صریح", "فیلم جنسی"];
+const needsReview = value => reviewTerms.some(term => String(value || "").toLocaleLowerCase("fa").includes(term));
+
 export async function installReelFeatures(app, pool, requireUser) {
   await pool.query(`
     CREATE TABLE IF NOT EXISTS reels (
@@ -39,7 +42,9 @@ export async function installReelFeatures(app, pool, requireUser) {
     try {
       if (!sameOrigin(req)) return res.status(403).json({error:"درخواست نامعتبر است."});
       const mime = req.get("x-reel-mime") || "";
-      const caption = decodeURIComponent(String(req.get("x-reel-caption") || "")).trim().slice(0,180);
+      let caption = "";
+      try { caption = decodeURIComponent(String(req.get("x-reel-caption") || "")).trim().slice(0,180); }
+      catch { return res.status(400).json({error:"متن توضیحات ریلز معتبر نیست."}); }
       if (!["video/mp4","video/webm"].includes(mime)) return res.status(400).json({error:"فقط ویدئوی MP4 یا WebM پذیرفته می‌شود."});
       if (!Buffer.isBuffer(req.body) || req.body.length < 1024) return res.status(400).json({error:"فایل ویدئو معتبر نیست."});
       
@@ -126,8 +131,11 @@ export async function installReelFeatures(app, pool, requireUser) {
       const exists=await pool.query("SELECT id FROM reels WHERE id=$1 AND status='published'",[req.params.id]);
       if(!exists.rowCount) return res.status(404).json({error:"ریلز پیدا نشد."});
       const id=crypto.randomUUID();
-      await pool.query("INSERT INTO reel_comments(id,reel_id,user_id,body) VALUES($1,$2,$3,$4)",[id,req.params.id,req.user.id,body]);
-      res.status(201).json({ok:true});
+      const status = needsReview(body) ? "pending" : "published";
+      await pool.query("INSERT INTO reel_comments(id,reel_id,user_id,body,status) VALUES($1,$2,$3,$4,$5)",[id,req.params.id,req.user.id,body,status]);
+      res.status(201).json(status === "pending"
+        ? {ok:true,status,message:"دیدگاه برای بررسی نگه داشته شد و فعلاً نمایش داده نمی‌شود."}
+        : {ok:true,status});
     } catch(e) { next(e); }
   });
 
