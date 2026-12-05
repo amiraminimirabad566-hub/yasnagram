@@ -354,3 +354,15 @@ body{background:var(--bg);color:var(--text)}
 .message-bubble{max-width:88%;padding:9px 12px;border-radius:14px;background:var(--bg);border:1px solid var(--line);overflow-wrap:anywhere}
 .message-bubble.mine{margin-right:auto;background:var(--soft)}
 .message-bubble p{margin:0;white-space:pre-wrap;line-height:1.8}
+
+/* Account media, story media and security tools */
+.yasna-profile-cover{display:block;width:100%;height:150px;object-fit:cover;border-radius:16px;margin:0 0 12px;background:var(--soft)}
+.yasna-profile-cover[hidden]{display:none}
+.yasna-profile-avatar{width:82px;height:82px;object-fit:cover;flex:0 0 82px;background:var(--soft);border:3px solid var(--surface);border-radius:50%;display:grid;place-items:center}
+.yasna-account-tools{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0;padding:12px;border:1px solid var(--line);border-radius:14px}
+.yasna-account-tools input[type=file]{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}
+.yasna-account-tools .outline-button{font-size:12px;padding:8px 11px}
+.story-thumb{width:100%;height:100%;object-fit:cover;border-radius:50%}
+.story-viewer-media{display:block;width:100%;max-height:62vh;object-fit:contain;border-radius:14px;margin:12px auto;background:#080808}
+.story-viewer-media[hidden]{display:none}
+[data-unread]:not([data-unread="0"])::after{content:attr(data-unread);display:inline-grid;place-items:center;min-width:18px;height:18px;margin-inline-start:6px;padding:0 5px;border-radius:20px;background:#d83e69;color:white;font-size:10px;font-weight:800}
