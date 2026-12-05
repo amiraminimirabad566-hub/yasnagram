@@ -103,3 +103,71 @@
   .ig-right{display:none}
   .ig-center{max-width:600px}
 }
+
+
+/* Desktop home redesign v3: clear Instagram-inspired three-column composition */
+@media (min-width:1000px){
+  body{background:var(--bg)}
+  .ig-layout{
+    width:100%;
+    max-width:1600px;
+    min-height:100vh;
+    margin:0 auto;
+    display:grid;
+    grid-template-columns:235px minmax(500px,630px) 300px;
+    column-gap:clamp(28px,4vw,64px);
+    justify-content:center;
+    padding:28px 34px 60px;
+  }
+  .ig-left{
+    position:sticky;top:0;height:100vh;min-height:0;
+    padding:18px 18px 18px 12px;
+    border-left:1px solid var(--line);
+  }
+  .ig-brand{font-size:25px;margin:6px 0 34px;padding:0 10px}
+  .ig-search{height:44px;margin-bottom:20px;border-radius:12px}
+  .ig-nav{gap:7px}
+  .ig-nav-item{
+    height:50px;border-radius:12px;padding:0 14px;
+    font-size:14px;gap:15px;transition:background .15s ease;
+  }
+  .ig-nav-item>span{font-size:25px;width:28px}
+  .ig-nav-item b{font-weight:600}
+  .ig-nav-item.active{background:var(--soft);color:var(--primary)}
+  .ig-center{width:100%;max-width:630px;margin:0 auto;padding-top:8px}
+  .ig-stories{padding:10px 0 20px;margin-bottom:22px}
+  .stories-row{gap:20px}
+  .story{min-width:68px;font-size:11px}
+  .story-circle{width:66px;height:66px}
+  .composer{
+    border:1px solid var(--line);border-radius:16px;
+    padding:16px;margin-bottom:26px;
+    box-shadow:0 2px 12px #00000008;
+  }
+  .ig-feed-heading{margin:0 0 16px}
+  .ig-feed{gap:26px}
+  .post-card{
+    display:block;background:var(--surface);
+    border:1px solid var(--line);border-radius:16px;
+    padding:0 16px 16px;overflow:hidden;
+    box-shadow:0 2px 12px #00000008;
+  }
+  .post-head{padding:14px 0}
+  .post-avatar{width:40px;height:40px;flex-basis:40px}
+  .post-media{
+    width:100%;max-height:720px;aspect-ratio:4/5;
+    object-fit:cover;border-radius:10px;margin:0 auto 12px;
+  }
+  .post-actions{gap:20px;padding:0 2px}
+  .action-button{font-size:14px}
+  .ig-right{display:block;width:100%;padding-top:38px}
+  .ig-profile-card{
+    position:static;padding:0 0 22px;
+    border-bottom:1px solid var(--line);
+  }
+  .ig-suggestions{padding:24px 0}
+  .ig-safety{margin-top:8px}
+}
+@media (min-width:1000px) and (max-width:1250px){
+  .ig-layout{grid-template-columns:205px minmax(460px,580px) 250px;column-gap:24px;padding-inline:20px}
+}
