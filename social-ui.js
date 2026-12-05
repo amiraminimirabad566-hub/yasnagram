@@ -123,21 +123,42 @@
     }catch(e){list.append(el("p","muted","پیشنهادها فعلاً بارگذاری نشدند."));}
   }
 
-  const profileDialog=modal("yasnaProfileDialog","فضای شخصی","پروفایل و نوشته‌های تو در یسناگرام.");
+  const profileDialog=modal("yasnaProfileDialog","فضای شخصی","پروفایل، رسانه و امنیت حساب تو.");
   profileDialog.classList.add("yasna-profile-dialog");
-  const profileHero=el("section","yasna-profile-hero"),profileAvatar=el("span","yasna-profile-avatar","ی"),profileIdentity=el("div","yasna-profile-identity"),profileStats=el("div","yasna-profile-stats"),profileBio=el("p","yasna-profile-bio","هنوز معرفی‌ای ثبت نشده است."),profilePosts=el("div","yasna-profile-posts");
+  const profileHero=el("section","yasna-profile-hero"),profileAvatar=el("img","yasna-profile-avatar"),profileIdentity=el("div","yasna-profile-identity"),profileStats=el("div","yasna-profile-stats"),profileBio=el("p","yasna-profile-bio","هنوز معرفی‌ای ثبت نشده است."),profilePosts=el("div","yasna-profile-posts");
+  profileAvatar.alt="تصویر نمایه";profileAvatar.src="";
   const editProfileBtn=el("button","primary-button","ویرایش نمایه");editProfileBtn.type="button";editProfileBtn.addEventListener("click",()=>{profileDialog.close();$("#editProfile")?.click();});
+  const mediaControls=el("div","yasna-account-tools"),avatarInput=el("input"),coverInput=el("input");
+  avatarInput.type="file";avatarInput.accept="image/jpeg,image/png,image/webp";avatarInput.setAttribute("aria-label","انتخاب عکس پروفایل");
+  coverInput.type="file";coverInput.accept="image/jpeg,image/png,image/webp";coverInput.setAttribute("aria-label","انتخاب عکس کاور");
+  const avatarBtn=el("button","outline-button","تغییر عکس پروفایل"),coverBtn=el("button","outline-button","تغییر کاور"),verifyBtn=el("button","outline-button","تأیید ایمیل"),sessionsBtn=el("button","outline-button","مدیریت نشست‌ها"),exportBtn=el("button","outline-button","خروجی اطلاعات حساب");
+  avatarBtn.type=coverBtn.type=verifyBtn.type=sessionsBtn.type=exportBtn.type="button";
+  avatarBtn.onclick=()=>avatarInput.click();coverBtn.onclick=()=>coverInput.click();
+  async function uploadProfileImage(file,kind){
+    if(!file)return;if(!["image/jpeg","image/png","image/webp"].includes(file.type)||file.size>3*1024*1024){toast("فقط JPG، PNG یا WebP تا ۳ مگابایت مجاز است.");return;}
+    try{const mediaBase64=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(String(reader.result).split(",")[1]||"");reader.onerror=reject;reader.readAsDataURL(file)});
+      await request("/api/profile/media",{method:"POST",body:JSON.stringify({kind,mediaType:file.type,mediaBase64})});
+      if(kind==="avatar")profileAvatar.src="/api/users/"+encodeURIComponent(window.__yasnaOwnId)+"/avatar?v="+Date.now();
+      toast(kind==="avatar"?"عکس پروفایل به‌روزرسانی شد.":"کاور پروفایل به‌روزرسانی شد.");
+    }catch(e){toast(e.message);}
+  }
+  avatarInput.addEventListener("change",()=>uploadProfileImage(avatarInput.files?.[0],"avatar"));
+  coverInput.addEventListener("change",()=>uploadProfileImage(coverInput.files?.[0],"cover"));
+  verifyBtn.onclick=async()=>{try{const d=await request("/api/auth/verify-email",{method:"POST",body:"{}"});toast(d.message||"پیوند تأیید ارسال شد.");}catch(e){toast(e.message);}};
+  sessionsBtn.onclick=async()=>{try{const d=await request("/api/account/sessions"),lines=(d.sessions||[]).map((s,i)=>(i+1)+") "+(s.is_current?"این دستگاه":"نشست دیگر")+" · "+new Date(s.created_at).toLocaleString("fa-IR")+" · "+s.id);if(!lines.length)return toast("نشست فعالی پیدا نشد.");const choice=prompt("نشست‌ها:\n"+lines.join("\n")+"\nبرای خروج از نشست دیگر، شماره آن را وارد کن:");if(!choice)return;const s=d.sessions[Number(choice)-1];if(!s||s.is_current)return toast("شماره نشست معتبر نیست یا نشست فعلی را نمی‌توان از اینجا بست.");await request("/api/account/sessions/"+encodeURIComponent(s.id),{method:"DELETE",body:"{}"});toast("نشست انتخاب‌شده بسته شد.");}catch(e){toast(e.message);}};
+  exportBtn.onclick=()=>{if(!confirm("خروجی اطلاعات غیرمحرمانه حساب‌ها دانلود شود؟ این فایل جایگزین پشتیبان کامل پایگاه داده نیست."))return;window.open("/api/admin/data-export","_blank","noopener");};
+  mediaControls.append(avatarInput,coverInput,avatarBtn,coverBtn,verifyBtn,sessionsBtn,exportBtn);
   profileIdentity.append(el("h2","","کاربر یسناگرام"),el("p","muted","@username"));profileHero.append(profileAvatar,profileIdentity,editProfileBtn);
-  profileDialog.append(profileHero,profileStats,profileBio,el("h3","yasna-profile-section-title","نوشته‌های من"),profilePosts);
+  profileDialog.append(profileHero,mediaControls,profileStats,profileBio,el("h3","yasna-profile-section-title","نوشته‌های من"),profilePosts);
   async function loadOwnProfile(){
     if(!signedIn()){toast("برای دیدن پروفایل وارد حساب شو.");$("#authOpen")?.click();return;}
     openDialog("yasnaProfileDialog");profilePosts.replaceChildren(el("p","muted","در حال دریافت نوشته‌ها..."));
     try{
       const [me,posts]=await Promise.all([request("/api/auth/me"),request("/api/posts")]);
       const u=me.user||{},mine=(posts.posts||[]).filter(p=>String(p.user_id)===String(u.id));
-      profileAvatar.textContent=(u.displayName||u.username||"ی").slice(0,1);
+      window.__yasnaOwnId=u.id;profileAvatar.src="/api/users/"+encodeURIComponent(u.id)+"/avatar?v="+Date.now();profileAvatar.onerror=()=>{profileAvatar.removeAttribute("src");profileAvatar.alt=(u.displayName||u.username||"ی").slice(0,1);};
       profileIdentity.replaceChildren(el("h2","",u.displayName||u.username||"کاربر یسناگرام"),el("p","muted","@"+(u.username||"")));
-      profileBio.textContent=u.bio||"هنوز معرفی‌ای ثبت نکرده‌ای.";
+      profileBio.textContent=u.bio||"هنوز معرفی‌ای ثبت نکرده‌ای.";verifyBtn.hidden=!!u.emailVerified;exportBtn.hidden=!u.isAdmin;
       profileStats.replaceChildren();
       [[mine.length,"نوشته"],["حساب یسناگرام","عضویت"],["تنظیمات","حریم خصوصی"]].forEach(([n,l])=>{const cell=el("div","");cell.append(el("strong","",String(n)),el("span","",l));profileStats.append(cell);});
       profilePosts.replaceChildren();
