@@ -71,7 +71,8 @@
     $("#reelUpload").hidden=true;$("#reelAdmin").hidden=true;
     await checkUser();await loadFeed();
   }
-  $("#reelClose").addEventListener("click",()=>{dialog.close();nav?.querySelector(".reel-nav-button")?.classList.remove("active");nav?.querySelector('[data-filter="all"]')?.classList.add("active");});\n  dialog.addEventListener("click",e=>{if(e.target===dialog){dialog.close();}});
+  $("#reelClose").addEventListener("click",()=>{dialog.close();nav?.querySelector(".reel-nav-button")?.classList.remove("active");nav?.querySelector('[data-filter="all"]')?.classList.add("active");});
+  dialog.addEventListener("click",e=>{if(e.target===dialog){dialog.close();}});
   $("#reelUploadOpen").addEventListener("click",()=>{
     if(!signedIn){toast("برای ساخت ریلز ابتدا وارد حساب شو.");$("#authOpen")?.click();return;}
     $("#reelUpload").hidden=!$("#reelUpload").hidden;
