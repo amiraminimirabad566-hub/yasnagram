@@ -289,3 +289,45 @@ body{background:var(--bg);color:var(--text)}
  .ig-nav-item,.primary-button,.post-card,.composer{transition:transform .18s ease,box-shadow .18s ease}
  .post-card:hover{box-shadow:0 14px 36px #1c365012!important}
 }
+
+/* YasnaGram product surfaces — unified Aurora system */
+.social-modal{width:min(760px,calc(100vw - 32px));max-height:min(86dvh,900px);padding:clamp(20px,3vw,32px);border:1px solid var(--line);border-radius:26px;background:var(--surface);box-shadow:0 28px 90px #142b4028}
+.social-modal::backdrop{background:#101b2bcc;backdrop-filter:blur(9px)}
+.social-modal>h2{font-size:25px;letter-spacing:-.7px;margin:2px 0 4px}.social-modal>.muted{font-size:13px;margin:0 0 20px;line-height:1.9}
+.social-search{height:50px;border-radius:15px;padding:0 16px;background:var(--bg);border-color:var(--line)}
+.social-results{gap:9px;max-height:55dvh;overflow:auto;padding:3px}
+.social-result{border:1px solid var(--line);border-radius:16px;padding:13px 15px;background:var(--surface);flex-wrap:wrap}
+.social-result>div:first-child,.social-result>span:first-child{font-weight:700;font-size:13px}.social-result p{line-height:1.8}
+.social-result-actions{gap:7px;flex-wrap:wrap}.social-result-actions button,.social-result>.outline-button{border-radius:10px}
+.message-layout{grid-template-columns:minmax(150px,.72fr) minmax(0,1.5fr);gap:14px;min-height:440px;max-height:58dvh}
+.message-threads{border:1px solid var(--line);border-radius:18px;padding:10px;overflow:auto;align-content:start;background:var(--bg)}
+.thread-choice{width:100%;text-align:right;padding:13px 12px;border:0;border-radius:12px;background:transparent;font-weight:700;font-size:13px}
+.thread-choice:hover,.thread-choice:focus-visible{background:var(--soft);color:var(--primary)}
+.message-thread{min-width:0;border:1px solid var(--line);border-radius:18px;padding:14px;background:linear-gradient(180deg,var(--surface),var(--bg))}
+.message-thread>strong{padding:4px 5px 13px;border-bottom:1px solid var(--line)}
+.message-list{overflow:auto;align-content:start;padding:12px 3px;gap:10px}
+.message-bubble{max-width:82%;justify-self:start;padding:11px 14px;border-radius:17px 17px 17px 5px;background:var(--soft);font-size:13px;line-height:1.8;margin:0}
+.message-bubble.mine{justify-self:end;background:linear-gradient(120deg,#087f8c,#18a99b);color:white;border-radius:17px 17px 5px 17px}
+.message-send{border-top:1px solid var(--line);padding-top:12px}.message-send input{border:1px solid var(--line);border-radius:13px;padding:11px 13px;background:var(--surface);color:var(--text);outline:none}
+.message-send button{border-radius:12px;padding-inline:18px}
+.yasna-profile-dialog{width:min(780px,calc(100vw - 30px))}
+.yasna-profile-hero{display:flex;align-items:center;gap:17px;padding:15px 0 22px;border-bottom:1px solid var(--line)}
+.yasna-profile-avatar{width:82px;height:82px;flex:0 0 82px;border-radius:26px;display:grid;place-items:center;background:linear-gradient(145deg,#087f8c,#6bcdb8);color:white;font-size:34px;font-weight:900;box-shadow:0 10px 24px #087f8c30}
+.yasna-profile-identity{flex:1;min-width:0}.yasna-profile-identity h2{font-size:21px;margin:0 0 4px}.yasna-profile-identity p{font-size:12px;margin:0}
+.yasna-profile-hero>.primary-button{white-space:nowrap;border-radius:12px;padding:11px 16px}
+.yasna-profile-stats{display:flex;gap:34px;padding:17px 0}.yasna-profile-stats>div{display:grid;gap:3px}
+.yasna-profile-stats strong{font-size:16px}.yasna-profile-stats span{font-size:11px;color:var(--muted)}
+.yasna-profile-bio{font-size:13px;line-height:1.9;padding-bottom:13px;border-bottom:1px solid var(--line)}
+.yasna-profile-section-title{font-size:15px;margin:20px 0 12px}
+.yasna-profile-posts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:11px}
+.yasna-profile-post{min-width:0;border:1px solid var(--line);border-radius:15px;padding:14px;background:var(--bg)}
+.yasna-profile-post p{font-size:12px;line-height:1.9;white-space:pre-wrap;overflow-wrap:anywhere;margin:0 0 10px}
+.yasna-profile-post small{font-size:10px;color:var(--muted)}
+.yasna-profile-empty{grid-column:1/-1;border:1px dashed var(--line);border-radius:16px;padding:30px;text-align:center;color:var(--muted);font-size:13px;line-height:2}
+@media(max-width:620px){
+.social-modal{width:100vw;max-width:none;max-height:94dvh;border-radius:24px 24px 0 0;margin:auto auto 0;padding:22px 16px calc(22px + env(safe-area-inset-bottom))}
+.message-layout{grid-template-columns:1fr;max-height:none;min-height:0}.message-threads{display:flex;max-height:95px;overflow-x:auto;overflow-y:hidden}
+.thread-choice{width:auto;min-width:120px;white-space:nowrap}.message-thread{min-height:330px}
+.yasna-profile-hero{flex-wrap:wrap}.yasna-profile-hero>.primary-button{width:100%}
+.yasna-profile-avatar{width:68px;height:68px;flex-basis:68px;border-radius:21px}.yasna-profile-posts{grid-template-columns:1fr}
+}
