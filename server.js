@@ -167,16 +167,22 @@ app.get("/api/suggestions",async(req,res,next)=>{try{
  `,[me?.id||null]);
  res.json({users:rows});
  }catch(e){next(e)}});
- app.get("/api/search",async(req,res,next)=>{try{const q=String(req.query.q||"").trim().slice(0,60);if(!q)return res.json({users:[]});const me=await currentUser(req);const {rows}=await pool.query(`
- SELECT u.id,u.username,p.display_name,p.bio,p.avatar_url,
- (SELECT count(*)::int FROM follows f WHERE f.followed_id=u.id AND f.status='accepted') followers_count
- FROM users u JOIN profiles p ON p.user_id=u.id
- WHERE u.is_active=true AND (u.username ILIKE $1 OR p.display_name ILIKE $1)
- AND ($2::text IS NULL OR u.id<>$2)
- AND NOT EXISTS(SELECT 1 FROM blocks b WHERE $2::text IS NOT NULL AND ((b.blocker_id=$2 AND b.blocked_id=u.id) OR (b.blocker_id=u.id AND b.blocked_id=$2)))
- ORDER BY followers_count DESC,u.username LIMIT 20
-`,[`%${q.replace(/[%_]/g,"\\app.get("/api/search",async(req,res,next)=>{try{const q=String(req.query.q||"").trim().slice(0,60);if(!q)return res.json({users:[]});const {rows}=await pool.query("SELECT u.id,u.username,p.display_name,p.bio,p.avatar_url FROM users u JOIN profiles p ON p.user_id=u.id WHERE u.is_active=true AND (u.username ILIKE $1 OR p.display_name ILIKE $1) ORDER BY u.username LIMIT 20",[`%${q.replace(/[%_]/g,"\\$&")}%`]);res.json({users:rows})}catch(e){next(e)}});")}%`,me?.id||null]);res.json({users:rows})}catch(e){next(e)}});
-app.get("/api/notifications",requireUser,async(req,res,next)=>{try{const {rows}=await pool.query("SELECT n.id,n.kind,n.target_id,n.read_at,n.created_at,u.username,p.display_name FROM notifications n LEFT JOIN users u ON u.id=n.actor_id LEFT JOIN profiles p ON p.user_id=u.id WHERE n.user_id=$1 ORDER BY n.created_at DESC LIMIT 50",[req.user.id]);res.json({notifications:rows})}catch(e){next(e)}});
+ app.get("/api/search",async(req,res,next)=>{try{
+ const q=String(req.query.q||"").trim().slice(0,60);if(!q)return res.json({users:[]});
+ const me=await currentUser(req);
+ const pattern="%"+q.replace(/[%_]/g,"\\$&")+"%";
+ const {rows}=await pool.query(`
+  SELECT u.id,u.username,p.display_name,p.bio,p.avatar_url,
+   (SELECT count(*)::int FROM follows f WHERE f.followed_id=u.id AND f.status='accepted') followers_count
+  FROM users u JOIN profiles p ON p.user_id=u.id
+  WHERE u.is_active=true AND (u.username ILIKE $1 OR p.display_name ILIKE $1)
+   AND ($2::text IS NULL OR u.id<>$2)
+   AND NOT EXISTS(SELECT 1 FROM blocks b WHERE $2::text IS NOT NULL AND ((b.blocker_id=$2 AND b.blocked_id=u.id) OR (b.blocker_id=u.id AND b.blocked_id=$2)))
+  ORDER BY followers_count DESC,u.username LIMIT 20
+ `,[pattern,me?.id||null]);
+ res.json({users:rows});
+ }catch(e){next(e)}});
+ app.get("/api/notifications",requireUser,async(req,res,next)=>{try{const {rows}=await pool.query("SELECT n.id,n.kind,n.target_id,n.read_at,n.created_at,u.username,p.display_name FROM notifications n LEFT JOIN users u ON u.id=n.actor_id LEFT JOIN profiles p ON p.user_id=u.id WHERE n.user_id=$1 ORDER BY n.created_at DESC LIMIT 50",[req.user.id]);res.json({notifications:rows})}catch(e){next(e)}});
 app.post("/api/reports",requireUser,async(req,res,next)=>{try{if(!originOk(req))return jsonError(res,403,"درخواست نامعتبر است.");const {targetType,targetId,reason="other"}=req.body||{};if(!["post","comment","story","user"].includes(targetType)||!targetId)return jsonError(res,400,"گزارش معتبر نیست.");const id=crypto.randomUUID();await pool.query("INSERT INTO reports(id,reporter_id,target_type,target_id,reason) VALUES($1,$2,$3,$4,$5)",[id,req.user.id,targetType,String(targetId).slice(0,100),String(reason).slice(0,32)]);res.status(201).json({ok:true,message:"گزارش ثبت شد."})}catch(e){next(e)}});
 app.get("/api/admin/reports",requireUser,async(req,res,next)=>{try{if(!req.user.is_admin)return jsonError(res,403,"دسترسی مدیر لازم است.");const {rows}=await pool.query("SELECT r.*,u.username reporter_username FROM reports r JOIN users u ON u.id=r.reporter_id WHERE r.status IN ('pending','reviewing') ORDER BY r.created_at ASC LIMIT 100");res.json({reports:rows})}catch(e){next(e)}});
 app.put("/api/admin/reports",requireUser,async(req,res,next)=>{try{if(!req.user.is_admin)return jsonError(res,403,"دسترسی مدیر لازم است.");if(!originOk(req))return jsonError(res,403,"درخواست نامعتبر است.");const {reportId,status}=req.body||{};if(!["reviewing","actioned","dismissed"].includes(status))return jsonError(res,400,"وضعیت معتبر نیست.");const {rows}=await pool.query("SELECT target_type,target_id FROM reports WHERE id=$1",[reportId]);if(!rows.length)return jsonError(res,404,"گزارش پیدا نشد.");if(status==="actioned"){const report=rows[0];if(report.target_type==="post")await pool.query("UPDATE posts SET status='removed',updated_at=now() WHERE id=$1",[report.target_id]);else if(report.target_type==="comment")await pool.query("UPDATE comments SET status='removed' WHERE id=$1",[report.target_id]);else if(report.target_type==="story")await pool.query("DELETE FROM stories WHERE id=$1",[report.target_id]);}await pool.query("UPDATE reports SET status=$1 WHERE id=$2",[status,reportId]);res.json({ok:true,contentActioned:status==="actioned"})}catch(e){next(e)}});
