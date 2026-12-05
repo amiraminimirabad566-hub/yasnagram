@@ -37,7 +37,7 @@
       const data=await request("/api/search?q="+encodeURIComponent(q));
       if(!data.users?.length){people.append(el("p","muted","کاربری پیدا نشد."));return;}
       data.users.forEach(user=>{
-        const item=el("article","social-result"),info=el("div","",user.display_name+" · @"+user.username),actions=el("div","social-result-actions");
+        const item=el("article","social-result"),info=el("button","social-profile-link",user.display_name+" · @"+user.username),actions=el("div","social-result-actions");info.type="button";info.addEventListener("click",()=>loadPublicProfile(user.id));
         const follow=el("button","small-button","دنبال‌کردن");follow.type="button";follow.onclick=async()=>{try{const result=await request("/api/users/"+encodeURIComponent(user.id)+"/follow",{method:"POST",body:"{}"});follow.textContent=result.status==="pending"?"درخواست ارسال شد":"دنبال می‌کنی";follow.disabled=true;}catch(e){toast(e.message)}};
         const dm=el("button","outline-button","پیام");dm.type="button";dm.onclick=async()=>{try{const result=await request("/api/conversations",{method:"POST",body:JSON.stringify({username:user.username})});openDialog("messagesDialog");await loadConversations();await loadMessages(result.conversationId,user.display_name||user.username);}catch(e){toast(e.message)}};
         const block=el("button","outline-button","مسدود");block.type="button";block.onclick=async()=>{if(!confirm("این کاربر مسدود شود؟ ارتباط و دنبال‌کردن دوطرفه قطع می‌شود."))return;try{await request("/api/users/"+encodeURIComponent(user.id)+"/block",{method:"POST",body:"{}"});item.remove();toast("کاربر مسدود شد.")}catch(e){toast(e.message)}};
@@ -57,10 +57,11 @@
     activeConversation=id;threadTitle.textContent=name;messageList.replaceChildren();
     try{
       const data=await request("/api/conversations/"+encodeURIComponent(id)+"/messages");
-      data.messages.forEach(m=>{const item=el("p",m.sender_id===window.__yasnagramUserId?"message-bubble mine":"message-bubble",m.body);messageList.append(item);});
+      data.messages.forEach(m=>{const item=el("p",m.sender_id===window.__yasnagramUserId?"message-bubble mine":"message-bubble",m.body);item.append(el("small","message-time",new Date(m.created_at).toLocaleTimeString("fa-IR",{hour:"2-digit",minute:"2-digit"})));messageList.append(item);});
       messageList.scrollTop=messageList.scrollHeight;
     }catch(e){toast(e.message);}
   }
+  setInterval(()=>{if(messages.open&&activeConversation)loadMessages(activeConversation,threadTitle.textContent);},10000);
   sendForm.addEventListener("submit",async e=>{
     e.preventDefault();const body=messageInput.value.trim();if(!body||!activeConversation)return;
     send.disabled=true;
@@ -91,7 +92,7 @@
       if(!data.users?.length){list.append(el("p","muted","فعلاً حساب تازه‌ای برای پیشنهاد وجود ندارد."));return;}
       data.users.forEach(user=>{
         const item=el("article","home-suggestion"),avatar=el("span","home-suggestion-avatar",(user.display_name||user.username||"ی").slice(0,1)),info=el("div","home-suggestion-info");
-        info.append(el("strong","",user.display_name||user.username),el("small","","@"+user.username));
+        const profileLink=el("button","social-profile-link",user.display_name||user.username);profileLink.type="button";profileLink.addEventListener("click",()=>loadPublicProfile(user.id));info.append(profileLink,el("small","","@"+user.username));
         const follow=el("button","suggest-follow","دنبال‌کردن");follow.type="button";
         follow.onclick=async()=>{if(!signedIn()){toast("برای دنبال‌کردن وارد حساب شو.");return;}follow.disabled=true;try{const result=await request("/api/users/"+encodeURIComponent(user.id)+"/follow",{method:"POST",body:"{}"});follow.textContent=result.status==="pending"?"درخواست شد":"دنبال می‌کنی";}catch(e){follow.disabled=false;toast(e.message);}};
         item.append(avatar,info,follow);list.append(item);
@@ -122,6 +123,29 @@
     }catch(e){profilePosts.replaceChildren(el("p","muted",e.message));}
   }
   window.YasnaGramOpenProfile=loadOwnProfile;
+  const publicProfileDialog=modal("yasnaPublicProfileDialog","نمایه کاربر","اطلاعات و نوشته‌های عمومی این حساب.");
+  const publicProfileHero=el("section","yasna-profile-hero"),publicProfileAvatar=el("span","yasna-profile-avatar","ی"),publicProfileIdentity=el("div","yasna-profile-identity"),publicProfileStats=el("div","yasna-profile-stats"),publicProfileBio=el("p","yasna-profile-bio",""),publicProfilePosts=el("div","yasna-profile-posts"),publicFollow=el("button","primary-button","دنبال‌کردن");
+  publicFollow.type="button";publicProfileHero.append(publicProfileAvatar,publicProfileIdentity,publicFollow);
+  publicProfileDialog.append(publicProfileHero,publicProfileStats,publicProfileBio,el("h3","yasna-profile-section-title","نوشته‌های عمومی"),publicProfilePosts);
+  let publicProfileUser=null;
+  async function loadPublicProfile(userId){
+    openDialog("yasnaPublicProfileDialog");publicProfilePosts.replaceChildren(el("p","muted","در حال دریافت نمایه..."));
+    try{
+      const data=await request("/api/users/"+encodeURIComponent(userId)),u=data.user||{};publicProfileUser=u;
+      publicProfileAvatar.textContent=(u.display_name||u.username||"ی").slice(0,1);
+      publicProfileIdentity.replaceChildren(el("h2","",u.display_name||u.username),el("p","muted","@"+u.username));
+      publicProfileBio.textContent=data.private?"این حساب خصوصی است. برای دیدن نوشته‌ها درخواست دنبال‌کردن بفرست.":(u.bio||"هنوز معرفی‌ای ثبت نشده است.");
+      publicProfileStats.replaceChildren();
+      [[u.posts_count||0,"نوشته"],[u.followers_count||0,"دنبال‌کننده"],[u.following_count||0,"دنبال‌شونده"]].forEach(([n,l])=>{const cell=el("div","");cell.append(el("strong","",String(n)),el("span","",l));publicProfileStats.append(cell);});
+      publicFollow.hidden=!signedIn()||!u.id;
+      const status=u.follow_status||"none";publicFollow.textContent=status==="accepted"?"دنبال می‌کنی":status==="pending"?"درخواست ارسال شده":"دنبال‌کردن";publicFollow.disabled=status!=="none";
+      publicFollow.onclick=async()=>{if(!publicProfileUser)return;publicFollow.disabled=true;try{const result=await request("/api/users/"+encodeURIComponent(publicProfileUser.id)+"/follow",{method:"POST",body:"{}"});publicFollow.textContent=result.status==="pending"?"درخواست ارسال شد":"دنبال می‌کنی";}catch(e){publicFollow.disabled=false;toast(e.message);}};
+      publicProfilePosts.replaceChildren();
+      if(data.private){publicProfilePosts.append(el("div","yasna-profile-empty","این نمایه خصوصی است."));return;}
+      if(!data.posts?.length){publicProfilePosts.append(el("div","yasna-profile-empty","هنوز نوشته عمومی منتشر نشده است."));return;}
+      data.posts.forEach(p=>{const card=el("article","yasna-profile-post");card.append(el("p","",p.body||"نوشته تصویری"),el("small","","♥ "+(p.likes_count||0)+" · "+new Date(p.created_at).toLocaleDateString("fa-IR")));publicProfilePosts.append(card);});
+    }catch(e){publicProfilePosts.replaceChildren(el("p","muted",e.message));}
+  }
 
   loadHomeSuggestions();
   function openSocialSection(section){
