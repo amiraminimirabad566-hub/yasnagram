@@ -98,6 +98,31 @@
       });
     }catch(e){list.append(el("p","muted","پیشنهادها فعلاً بارگذاری نشدند."));}
   }
+
+  const profileDialog=modal("yasnaProfileDialog","فضای شخصی","پروفایل و نوشته‌های تو در یسناگرام.");
+  profileDialog.classList.add("yasna-profile-dialog");
+  const profileHero=el("section","yasna-profile-hero"),profileAvatar=el("span","yasna-profile-avatar","ی"),profileIdentity=el("div","yasna-profile-identity"),profileStats=el("div","yasna-profile-stats"),profileBio=el("p","yasna-profile-bio","هنوز معرفی‌ای ثبت نشده است."),profilePosts=el("div","yasna-profile-posts");
+  const editProfileBtn=el("button","primary-button","ویرایش نمایه");editProfileBtn.type="button";editProfileBtn.addEventListener("click",()=>{profileDialog.close();$("#editProfile")?.click();});
+  profileIdentity.append(el("h2","","کاربر یسناگرام"),el("p","muted","@username"));profileHero.append(profileAvatar,profileIdentity,editProfileBtn);
+  profileDialog.append(profileHero,profileStats,profileBio,el("h3","yasna-profile-section-title","نوشته‌های من"),profilePosts);
+  async function loadOwnProfile(){
+    if(!signedIn()){toast("برای دیدن پروفایل وارد حساب شو.");$("#authOpen")?.click();return;}
+    openDialog("yasnaProfileDialog");profilePosts.replaceChildren(el("p","muted","در حال دریافت نوشته‌ها..."));
+    try{
+      const [me,posts]=await Promise.all([request("/api/auth/me"),request("/api/posts")]);
+      const u=me.user||{},mine=(posts.posts||[]).filter(p=>String(p.user_id)===String(u.id));
+      profileAvatar.textContent=(u.displayName||u.username||"ی").slice(0,1);
+      profileIdentity.replaceChildren(el("h2","",u.displayName||u.username||"کاربر یسناگرام"),el("p","muted","@"+(u.username||"")));
+      profileBio.textContent=u.bio||"هنوز معرفی‌ای ثبت نکرده‌ای.";
+      profileStats.replaceChildren();
+      [[mine.length,"نوشته"],["حساب یسناگرام","عضویت"],["تنظیمات","حریم خصوصی"]].forEach(([n,l])=>{const cell=el("div","");cell.append(el("strong","",String(n)),el("span","",l));profileStats.append(cell);});
+      profilePosts.replaceChildren();
+      if(!mine.length){profilePosts.append(el("div","yasna-profile-empty","هنوز نوشته‌ای منتشر نکرده‌ای. از صفحهٔ خانه اولین نوشته‌ات را بساز."));return;}
+      mine.forEach(p=>{const card=el("article","yasna-profile-post");card.append(el("p","",p.body||"نوشتهٔ تصویری"),el("small","",new Date(p.created_at).toLocaleDateString("fa-IR")+" · ♥ "+(p.likes_count||0)));profilePosts.append(card);});
+    }catch(e){profilePosts.replaceChildren(el("p","muted",e.message));}
+  }
+  window.YasnaGramOpenProfile=loadOwnProfile;
+
   loadHomeSuggestions();
   function openSocialSection(section){
     if(section==="explore"){openDialog("exploreDialog");loadExplore(search.value);}
@@ -105,6 +130,7 @@
     if(section==="notifications"){if(!signedIn())return toast("ابتدا وارد حساب شو.");openDialog("notificationsDialog");loadNotifications();}
     if(section==="requests"){if(!signedIn())return toast("ابتدا وارد حساب شو.");openDialog("requestsDialog");loadRequests();}
     if(section==="reels")$(".reel-nav-button")?.click();
+    if(section==="profile")loadOwnProfile();
   }
   document.querySelectorAll("[data-open-social]").forEach(b=>b.addEventListener("click",()=>openSocialSection(b.dataset.openSocial)));
   $("[data-mobile-home]")?.addEventListener("click",()=>{document.querySelector('[data-filter="all"]')?.click();window.scrollTo({top:0,behavior:"smooth"});});
