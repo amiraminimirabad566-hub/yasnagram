@@ -84,6 +84,21 @@
       data.requests.forEach(u=>{const item=el("article","social-result"),name=el("span","",u.display_name+" · @"+u.username),accept=el("button","small-button","تأیید");accept.type="button";accept.onclick=async()=>{try{await request("/api/follow-requests/"+encodeURIComponent(u.id)+"/accept",{method:"POST",body:"{}"});item.remove();toast("درخواست پذیرفته شد.");}catch(e){toast(e.message)}};item.append(name,accept);requestList.append(item);});
     }catch(e){requestList.append(el("p","muted",e.message));}
   }
+  async function loadHomeSuggestions(){
+    const list=$("#suggestionList");if(!list)return;list.replaceChildren();
+    try{
+      const data=await request("/api/suggestions");
+      if(!data.users?.length){list.append(el("p","muted","فعلاً حساب تازه‌ای برای پیشنهاد وجود ندارد."));return;}
+      data.users.forEach(user=>{
+        const item=el("article","home-suggestion"),avatar=el("span","home-suggestion-avatar",(user.display_name||user.username||"ی").slice(0,1)),info=el("div","home-suggestion-info");
+        info.append(el("strong","",user.display_name||user.username),el("small","","@"+user.username));
+        const follow=el("button","suggest-follow","دنبال‌کردن");follow.type="button";
+        follow.onclick=async()=>{if(!signedIn()){toast("برای دنبال‌کردن وارد حساب شو.");return;}follow.disabled=true;try{const result=await request("/api/users/"+encodeURIComponent(user.id)+"/follow",{method:"POST",body:"{}"});follow.textContent=result.status==="pending"?"درخواست شد":"دنبال می‌کنی";}catch(e){follow.disabled=false;toast(e.message);}};
+        item.append(avatar,info,follow);list.append(item);
+      });
+    }catch(e){list.append(el("p","muted","پیشنهادها فعلاً بارگذاری نشدند."));}
+  }
+  loadHomeSuggestions();
   function openSocialSection(section){
     if(section==="explore"){openDialog("exploreDialog");loadExplore(search.value);}
     if(section==="messages"){if(!signedIn())return toast("ابتدا وارد حساب شو.");openDialog("messagesDialog");loadConversations();}
