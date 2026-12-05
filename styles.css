@@ -346,3 +346,11 @@ body{background:var(--bg);color:var(--text)}
 .yasnaPublicProfileDialog .yasna-profile-stats strong{display:block;font-size:18px}
 .yasnaPublicProfileDialog .yasna-profile-stats span{font-size:11px;color:var(--muted)}
 .yasnaPublicProfileDialog .yasna-profile-posts{display:grid;gap:10px}
+
+.message-send{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.message-send input:not([type=file]){flex:1;min-width:120px}
+.message-image-input{max-width:145px;font-size:11px;color:var(--muted)}
+.message-media{display:block;width:min(240px,65vw);max-height:300px;object-fit:contain;border-radius:12px;margin-top:7px;background:var(--bg)}
+.message-bubble{max-width:88%;padding:9px 12px;border-radius:14px;background:var(--bg);border:1px solid var(--line);overflow-wrap:anywhere}
+.message-bubble.mine{margin-right:auto;background:var(--soft)}
+.message-bubble p{margin:0;white-space:pre-wrap;line-height:1.8}
