@@ -64,6 +64,7 @@ async function initDb(){
  ALTER TABLE messages ADD COLUMN IF NOT EXISTS media_data BYTEA;
  CREATE INDEX IF NOT EXISTS messages_conversation_idx ON messages(conversation_id,created_at);
  ALTER TABLE profiles ADD COLUMN IF NOT EXISTS avatar_data BYTEA;
+ ALTER TABLE profiles ADD COLUMN IF NOT EXISTS avatar_type VARCHAR(40);
  ALTER TABLE profiles ADD COLUMN IF NOT EXISTS cover_data BYTEA;
  ALTER TABLE profiles ADD COLUMN IF NOT EXISTS cover_type VARCHAR(40);
  ALTER TABLE users ADD COLUMN IF NOT EXISTS email_verified_at TIMESTAMPTZ;
@@ -109,14 +110,14 @@ app.post("/api/profile/media",requireUser,async(req,res,next)=>{try{
  const kind=String(req.body.kind||""),mime=String(req.body.mediaType||""),encoded=String(req.body.mediaBase64||"");
  if(!["avatar","cover"].includes(kind)||!["image/jpeg","image/png","image/webp"].includes(mime)||!/^[A-Za-z0-9+/]+={0,2}$/.test(encoded))return jsonError(res,400,"تصویر یا نوع آن معتبر نیست.");
  const bytes=Buffer.from(encoded,"base64");if(!bytes.length||bytes.length>3*1024*1024)return jsonError(res,413,"تصویر باید حداکثر ۳ مگابایت باشد.");
- if(kind==="avatar")await pool.query("UPDATE profiles SET avatar_data=$1,updated_at=now() WHERE user_id=$2",[bytes,req.user.id]);
+ if(kind==="avatar")await pool.query("UPDATE profiles SET avatar_data=$1,avatar_type=$2,updated_at=now() WHERE user_id=$3",[bytes,mime,req.user.id]);
  else await pool.query("UPDATE profiles SET cover_data=$1,cover_type=$2,updated_at=now() WHERE user_id=$3",[bytes,mime,req.user.id]);
  res.json({ok:true,kind});
 }catch(e){next(e)}});
 app.get("/api/users/:id/avatar",async(req,res,next)=>{try{
- const {rows}=await pool.query("SELECT p.avatar_data,p.is_private FROM profiles p JOIN users u ON u.id=p.user_id WHERE p.user_id=$1 AND u.is_active=true",[req.params.id]);if(!rows.length||!rows[0].avatar_data)return res.status(404).end();
+ const {rows}=await pool.query("SELECT p.avatar_data,p.avatar_type,p.is_private FROM profiles p JOIN users u ON u.id=p.user_id WHERE p.user_id=$1 AND u.is_active=true",[req.params.id]);if(!rows.length||!rows[0].avatar_data)return res.status(404).end();
  const me=await currentUser(req);if(rows[0].is_private&&me?.id!==req.params.id){const f=await pool.query("SELECT 1 FROM follows WHERE follower_id=$1 AND followed_id=$2 AND status='accepted'",[me?.id||"",req.params.id]);if(!f.rowCount)return res.status(404).end();}
- res.set("Content-Type","image/jpeg");res.set("Cache-Control","private, max-age=300");res.send(rows[0].avatar_data);
+ res.set("Content-Type",rows[0].avatar_type||"image/jpeg");res.set("Cache-Control","private, max-age=300");res.send(rows[0].avatar_data);
 }catch(e){next(e)}});
 app.get("/api/users/:id/cover",async(req,res,next)=>{try{
  const {rows}=await pool.query("SELECT cover_data,cover_type FROM profiles WHERE user_id=$1",[req.params.id]);if(!rows.length||!rows[0].cover_data)return res.status(404).end();
