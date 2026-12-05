@@ -25,3 +25,92 @@
 .post-actions{gap:20px;padding:0 14px}
 .action-button{font-size:13px;font-weight:600}
 @media(min-width:761px){.main-column{max-width:620px}.feed{gap:22px}.composer{padding:15px 14px 18px;border:1px solid var(--line);border-radius:12px;background:var(--surface)}.stories-panel{padding:12px 12px 18px}.post-card{border-radius:12px}}
+
+
+/* YasnaGram home v2 — rebuilt desktop hierarchy */
+@media(min-width:1001px){
+  .app-shell{
+    width:min(1500px,100%);
+    padding:24px 34px 50px;
+    grid-template-columns:244px minmax(0,470px) 320px;
+    gap:clamp(34px,4vw,64px);
+    justify-content:center;
+  }
+  .main-column{max-width:470px}
+  .left-sidebar{padding:10px 0 18px 22px}
+  .sidebar-brand{margin-bottom:34px}
+  .side-nav{gap:9px}
+  .nav-item,.reel-nav-button{min-height:52px;font-size:15px;border-radius:12px}
+  .right-sidebar{padding-top:18px;gap:22px}
+  .stories-panel{padding:12px 0 20px;margin-bottom:16px}
+  .stories-row{gap:18px;padding:17px 4px 5px}
+  .story{min-width:68px;font-size:12px}
+  .story-circle{width:64px;height:64px}
+  .composer{
+    display:block;
+    padding:13px 14px 12px;
+    margin:0 0 24px;
+    border:1px solid var(--line);
+    border-radius:14px;
+    background:var(--surface);
+  }
+  .composer-top{gap:10px}
+  .composer-avatar{width:36px;height:36px}
+  .composer textarea{min-height:48px;height:48px;margin:9px 0 3px;padding:10px 12px;resize:vertical;font-size:13px}
+  .post-media-tools{padding:4px 0 7px}
+  .media-pick{padding:5px 10px}
+  .composer-bottom{padding-top:4px}
+  .feed-heading{margin:18px 0 12px}
+  .feed-heading p{display:none}
+  .feed{gap:26px}
+  .post-card{
+    border:0;
+    border-bottom:1px solid var(--line);
+    border-radius:0;
+    padding:0 0 18px;
+    background:transparent;
+  }
+  .post-head{padding:8px 0 11px}
+  .post-avatar{width:36px;height:36px}
+  .post-media{
+    width:100%;
+    max-height:620px;
+    aspect-ratio:4/5;
+    object-fit:cover;
+    border:1px solid var(--line);
+    border-radius:3px;
+    margin:0 0 8px;
+  }
+  .post-content{padding:0;margin:5px 0 7px;font-size:13px}
+  .post-actions{padding:0;gap:22px}
+  .action-button{font-size:13px}
+  .profile-card{padding:0 0 18px;border-bottom:1px solid var(--line)}
+  .profile-summary h2{font-size:14px}
+  .profile-avatar{width:48px;height:48px}
+  .profile-stats{margin:14px 0;padding:12px 0}
+  .suggestions-card{padding:0}
+  .suggestions-card .section-heading{margin-bottom:9px}
+  .suggestions-card .section-heading h2{font-size:14px}
+  .suggestion-list{display:grid;gap:13px}
+  .home-suggestion{display:flex;align-items:center;gap:9px;min-width:0}
+  .home-suggestion-avatar{width:38px;height:38px;flex:0 0 38px;border-radius:50%;display:grid;place-items:center;background:linear-gradient(135deg,#feda75,#d62976,#962fbf);color:#fff;font-weight:800}
+  .home-suggestion-info{display:grid;min-width:0;flex:1}
+  .home-suggestion-info strong{font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .home-suggestion-info small{font-size:10px;color:var(--muted);direction:ltr;text-align:right}
+  .suggest-follow{border:0;background:transparent;color:var(--primary);font-size:11px;font-weight:800;padding:5px}
+  .suggest-follow:disabled{color:var(--muted)}
+  .suggestion-more{border:0;background:transparent;color:var(--muted);font-size:11px;font-weight:700;padding:12px 0 0;cursor:pointer}
+  .suggestion-placeholder{display:none}
+}
+@media(min-width:761px) and (max-width:1000px){
+  .app-shell{grid-template-columns:76px minmax(0,470px);gap:30px}
+  .main-column{max-width:470px}
+  .right-sidebar{display:none}
+  .composer{padding:12px;border:1px solid var(--line);border-radius:12px;background:var(--surface)}
+}
+@media(max-width:760px){
+  .composer{padding:12px;border:1px solid var(--line);border-radius:12px;background:var(--surface);margin-bottom:16px}
+  .composer textarea{min-height:54px}
+  .post-media{width:100%;max-height:72vh;object-fit:contain;background:#111}
+  .suggestion-list{display:none}
+}
