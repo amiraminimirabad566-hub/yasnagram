@@ -334,3 +334,15 @@ body{background:var(--bg);color:var(--text)}
 
 /* Saved post collections */
 .saved-collection-group{display:grid;gap:12px;margin:0 0 22px}.saved-collection-title{margin:4px 2px 2px;padding:12px 14px;border:1px solid var(--line,#e6eaf0);border-radius:14px;background:var(--surface,#fff);font-size:14px;font-weight:800;color:var(--text,#182230)}
+
+
+/* Profile discovery and live conversation refinements */
+.social-profile-link{border:0;background:transparent;color:var(--text);font:inherit;font-weight:800;text-align:right;cursor:pointer;padding:0}
+.social-profile-link:hover{color:var(--primary);text-decoration:underline}
+.message-time{display:block;margin-top:5px;font-size:10px;opacity:.65;text-align:left}
+.yasnaPublicProfileDialog .yasna-profile-hero{align-items:center}
+.yasnaPublicProfileDialog .yasna-profile-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.yasnaPublicProfileDialog .yasna-profile-stats>div{background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:12px;text-align:center}
+.yasnaPublicProfileDialog .yasna-profile-stats strong{display:block;font-size:18px}
+.yasnaPublicProfileDialog .yasna-profile-stats span{font-size:11px;color:var(--muted)}
+.yasnaPublicProfileDialog .yasna-profile-posts{display:grid;gap:10px}
