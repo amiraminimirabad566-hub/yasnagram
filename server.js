@@ -230,6 +230,25 @@ app.delete("/api/posts/:id",requireUser,async(req,res,next)=>{try{
 }catch(e){next(e)}});
 app.get("/api/posts/:id/comments",async(req,res,next)=>{try{const {rows}=await pool.query("SELECT c.id,c.body,c.created_at,u.username,p.display_name FROM comments c JOIN users u ON u.id=c.user_id JOIN profiles p ON p.user_id=u.id WHERE c.post_id=$1 AND c.status='published' ORDER BY c.created_at ASC LIMIT 100",[req.params.id]);res.json({comments:rows})}catch(e){next(e)}});
 app.post("/api/posts/:id/comments",requireUser,async(req,res,next)=>{try{if(!originOk(req))return jsonError(res,403,"درخواست نامعتبر است.");const body=String(req.body.body||"").trim();if(!validText(body,500))return jsonError(res,400,"دیدگاه باید بین ۱ تا ۵۰۰ نویسه باشد.");const {rows:rate}=await pool.query("SELECT count(*)::int total FROM comments WHERE user_id=$1 AND created_at>now()-interval '1 minute'",[req.user.id]);if(rate[0].total>=10)return jsonError(res,429,"تعداد دیدگاه‌ها بیش از حد مجاز است.");const id=crypto.randomUUID(),status=needsReview(body)?"pending":"published";await pool.query("INSERT INTO comments(id,post_id,user_id,body,status) VALUES($1,$2,$3,$4,$5)",[id,req.params.id,req.user.id,body,status]);if(status==="pending")return res.status(202).json({ok:true,status,message:"دیدگاه برای بررسی نگه داشته شد."});res.status(201).json({ok:true,comment:{id,body,display_name:req.user.display_name}})}catch(e){next(e)}});
+app.patch("/api/comments/:id",requireUser,async(req,res,next)=>{try{
+ if(!originOk(req))return jsonError(res,403,"درخواست نامعتبر است.");
+ const body=String(req.body?.body||"").trim();
+ if(!validText(body,500))return jsonError(res,400,"دیدگاه باید بین ۱ تا ۵۰۰ نویسه باشد.");
+ const {rows}=await pool.query("SELECT user_id FROM comments WHERE id=$1 AND status='published'",[req.params.id]);
+ if(!rows.length)return jsonError(res,404,"دیدگاه پیدا نشد.");
+ if(rows[0].user_id!==req.user.id)return jsonError(res,403,"فقط نویسنده می‌تواند دیدگاه را ویرایش کند.");
+ const status=needsReview(body)?"pending":"published";
+ await pool.query("UPDATE comments SET body=$1,status=$2 WHERE id=$3",[body,status,req.params.id]);
+ res.json({ok:true,status,message:status==="pending"?"دیدگاه ویرایش‌شده برای بررسی نگه داشته شد.":"دیدگاه ویرایش شد."});
+}catch(e){next(e)}});
+app.delete("/api/comments/:id",requireUser,async(req,res,next)=>{try{
+ if(!originOk(req))return jsonError(res,403,"درخواست نامعتبر است.");
+ const {rows}=await pool.query("SELECT user_id FROM comments WHERE id=$1 AND status='published'",[req.params.id]);
+ if(!rows.length)return jsonError(res,404,"دیدگاه پیدا نشد.");
+ if(rows[0].user_id!==req.user.id&&!req.user.is_admin)return jsonError(res,403,"اجازه حذف این دیدگاه را نداری.");
+ await pool.query("UPDATE comments SET status='removed' WHERE id=$1",[req.params.id]);
+ res.json({ok:true});
+}catch(e){next(e)}});
 app.get("/api/stories",async(req,res,next)=>{try{const me=await currentUser(req);const {rows}=await pool.query("SELECT s.id,s.text,s.media_type,s.created_at,s.expires_at,u.username,p.display_name FROM stories s JOIN users u ON u.id=s.user_id JOIN profiles p ON p.user_id=u.id WHERE s.expires_at>now() AND u.is_active=true AND (p.is_private=false OR s.user_id=$1 OR EXISTS(SELECT 1 FROM follows f WHERE f.follower_id=$1 AND f.followed_id=u.id AND f.status='accepted')) AND NOT EXISTS(SELECT 1 FROM blocks b WHERE (b.blocker_id=$1 AND b.blocked_id=u.id) OR (b.blocker_id=u.id AND b.blocked_id=$1)) ORDER BY s.created_at DESC LIMIT 100",[me?.id||null]);res.json({stories:rows})}catch(e){next(e)}});
 app.post("/api/stories",requireUser,async(req,res,next)=>{try{if(!originOk(req))return jsonError(res,403,"درخواست نامعتبر است.");const text=String(req.body.text||"").trim(),mediaType=String(req.body.mediaType||""),encoded=String(req.body.mediaBase64||"");if(text.length>160||(!text&&!encoded))return jsonError(res,400,"متن یا تصویر استوری را وارد کن.");if(encoded&&(!["image/jpeg","image/png","image/webp"].includes(mediaType)||!/^[A-Za-z0-9+/]+={0,2}$/.test(encoded)))return jsonError(res,400,"فرمت تصویر استوری معتبر نیست.");const media=encoded?Buffer.from(encoded,"base64"):null;if(media&&(!media.length||media.length>5*1024*1024))return jsonError(res,413,"تصویر استوری باید حداکثر ۵ مگابایت باشد.");if(needsReview(text))return res.status(202).json({ok:true,status:"pending",message:"این متن با قوانین ایمنی سازگار نیست."});const storyId=crypto.randomUUID();const {rows}=await pool.query("INSERT INTO stories(id,user_id,text,expires_at,media_type,media_data) VALUES($1,$2,$3,now()+interval '24 hours',$4,$5) RETURNING id,text,media_type,created_at,expires_at",[storyId,req.user.id,text,media?mediaType:null,media]);res.status(201).json({ok:true,story:{...rows[0],username:req.user.username,display_name:req.user.display_name}})}catch(e){next(e)}});
 app.post("/api/stories/:id/view",requireUser,async(req,res,next)=>{try{
