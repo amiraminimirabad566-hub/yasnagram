@@ -183,8 +183,31 @@
       publicProfileStats.replaceChildren();
       [[u.posts_count||0,"نوشته"],[u.followers_count||0,"دنبال‌کننده"],[u.following_count||0,"دنبال‌شونده"]].forEach(([n,l])=>{const cell=el("div","");cell.append(el("strong","",String(n)),el("span","",l));publicProfileStats.append(cell);});
       publicFollow.hidden=!signedIn()||!u.id||String(me.user?.id)===String(u.id);
-      const status=u.follow_status||"none";publicFollow.textContent=status==="accepted"?"دنبال می‌کنی":status==="pending"?"درخواست ارسال شده":"دنبال‌کردن";publicFollow.disabled=status!=="none";
-      publicFollow.onclick=async()=>{if(!publicProfileUser)return;publicFollow.disabled=true;try{const result=await request("/api/users/"+encodeURIComponent(publicProfileUser.id)+"/follow",{method:"POST",body:"{}"});publicFollow.textContent=result.status==="pending"?"درخواست ارسال شد":"دنبال می‌کنی";}catch(e){publicFollow.disabled=false;toast(e.message);}};
+      let followStatus=u.follow_status||"none";
+      const updateFollowButton=()=>{
+        publicFollow.disabled=false;
+        publicFollow.textContent=followStatus==="accepted"?"✓ دنبال می‌کنی · لغو":followStatus==="pending"?"درخواست ارسال شده · لغو":"دنبال‌کردن";
+        publicFollow.classList.toggle("following",followStatus==="accepted");
+      };
+      updateFollowButton();
+      publicFollow.onclick=async()=>{
+        if(!publicProfileUser)return;
+        publicFollow.disabled=true;
+        try{
+          if(followStatus==="none"){
+            const result=await request("/api/users/"+encodeURIComponent(publicProfileUser.id)+"/follow",{method:"POST",body:"{}"});
+            followStatus=result.status||"accepted";
+            toast(followStatus==="pending"?"درخواست دنبال‌کردن ارسال شد.":"این حساب را دنبال می‌کنی.");
+          }else{
+            const message=followStatus==="pending"?"درخواست دنبال‌کردن لغو شود؟":"دیگر این حساب را دنبال نکنی؟";
+            if(!confirm(message)){publicFollow.disabled=false;return;}
+            await request("/api/users/"+encodeURIComponent(publicProfileUser.id)+"/follow",{method:"DELETE",body:"{}"});
+            followStatus="none";
+            toast("دنبال‌کردن لغو شد.");
+          }
+          updateFollowButton();
+        }catch(e){publicFollow.disabled=false;toast(e.message);}
+      };
       publicProfilePosts.replaceChildren();
       if(data.private){publicProfilePosts.append(el("div","yasna-profile-empty","این نمایه خصوصی است."));return;}
       if(!data.posts?.length){publicProfilePosts.append(el("div","yasna-profile-empty","هنوز نوشته عمومی منتشر نشده است."));return;}
