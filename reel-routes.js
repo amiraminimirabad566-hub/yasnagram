@@ -65,6 +65,14 @@ export async function installReelFeatures(app, pool, requireUser) {
           EXISTS(SELECT 1 FROM reel_saves s WHERE s.reel_id=r.id AND s.user_id=$1) saved
         FROM reels r JOIN users u ON u.id=r.user_id JOIN profiles p ON p.user_id=u.id
         WHERE r.status='published' AND u.is_active=true
+          AND (p.is_private=false OR r.user_id=$1 OR EXISTS(
+            SELECT 1 FROM follows f WHERE f.follower_id=$1 AND f.followed_id=r.user_id AND f.status='accepted'
+          ))
+          AND NOT EXISTS(
+            SELECT 1 FROM blocks b WHERE
+              (b.blocker_id=$1 AND b.blocked_id=r.user_id) OR
+              (b.blocker_id=r.user_id AND b.blocked_id=$1)
+          )
         ORDER BY r.created_at DESC LIMIT 50
       `,[me?.id||null]);
       res.json({reels:rows});
@@ -75,11 +83,7 @@ export async function installReelFeatures(app, pool, requireUser) {
     try {
       const {rows}=await pool.query("SELECT mime_type,video_data,byte_size FROM reels WHERE id=$1 AND status='published'",[req.params.id]);
       if(!rows.length) return res.status(404).end();
-      res.set("Content-Type",rows[0].mime_type);
-      res.set("Content-Length",String(rows[0].byte_size));
-      res.set("Cache-Control","public, max-age=3600");
-      res.set("Accept-Ranges","none");
-      res.send(rows[0].video_data);
+      sendVideo(req,res,rows[0], "public, max-age=3600");
     } catch(e) { next(e); }
   });
 
@@ -151,10 +155,7 @@ export async function installReelFeatures(app, pool, requireUser) {
       if(!req.user.is_admin) return res.status(403).end();
       const {rows}=await pool.query("SELECT mime_type,video_data,byte_size FROM reels WHERE id=$1 AND status='pending'",[req.params.id]);
       if(!rows.length) return res.status(404).end();
-      res.set("Content-Type",rows[0].mime_type);
-      res.set("Content-Length",String(rows[0].byte_size));
-      res.set("Cache-Control","no-store");
-      res.send(rows[0].video_data);
+      sendVideo(req,res,rows[0], "no-store");
     } catch(e) { next(e); }
   });
   app.put("/api/admin/reels/:id", requireUser, async(req,res,next) => {
@@ -168,6 +169,42 @@ export async function installReelFeatures(app, pool, requireUser) {
       res.json({ok:true});
     } catch(e) { next(e); }
   });
+}
+
+function sendVideo(req,res,row,cacheControl) {
+  const data=row.video_data;
+  const size=Number(row.byte_size)||data.length;
+  const range=req.headers.range;
+  res.set("Content-Type",row.mime_type);
+  res.set("Accept-Ranges","bytes");
+  res.set("Cache-Control",cacheControl);
+  if(!range) {
+    res.set("Content-Length",String(size));
+    return res.status(200).send(data);
+  }
+  const match=/^bytes=(\\d*)-(\\d*)$/.exec(range.trim());
+  if(!match) {
+    res.set("Content-Range",`bytes */${size}`);
+    return res.status(416).end();
+  }
+  let start=match[1]?Number(match[1]):null;
+  let end=match[2]?Number(match[2]):null;
+  if(start===null) {
+    const suffix=end;
+    if(!suffix||suffix<0){res.set("Content-Range",`bytes */${size}`);return res.status(416).end();}
+    start=Math.max(0,size-suffix);end=size-1;
+  } else {
+    if(end===null||end>=size)end=size-1;
+  }
+  if(!Number.isSafeInteger(start)||!Number.isSafeInteger(end)||start<0||start>=size||end<start) {
+    res.set("Content-Range",`bytes */${size}`);
+    return res.status(416).end();
+  }
+  const chunk=data.subarray(start,end+1);
+  res.status(206);
+  res.set("Content-Range",`bytes ${start}-${end}/${size}`);
+  res.set("Content-Length",String(chunk.length));
+  return res.send(chunk);
 }
 
 function expressRawVideo() {
