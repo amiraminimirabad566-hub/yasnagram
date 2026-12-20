@@ -18,9 +18,14 @@
     document.body.append(d);return d;
   };
   const explore=modal("exploreDialog","کاوش در یسناگرام","کاربران و پست‌های عمومی را پیدا کن.");
-  const search=el("input","social-search");search.placeholder="جست‌وجوی نام کاربری...";
-  const people=el("div","social-results");const popular=el("button","outline-button full","نمایش پست‌های محبوب");
-  explore.append(search,people,popular);
+  const search=el("input","social-search");search.placeholder="جست‌وجوی نام کاربری یا موضوع...";
+  const topicBar=el("div","explore-topic-bar");
+  const people=el("div","social-results");
+  const popular=el("button","outline-button full","نمایش تازه‌ترین پست‌ها");
+  explore.append(search,topicBar,people,popular);
+  const topics=["همه","آموزش","فناوری","هنر","ورزش","کتاب","سفر","سرگرمی"];
+  topics.forEach(topic=>{const chip=el("button","explore-topic-chip",topic);chip.type="button";chip.addEventListener("click",()=>{search.value=topic==="همه"?"":topic;topicBar.querySelectorAll("button").forEach(x=>x.classList.toggle("active",x===chip));if(search.value)loadExplore(search.value);else loadTrending("popular");});topicBar.append(chip);});
+  topicBar.querySelector('button')?.classList.add("active");
   const messages=modal("messagesDialog","پیام‌های خصوصی","گفت‌وگوهای حساب تو.");
   const messageLayout=el("div","message-layout"),threads=el("div","message-threads"),thread=el("section","message-thread");
   const threadTitle=el("strong","","یک گفت‌وگو انتخاب کن"),messageList=el("div","message-list"),sendForm=el("form","message-send"),messageInput=el("input");messageInput.placeholder="پیامت را بنویس...";
@@ -30,9 +35,29 @@
   const requests=modal("requestsDialog","درخواست‌های دنبال‌کردن","درخواست‌های منتظر تأیید.");
   const requestList=el("div","social-results");requests.append(requestList);
   let activeConversation=null;
+  function renderExplorePosts(posts,title="پست‌ها"){
+    if(title)people.append(el("h3","explore-section-title",title));
+    if(!posts?.length){people.append(el("p","muted","هنوز محتوای عمومی کافی وجود ندارد."));return;}
+    posts.forEach(post=>{
+      const item=el("article","social-result explore-post-result");
+      const head=el("button","social-profile-link",(post.display_name||post.username||"کاربر یسناگرام")+" · @"+(post.username||""));
+      const body=el("p","explore-post-body",post.body||"نوشته تصویری");
+      const meta=el("small","muted","♥ "+(post.likes_count||0)+" · "+new Date(post.created_at).toLocaleDateString("fa-IR"));
+      head.type="button";if(post.user_id)head.addEventListener("click",()=>loadPublicProfile(post.user_id));
+      item.append(head,body,meta);people.append(item);
+    });
+  }
+  async function loadTrending(sort="popular"){
+    people.replaceChildren(el("p","muted","در حال پیدا کردن نوشته‌های عمومی..."));
+    try{
+      const data=await request("/api/explore?sort="+encodeURIComponent(sort));
+      people.replaceChildren();
+      renderExplorePosts(data.posts||[],sort==="popular"?"محبوب در یسناگرام":"تازه‌های یسناگرام");
+    }catch(e){people.replaceChildren(el("p","muted",e.message));}
+  }
   async function loadExplore(q=""){
     people.replaceChildren();
-    if(!q){people.append(el("p","muted","برای پیدا کردن کاربران یا پست‌ها، نام یا عبارت موردنظرت را جست‌وجو کن."));return;}
+    if(!q){await loadTrending("popular");return;}
     try{
       const data=await request("/api/search?q="+encodeURIComponent(q));
       const users=data.users||[],posts=data.posts||[];
@@ -46,14 +71,7 @@
           actions.append(follow,dm);item.append(info,actions);people.append(item);
         });
       }
-      if(posts.length){
-        people.append(el("h3","explore-section-title","پست‌های عمومی"));
-        posts.forEach(post=>{
-          const item=el("article","social-result explore-post-result"),head=el("button","social-profile-link",(post.display_name||post.username)+" · @"+post.username),body=el("p","explore-post-body",post.body),meta=el("small","muted","♥ "+post.likes_count+" · "+new Date(post.created_at).toLocaleDateString("fa-IR"));
-          head.type="button";head.addEventListener("click",()=>loadPublicProfile(post.user_id));
-          item.append(head,body,meta);people.append(item);
-        });
-      }
+      if(posts.length)renderExplorePosts(posts,"پست‌های عمومی");
     }catch(e){people.append(el("p","muted",e.message));}
   }
   async function loadConversations(){
@@ -292,9 +310,12 @@
   document.querySelectorAll("[data-open-social]").forEach(b=>b.addEventListener("click",()=>openSocialSection(b.dataset.openSocial)));
   $("[data-mobile-home]")?.addEventListener("click",()=>{document.querySelector('[data-filter="all"]')?.click();window.scrollTo({top:0,behavior:"smooth"});});
   search.addEventListener("input",()=>loadExplore(search.value.trim()));
+  let exploreSort="popular";
   popular.addEventListener("click",async()=>{
-    people.replaceChildren();
-    try{const data=await request("/api/explore");data.posts.forEach(p=>{const item=el("article","social-result");item.append(el("strong","",p.display_name||p.username),el("p","",p.body),el("small","muted","♥ "+p.likes_count));people.append(item);});if(!data.posts.length)people.append(el("p","muted","هنوز محتوای عمومی کافی وجود ندارد."));}
-    catch(e){people.append(el("p","muted",e.message));}
+    exploreSort=exploreSort==="popular"?"recent":"popular";
+    popular.textContent=exploreSort==="popular"?"نمایش تازه‌ترین پست‌ها":"نمایش پست‌های محبوب";
+    search.value="";
+    topicBar.querySelectorAll("button").forEach((x,i)=>x.classList.toggle("active",i===0));
+    await loadTrending(exploreSort);
   });
 })();
