@@ -58,7 +58,7 @@ function setUser(user){
   state.user=user||null;
   if(user){state.profile={name:user.displayName||user.username,bio:user.bio||""}}else{state.profile={name:"کاربر مهمان",bio:"عضو تازه یسناگرام"}}
   profile();render();authView();
-  $("#authOpen").textContent=user?"حساب من":"ورود / ثبت‌نام";$("#adminOpen").hidden=!(user&&user.isAdmin);
+  $("#authOpen").textContent=user?"حساب من":"ورود / ثبت‌نام";$("#adminOpen").hidden=!(user&&user.isAdmin);$("#adminReelsOpen").hidden=!(user&&user.isAdmin);
 }
 async function checkSession(){
   try{
@@ -98,10 +98,57 @@ async function reviewReport(reportId,status){
   try{const response=await fetch("/api/admin/reports",{method:"PUT",credentials:"same-origin",headers:{"content-type":"application/json"},body:JSON.stringify({reportId,status})});const data=await response.json();if(!response.ok)throw new Error(data.error||"رسیدگی انجام نشد.");await loadAdminReports();toast("وضعیت گزارش به‌روزرسانی شد.")}catch(err){$("#adminStatus").textContent=err.message}
 }
 
+
+async function loadAdminReels(){
+  const status=$("#adminReelsStatus"),list=$("#adminReelsList");
+  if(!status||!list)return;
+  status.textContent="در حال دریافت ریلزهای در انتظار بررسی...";
+  list.replaceChildren();
+  try{
+    const response=await fetch("/api/admin/reels",{credentials:"same-origin",cache:"no-store"});
+    const data=await response.json().catch(()=>({}));
+    if(!response.ok)throw new Error(data.error||"دریافت ریلزها ممکن نشد.");
+    const reels=data.reels||[];
+    status.textContent=fa(reels.length)+" ریلز در انتظار بررسی";
+    if(!reels.length){list.append(node("p","admin-empty","در حال حاضر ریلزی برای بررسی وجود ندارد."));return}
+    reels.forEach(reel=>{
+      const card=node("article","admin-report admin-reel-card");
+      const title=node("strong","","ریلز از @"+reel.username);
+      const caption=node("p","",reel.caption||"بدون توضیح");
+      const meta=node("p","",fa(Math.ceil((reel.byte_size||0)/1024))+" کیلوبایت · "+new Date(reel.created_at).toLocaleString("fa-IR"));
+      const video=node("video","admin-reel-video");
+      video.controls=true;video.preload="metadata";video.playsInline=true;
+      video.src="/api/admin/reels/"+encodeURIComponent(reel.id)+"/video";
+      video.setAttribute("aria-label","پیش‌نمایش ریلز ارسالی");
+      const actions=node("div","admin-report-actions");
+      [["published","تأیید و انتشار",""],["rejected","رد ریلز","danger"]].forEach(([value,label,cls])=>{
+        const button=node("button",cls,label);button.type="button";
+        button.onclick=()=>reviewAdminReel(reel.id,value,button);
+        actions.append(button);
+      });
+      card.append(title,caption,meta,video,actions);list.append(card);
+    });
+  }catch(err){status.textContent=err.message;status.classList.add("error")}
+}
+async function reviewAdminReel(id,status,button){
+  button.disabled=true;
+  try{
+    const response=await fetch("/api/admin/reels/"+encodeURIComponent(id),{
+      method:"PUT",credentials:"same-origin",
+      headers:{"content-type":"application/json"},
+      body:JSON.stringify({status})
+    });
+    const data=await response.json().catch(()=>({}));
+    if(!response.ok)throw new Error(data.error||"ثبت تصمیم انجام نشد.");
+    toast(status==="published"?"ریلز تأیید و منتشر شد.":"ریلز رد شد.");
+    await loadAdminReels();
+  }catch(err){toast(err.message);button.disabled=false}
+}
+
 function bind(){
 $("#authOpen")?.addEventListener("click",()=>{authView();$("#authDialog").showModal();if(state.authAvailable===null)checkSession()});
 
-$("#adminOpen")?.addEventListener("click",()=>{$("#adminDialog").showModal();loadAdminReports()});$("#refreshReports")?.addEventListener("click",loadAdminReports);
+$("#adminOpen")?.addEventListener("click",()=>{$("#adminDialog").showModal();loadAdminReports()});$("#refreshReports")?.addEventListener("click",loadAdminReports);$("#adminReelsOpen")?.addEventListener("click",()=>{$("#adminReelsDialog").showModal();loadAdminReels()});$("#refreshAdminReels")?.addEventListener("click",loadAdminReels);
 document.querySelectorAll("[data-auth-mode]").forEach(b=>b.addEventListener("click",()=>authView(b.dataset.authMode)));
 $("#forgotPasswordButton")?.addEventListener("click",async()=>{const email=prompt("ایمیل ثبت‌شده در حساب را وارد کن:");if(email===null)return;try{const data=await authRequest("/api/auth/password-reset",{email:email.trim()});authMessage(data.message||"اگر ایمیل ثبت شده باشد، راهنمای بازیابی ارسال می‌شود.");}catch(err){authMessage(err.message,true)}});
 const resetToken=new URLSearchParams(location.search).get("reset");
