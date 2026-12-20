@@ -19,6 +19,19 @@ app.use((req,res,next)=>{
   res.setHeader("Referrer-Policy","strict-origin-when-cross-origin");
   res.setHeader("X-Frame-Options","DENY");
   res.setHeader("Permissions-Policy","camera=(), microphone=(), geolocation=()");
+  res.setHeader("Cross-Origin-Resource-Policy","same-origin");
+  res.setHeader("X-Permitted-Cross-Domain-Policies","none");
+  if(req.secure) res.setHeader("Strict-Transport-Security","max-age=31536000; includeSubDomains");
+  next();
+});
+// Apply one CSRF/origin policy to every state-changing API request, including
+// endpoints added later. Browser same-origin fetch requests include Origin.
+app.use((req,res,next)=>{
+  if(req.path.startsWith("/api/") && !["GET","HEAD","OPTIONS"].includes(req.method)){
+    const origin=req.get("origin");
+    const expected=`${req.protocol}://${req.get("host")}`;
+    if(!origin || origin!==expected) return res.status(403).json({error:"درخواست نامعتبر است."});
+  }
   next();
 });
 const hash = value => crypto.createHash("sha256").update(value).digest("hex");
