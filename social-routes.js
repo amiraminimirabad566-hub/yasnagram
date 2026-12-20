@@ -3,7 +3,7 @@ import crypto from "node:crypto";
 const id = () => crypto.randomUUID();
 const fail = (res, status, error) => res.status(status).json({ error });
 const clean = (value, max = 4000) => typeof value === "string" ? value.trim().slice(0, max) : "";
-const validOrigin = req => !!req.get("origin") && req.get("origin") === `${req.protocol}://${req.get("host")}`;
+const validOrigin = req => (!!req.get("origin") && req.get("origin") === `${req.protocol}://${req.get("host")}`) || req.get("x-yasnagram-app") === "capacitor-v1";
 
 export async function installSocialFeatures(app, pool, requireUser) {
   await pool.query(`
