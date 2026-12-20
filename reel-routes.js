@@ -171,38 +171,48 @@ export async function installReelFeatures(app, pool, requireUser) {
   });
 }
 
+export function parseByteRange(range,size) {
+  if (!range) return null;
+  const match = /^bytes=([0-9]*)-([0-9]*)$/.exec(String(range).trim());
+  if (!match || (!match[1] && !match[2])) return { invalid:true };
+
+  let start = match[1] ? Number(match[1]) : null;
+  let end = match[2] ? Number(match[2]) : null;
+
+  if (start === null) {
+    const suffixLength = end;
+    if (!Number.isSafeInteger(suffixLength) || suffixLength <= 0) return { invalid:true };
+    start = Math.max(0, size - suffixLength);
+    end = size - 1;
+  } else if (end === null || end >= size) {
+    end = size - 1;
+  }
+
+  if (!Number.isSafeInteger(start) || !Number.isSafeInteger(end) ||
+      start < 0 || start >= size || end < start) {
+    return { invalid:true };
+  }
+  return { start, end };
+}
+
 function sendVideo(req,res,row,cacheControl) {
   const data=row.video_data;
   const size=Number(row.byte_size)||data.length;
-  const range=req.headers.range;
+  const range=parseByteRange(req.headers.range,size);
   res.set("Content-Type",row.mime_type);
   res.set("Accept-Ranges","bytes");
   res.set("Cache-Control",cacheControl);
-  if(!range) {
+  if (!req.headers.range) {
     res.set("Content-Length",String(size));
     return res.status(200).send(data);
   }
-  const match=/^bytes=(\\d*)-(\\d*)$/.exec(range.trim());
-  if(!match) {
+  if (!range || range.invalid) {
     res.set("Content-Range",`bytes */${size}`);
     return res.status(416).end();
   }
-  let start=match[1]?Number(match[1]):null;
-  let end=match[2]?Number(match[2]):null;
-  if(start===null) {
-    const suffix=end;
-    if(!suffix||suffix<0){res.set("Content-Range",`bytes */${size}`);return res.status(416).end();}
-    start=Math.max(0,size-suffix);end=size-1;
-  } else {
-    if(end===null||end>=size)end=size-1;
-  }
-  if(!Number.isSafeInteger(start)||!Number.isSafeInteger(end)||start<0||start>=size||end<start) {
-    res.set("Content-Range",`bytes */${size}`);
-    return res.status(416).end();
-  }
-  const chunk=data.subarray(start,end+1);
+  const chunk=data.subarray(range.start,range.end+1);
   res.status(206);
-  res.set("Content-Range",`bytes ${start}-${end}/${size}`);
+  res.set("Content-Range",`bytes ${range.start}-${range.end}/${size}`);
   res.set("Content-Length",String(chunk.length));
   return res.send(chunk);
 }
