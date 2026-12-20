@@ -14,6 +14,21 @@ const pool = new Pool({ connectionString: process.env.DATABASE_URL, ssl: process
 app.set("trust proxy", 1);
 app.disable("x-powered-by");
 app.use(express.json({ limit: "8mb" }));
+// Allow the official Capacitor app origins to call the same API with secure cookies.
+app.use((req,res,next)=>{
+  const origin=req.get("origin");
+  const trustedMobileOrigin=origin==="https://localhost" || origin==="capacitor://localhost";
+  if(req.path.startsWith("/api/") && trustedMobileOrigin){
+    res.setHeader("Access-Control-Allow-Origin",origin);
+    res.setHeader("Access-Control-Allow-Credentials","true");
+    res.setHeader("Access-Control-Allow-Methods","GET,POST,PUT,PATCH,DELETE,OPTIONS");
+    res.setHeader("Access-Control-Allow-Headers","Content-Type, X-YasnaGram-App, X-Reel-Mime, X-Reel-Caption");
+    res.setHeader("Cross-Origin-Resource-Policy","cross-origin");
+    res.setHeader("Vary","Origin");
+    if(req.method==="OPTIONS") return res.status(204).end();
+  }
+  next();
+});
 app.use((req,res,next)=>{
   res.setHeader("X-Content-Type-Options","nosniff");
   res.setHeader("Referrer-Policy","strict-origin-when-cross-origin");
@@ -36,7 +51,7 @@ app.use((req,res,next)=>{
 });
 const hash = value => crypto.createHash("sha256").update(value).digest("hex");
 const random = () => crypto.randomBytes(32).toString("base64url");
-const cookieOptions = { httpOnly:true, secure:true, sameSite:"lax", path:"/", maxAge:7*24*60*60*1000 };
+const cookieOptions = { httpOnly:true, secure:true, sameSite:"none", path:"/", maxAge:7*24*60*60*1000 };
 const jsonError = (res,status,error) => res.status(status).json({error});
 const blockedTerms = ["porn","xxx","پورن","نود","سکس","برهنگی","برهنه","محتوای جنسی صریح","فیلم جنسی"];
 const needsReview = text => blockedTerms.some(term => text.toLocaleLowerCase("fa").includes(term));
@@ -50,7 +65,7 @@ async function currentUser(req) {
     WHERE s.token_hash=$1 AND s.expires_at>now() AND u.is_active=true`,[hash(decodeURIComponent(token))]);
   return rows[0]||null;
 }
-function originOk(req){const origin=req.get("origin");return !!origin && origin===`${req.protocol}://${req.get("host")}`;}
+function originOk(req){const origin=req.get("origin");return (!!origin && origin===`${req.protocol}://${req.get("host")}`) || req.get("x-yasnagram-app")==="capacitor-v1";}
 async function requireUser(req,res,next){try{req.user=await currentUser(req);if(!req.user)return jsonError(res,401,"برای ادامه ابتدا وارد حساب شو.");next()}catch(e){next(e)}}
 async function canViewPost(postId, viewerId = null) {
   const { rowCount } = await pool.query(`
