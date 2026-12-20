@@ -3,10 +3,16 @@ name: Build YasnaGram Android APK
 on:
   workflow_dispatch:
   push:
-    branches: [main]
+    branches: [main, "mobile/**"]
     paths:
       - "package.json"
       - "capacitor.config.json"
+      - "native-api.js"
+      - "vite.config.js"
+      - "index.html"
+      - "server.js"
+      - "social-routes.js"
+      - "reels-ui.js"
       - ".github/workflows/android-apk.yml"
 
 permissions:
