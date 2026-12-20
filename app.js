@@ -6,7 +6,7 @@ if(location.hostname==="yasnagram.onrender.com"){
 }
 const $=s=>document.querySelector(s), KEY="yasnagram.v1";
 const blocked=["porn","xxx","پورن","برهنه","هرزه","محتوای جنسی صریح"];
-const state={posts:[],remotePosts:[],remoteSavedPosts:[],savedCollection:"همه",serverReady:false,stories:[],remoteStories:[],profile:{name:"کاربر مهمان",bio:"عضو تازه یسناگرام"},filter:"all",sort:"new",theme:"light",user:null,authAvailable:null};
+const state={posts:[],remotePosts:[],remoteSavedPosts:[],savedCollection:"همه",serverReady:false,feedCursor:null,feedHasMore:false,feedLoading:false,feedError:"",stories:[],remoteStories:[],profile:{name:"کاربر مهمان",bio:"عضو تازه یسناگرام"},filter:"all",sort:"new",theme:"light",user:null,authAvailable:null};
 const fa=n=>new Intl.NumberFormat("fa-IR").format(n);
 const bad=s=>blocked.some(w=>s.toLowerCase().includes(w));
 const toast=s=>{const n=$("#toast");if(!n)return;n.textContent=s;n.classList.add("show");clearTimeout(window.__yt);window.__yt=setTimeout(()=>n.classList.remove("show"),2500)};
@@ -32,7 +32,7 @@ const form=node("form","comment-form"),input=node("input"),send=node("button","s
  }
  comments.insertBefore(line,form);
 });p.commentsCount=(data.comments||[]).length;toggle.textContent="◯ دیدگاه‌ها · "+fa(p.commentsCount)}catch(err){toast(err.message)}}a.append(h);if(media)a.append(media);if(!body.hidden)a.append(body);a.append(actions,comments);return a}
-function render(){const feed=$("#feed");if(!feed)return;feed.replaceChildren();let list=state.filter==="saved"?[...state.remoteSavedPosts,...state.posts.filter(p=>p.saved)]:[...state.remotePosts,...state.posts];if(state.filter==="saved"&&state.savedCollection!=="همه")list=list.filter(p=>p.collectionName===state.savedCollection);if(state.filter==="mine")list=list.filter(p=>p.author===state.profile.name);const q=($("#searchInput")?.value||"").trim().toLowerCase();if(q)list=list.filter(p=>(p.content+" "+p.author).toLowerCase().includes(q));list.sort((a,b)=>state.sort==="popular"?(b.likes||0)-(a.likes||0):b.createdAt-a.createdAt);if(state.filter==="saved"){const groups=new Map();list.forEach(p=>{const key=p.collectionName||"عمومی";if(!groups.has(key))groups.set(key,[]);groups.get(key).push(p)});groups.forEach((items,name)=>{const section=node("section","saved-collection-group"),heading=node("h3","saved-collection-title",name+" · "+fa(items.length)+" پست");section.append(heading);items.forEach(p=>section.append(card(p)));feed.append(section)})}else list.forEach(p=>feed.append(card(p)));if($("#emptyState"))$("#emptyState").hidden=list.length>0;if($("#feedTitle"))$("#feedTitle").textContent=state.filter==="saved"?"ذخیره‌شده‌ها · "+state.savedCollection:state.filter==="mine"?"پست‌های من":"برای تو";stats()}
+function render(){const feed=$("#feed");if(!feed)return;feed.replaceChildren();let list=state.filter==="saved"?[...state.remoteSavedPosts,...state.posts.filter(p=>p.saved)]:[...state.remotePosts,...state.posts];if(state.filter==="saved"&&state.savedCollection!=="همه")list=list.filter(p=>p.collectionName===state.savedCollection);if(state.filter==="mine")list=list.filter(p=>p.author===state.profile.name);const q=($("#searchInput")?.value||"").trim().toLowerCase();if(q)list=list.filter(p=>(p.content+" "+p.author).toLowerCase().includes(q));list.sort((a,b)=>state.sort==="popular"?(b.likes||0)-(a.likes||0):b.createdAt-a.createdAt);if(state.filter==="saved"){const groups=new Map();list.forEach(p=>{const key=p.collectionName||"عمومی";if(!groups.has(key))groups.set(key,[]);groups.get(key).push(p)});groups.forEach((items,name)=>{const section=node("section","saved-collection-group"),heading=node("h3","saved-collection-title",name+" · "+fa(items.length)+" پست");section.append(heading);items.forEach(p=>section.append(card(p)));feed.append(section)})}else list.forEach(p=>feed.append(card(p)));if($("#emptyState"))$("#emptyState").hidden=list.length>0;if($("#feedTitle"))$("#feedTitle").textContent=state.filter==="saved"?"ذخیره‌شده‌ها · "+state.savedCollection:state.filter==="mine"?"پست‌های من":"برای تو";if(state.filter==="all"&&state.serverReady){const more=node("button","outline-button feed-load-more",state.feedLoading?"در حال دریافت پست‌ها...":state.feedError?"تلاش دوباره":"نمایش پست‌های بیشتر");more.type="button";more.disabled=state.feedLoading||(!state.feedHasMore&&!state.feedError);more.hidden=!state.feedHasMore&&!state.feedLoading&&!state.feedError;more.onclick=()=>loadMoreServerPosts();feed.append(more);if(state.feedHasMore&&!state.feedLoading&&"IntersectionObserver"in window){const sentinel=node("div","feed-sentinel");sentinel.setAttribute("aria-hidden","true");feed.append(sentinel);const observer=new IntersectionObserver(entries=>{if(entries.some(entry=>entry.isIntersecting)){observer.disconnect();loadMoreServerPosts()}},{rootMargin:"500px"});observer.observe(sentinel)}}stats()}
 function stories(){const row=$("#storiesRow");if(!row)return;row.querySelectorAll(".user-story").forEach(n=>n.remove());[...state.stories,...state.remoteStories].forEach(s=>{const b=node("button","story user-story"),c=node("span","story-circle story-purple",(s.author||"ی")[0]),t=node("span","",s.author||"کاربر");b.type="button";if(s.mediaType&&s.remote){const img=node("img","story-thumb");img.src="/api/stories/"+encodeURIComponent(s.id)+"/media";img.alt="";c.replaceChildren(img)}b.append(c,t);b.onclick=()=>{const dialog=$("#storyViewer");if($("#storyViewerName"))$("#storyViewerName").textContent=s.author||"کاربر";if($("#storyViewerText"))$("#storyViewerText").textContent=s.text||"";let image=$("#storyViewerMedia");if(!image){image=node("img","story-viewer-media");image.id="storyViewerMedia";$("#storyViewer")?.append(image)}if(s.mediaType&&s.remote){image.src="/api/stories/"+encodeURIComponent(s.id)+"/media";image.hidden=false}else{image.removeAttribute("src");image.hidden=true}if(s.remote&&state.user)fetch("/api/stories/"+encodeURIComponent(s.id)+"/view",{method:"POST",credentials:"same-origin",headers:{"content-type":"application/json"},body:"{}"}).catch(()=>{});let reaction=$("#storyReaction");if(!reaction){reaction=node("button","outline-button","♡ واکنش");reaction.id="storyReaction";reaction.type="button";$("#storyViewer")?.append(reaction)}reaction.onclick=async()=>{if(!state.user)return toast("برای واکنش وارد حساب شو.");try{await fetch("/api/stories/"+encodeURIComponent(s.id)+"/reaction",{method:"POST",credentials:"same-origin",headers:{"content-type":"application/json"},body:JSON.stringify({reaction:"love"})});reaction.textContent="♥ واکنش ثبت شد";}catch(e){toast("ثبت واکنش انجام نشد.")}};reaction.hidden=!s.remote;if(dialog&&!dialog.open)dialog.showModal()};row.append(b)})}
 
 async function refreshServerStories(){try{const response=await fetch("/api/stories",{credentials:"same-origin",cache:"no-store"});if(!response.ok)return;const data=await response.json();state.remoteStories=(data.stories||[]).map(s=>({id:s.id,author:s.display_name||s.username||"کاربر",text:s.text,mediaType:s.media_type||"",createdAt:Date.parse(s.created_at)||Date.now(),expiresAt:Date.parse(s.expires_at)||Date.now(),remote:true}));stories()}catch(e){/* استوری‌های محلی همچنان قابل نمایش‌اند */}}
@@ -69,14 +69,29 @@ async function checkSession(){
   }catch(e){state.authAvailable=false;authView()}
 }
 
+function mapServerPost(p){return {id:p.id,userId:p.user_id,author:p.display_name||p.username,content:p.body,createdAt:Date.parse(p.created_at)||Date.now(),likes:p.likes_count||0,liked:!!p.liked,comments:[],commentsCount:p.comments_count||0,mediaType:p.media_type||null,remote:true}}
 async function refreshServerPosts(){
-  try{
-    const response=await fetch("/api/posts",{credentials:"same-origin",cache:"no-store"});
-    if(!response.ok){state.serverReady=false;return}
-    const data=await response.json();state.serverReady=true;
-    state.remotePosts=(data.posts||[]).map(p=>({id:p.id,userId:p.user_id,author:p.display_name||p.username,content:p.body,createdAt:Date.parse(p.created_at)||Date.now(),likes:p.likes_count||0,liked:!!p.liked,comments:[],commentsCount:p.comments_count||0,mediaType:p.media_type||null,remote:true}));
-    render();
-  }catch(e){state.serverReady=false}
+ try{
+  state.feedCursor=null;state.feedHasMore=false;state.feedError="";
+  const response=await fetch("/api/posts",{credentials:"same-origin",cache:"no-store"});
+  if(!response.ok){state.serverReady=false;return}
+  const data=await response.json();state.serverReady=true;
+  state.remotePosts=(data.posts||[]).map(mapServerPost);
+  state.feedHasMore=!!data.hasMore;state.feedCursor=data.nextCursor||null;render();
+ }catch(e){state.serverReady=false}
+}
+async function loadMoreServerPosts(){
+ if(state.feedLoading||!state.feedHasMore||!state.feedCursor)return;
+ state.feedLoading=true;state.feedError="";render();
+ try{
+  const params=new URLSearchParams({cursorAt:state.feedCursor.created_at,cursorId:state.feedCursor.id});
+  const response=await fetch("/api/posts?"+params.toString(),{credentials:"same-origin",cache:"no-store"});
+  const data=await response.json();if(!response.ok)throw new Error(data.error||"دریافت پست‌های بیشتر انجام نشد.");
+  const known=new Set(state.remotePosts.map(p=>p.id));
+  for(const item of data.posts||[]){if(!known.has(item.id)){state.remotePosts.push(mapServerPost(item));known.add(item.id)}}
+  state.feedHasMore=!!data.hasMore;state.feedCursor=data.nextCursor||null;
+ }catch(e){state.feedError="retry";toast(e.message||"دریافت پست‌های بیشتر انجام نشد.")}
+ finally{state.feedLoading=false;render()}
 }
 
 async function loadAdminReports(){

@@ -215,20 +215,28 @@ app.get("/api/profile/privacy",requireUser,async(req,res,next)=>{try{
  res.json({isPrivate:!!rows[0]?.is_private});
 }catch(e){next(e)}});
 app.put("/api/profile",requireUser,async(req,res,next)=>{try{if(!originOk(req))return jsonError(res,403,"درخواست نامعتبر است.");const displayName=String(req.body.displayName||"").trim(),bio=String(req.body.bio||"").trim();if(!validText(displayName,32)||bio.length>120)return jsonError(res,400,"نام نمایشی یا معرفی معتبر نیست.");const {rows}=await pool.query("UPDATE profiles SET display_name=$1,bio=$2,updated_at=now() WHERE user_id=$3 RETURNING *",[displayName,bio,req.user.id]);res.json({ok:true,user:{...publicUser({...req.user,...rows[0],display_name:rows[0].display_name}),bio}})}catch(e){next(e)}});
-app.get("/api/posts",async(req,res,next)=>{try{const me=await currentUser(req);const {rows}=await pool.query(`SELECT p.id,p.user_id,p.body,p.media_type,p.created_at,u.username,pr.display_name,
+app.get("/api/posts",async(req,res,next)=>{try{
+ const me=await currentUser(req),limit=30;
+ const cursorAt=String(req.query.cursorAt||""),cursorId=String(req.query.cursorId||"");
+ const hasCursor=!!cursorAt&&!!cursorId&&Number.isFinite(Date.parse(cursorAt));
+ const params=[me?.id||null];
+ let cursorClause="";
+ if(hasCursor){params.push(cursorAt,cursorId);cursorClause=" AND (p.created_at,p.id)<($2::timestamptz,$3::text)";}
+ params.push(limit+1);
+ const {rows}=await pool.query(`SELECT p.id,p.user_id,p.body,p.media_type,p.created_at,u.username,pr.display_name,
  (SELECT count(*)::int FROM likes l WHERE l.post_id=p.id) likes_count,
  (SELECT count(*)::int FROM comments c WHERE c.post_id=p.id AND c.status='published') comments_count,
  EXISTS(SELECT 1 FROM likes l WHERE l.post_id=p.id AND l.user_id=$1) liked
  FROM posts p JOIN users u ON u.id=p.user_id JOIN profiles pr ON pr.user_id=u.id
  WHERE p.status='published' AND p.visibility IN ('public','followers') AND u.is_active=true
- AND (
-   p.user_id=$1
-   OR (p.visibility='public' AND pr.is_private=false)
-   OR EXISTS(SELECT 1 FROM follows f WHERE f.follower_id=$1 AND f.followed_id=u.id AND f.status='accepted')
- )
+ AND (p.user_id=$1 OR (p.visibility='public' AND pr.is_private=false)
+ OR EXISTS(SELECT 1 FROM follows f WHERE f.follower_id=$1 AND f.followed_id=u.id AND f.status='accepted'))
  AND NOT EXISTS(SELECT 1 FROM blocks b WHERE (b.blocker_id=$1 AND b.blocked_id=u.id) OR (b.blocker_id=u.id AND b.blocked_id=$1))
- ORDER BY p.created_at DESC LIMIT 50`,[me?.id||null]);res.json({posts:rows})}catch(e){next(e)}});
-app.post("/api/posts",requireUser,async(req,res,next)=>{try{
+ ${cursorClause}
+ ORDER BY p.created_at DESC,p.id DESC LIMIT $${params.length}`,params);
+ const hasMore=rows.length>limit,posts=hasMore?rows.slice(0,limit):rows,last=posts[posts.length-1];
+ res.json({posts,hasMore,nextCursor:last?{created_at:last.created_at,id:last.id}:null});
+ }catch(e){next(e)}});app.post("/api/posts",requireUser,async(req,res,next)=>{try{
  if(!originOk(req))return jsonError(res,403,"درخواست نامعتبر است.");
  const body=String(req.body.body||"").trim(),mediaType=String(req.body.mediaType||""),encoded=String(req.body.mediaBase64||"");
  if(body.length>1200||(!body&&!encoded))return jsonError(res,400,"متن یا تصویر پست را وارد کن.");
