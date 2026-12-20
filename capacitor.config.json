@@ -2,12 +2,15 @@
   "appId": "com.yasna.gram",
   "appName": "YasnaGram",
   "webDir": "dist",
-  "server": {
-    "url": "https://yasnagram-app.onrender.com",
-    "cleartext": false,
-    "androidScheme": "https"
-  },
   "android": {
     "allowMixedContent": false
+  },
+  "plugins": {
+    "CapacitorHttp": {
+      "enabled": true
+    },
+    "CapacitorCookies": {
+      "enabled": true
+    }
   }
 }
