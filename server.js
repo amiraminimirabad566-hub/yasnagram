@@ -332,7 +332,7 @@ app.get("/api/suggestions",async(req,res,next)=>{try{
  const q=String(req.query.q||"").trim().slice(0,60);if(!q)return res.json({users:[],posts:[]});
  const me=await currentUser(req);
  const pattern="%"+q.replace(/[%_]/g,"\\$&")+"%";
- const {rows:users}=await pool.query(\`
+ const {rows:users}=await pool.query(`
   SELECT u.id,u.username,p.display_name,p.bio,p.avatar_url,
    (SELECT count(*)::int FROM follows f WHERE f.followed_id=u.id AND f.status='accepted') followers_count
   FROM users u JOIN profiles p ON p.user_id=u.id
@@ -340,8 +340,8 @@ app.get("/api/suggestions",async(req,res,next)=>{try{
    AND ($2::text IS NULL OR u.id<>$2)
    AND NOT EXISTS(SELECT 1 FROM blocks b WHERE $2::text IS NOT NULL AND ((b.blocker_id=$2 AND b.blocked_id=u.id) OR (b.blocker_id=u.id AND b.blocked_id=$2)))
   ORDER BY followers_count DESC,u.username LIMIT 20
- \`,[pattern,me?.id||null]);
- const {rows:posts}=await pool.query(\`
+ `,[pattern,me?.id||null]);
+ const {rows:posts}=await pool.query(`
   SELECT p.id,p.user_id,p.body,p.created_at,u.username,pr.display_name,
    (SELECT count(*)::int FROM likes l WHERE l.post_id=p.id) likes_count
   FROM posts p JOIN users u ON u.id=p.user_id JOIN profiles pr ON pr.user_id=u.id
@@ -349,7 +349,7 @@ app.get("/api/suggestions",async(req,res,next)=>{try{
    AND p.body ILIKE $1 AND u.is_active=true
    AND NOT EXISTS(SELECT 1 FROM blocks b WHERE $2::text IS NOT NULL AND ((b.blocker_id=$2 AND b.blocked_id=u.id) OR (b.blocker_id=u.id AND b.blocked_id=$2)))
   ORDER BY p.created_at DESC LIMIT 20
- \`,[pattern,me?.id||null]);
+ `,[pattern,me?.id||null]);
  res.json({users,posts});
  }catch(e){next(e)}});
  app.get("/api/notifications",requireUser,async(req,res,next)=>{try{const {rows}=await pool.query("SELECT n.id,n.actor_id,n.kind,n.target_id,n.read_at,n.created_at,u.username,p.display_name FROM notifications n LEFT JOIN users u ON u.id=n.actor_id LEFT JOIN profiles p ON p.user_id=u.id WHERE n.user_id=$1 ORDER BY n.created_at DESC LIMIT 50",[req.user.id]);res.json({notifications:rows})}catch(e){next(e)}});
