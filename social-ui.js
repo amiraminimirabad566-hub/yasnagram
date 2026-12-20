@@ -95,9 +95,23 @@
     notificationList.replaceChildren();
     try{
       const data=await request("/api/notifications");
-      if(!data.notifications?.length)notificationList.append(el("p","muted","اعلان تازه‌ای نداری."));
-      data.notifications.forEach(n=>notificationList.append(el("article","social-result",(n.display_name||n.username||"یسناگرام")+" · "+({message:"پیام جدید",follow_accepted:"درخواست دنبال‌کردن پذیرفته شد",like:"پسندیدن",comment:"دیدگاه"}[n.kind]||"فعالیت جدید"))));
-      await request("/api/notifications/read",{method:"PUT",body:"{}"});
+      const unread=(data.notifications||[]).filter(n=>!n.read_at).length;
+      document.querySelectorAll('[data-open-social="notifications"]').forEach(b=>{b.dataset.unread=String(unread);b.setAttribute("aria-label",unread?"اعلان‌ها، "+unread+" خوانده‌نشده":"اعلان‌ها");});
+      if(!data.notifications?.length){notificationList.append(el("p","muted","اعلان تازه‌ای نداری."));return;}
+      const labels={message:"پیام جدید برایت فرستاده شد",follow_request:"درخواست دنبال‌کردن جدید",follow:"یک نفر تو را دنبال کرد",follow_accepted:"درخواست دنبال‌کردنت پذیرفته شد",like:"پستت پسندیده شد",comment:"برای پستت دیدگاه ثبت شد",story_reaction:"به استوری‌ات واکنش نشان داده شد"};
+      data.notifications.forEach(n=>{
+        const item=el("article","social-result notification-item"+(n.read_at?"":" unread"));
+        const info=el("button","notification-open",(n.display_name||n.username||"کاربر یسناگرام")+" · "+(labels[n.kind]||"فعالیت جدید"));info.type="button";
+        const meta=el("small","notification-time",new Date(n.created_at).toLocaleString("fa-IR",{dateStyle:"medium",timeStyle:"short"}));
+        const actions=el("div","social-result-actions"),read=el("button","outline-button",n.read_at?"خوانده‌شده":"خواندم");read.type="button";read.disabled=!!n.read_at;
+        const markRead=async()=>{if(n.read_at)return;await request("/api/notifications/"+encodeURIComponent(n.id)+"/read",{method:"PUT",body:"{}"});n.read_at=new Date().toISOString();item.classList.remove("unread");read.textContent="خوانده‌شده";read.disabled=true;const remaining=(data.notifications||[]).filter(x=>!x.read_at).length;document.querySelectorAll('[data-open-social="notifications"]').forEach(b=>{b.dataset.unread=String(remaining);b.setAttribute("aria-label",remaining?"اعلان‌ها، "+remaining+" خوانده‌نشده":"اعلان‌ها");});};
+        read.onclick=async()=>{try{await markRead();}catch(e){toast(e.message);}};
+        info.onclick=async()=>{try{await markRead();}catch(e){toast(e.message);return;}if(n.kind==="message"){notifications.close();openDialog("messagesDialog");await loadConversations();}else if(n.actor_id){notifications.close();loadPublicProfile(n.actor_id);}};
+        actions.append(read);item.append(info,meta,actions);notificationList.append(item);
+      });
+      const markAll=el("button","outline-button full","خواندن همه اعلان‌ها");markAll.type="button";markAll.disabled=!unread;
+      markAll.onclick=async()=>{markAll.disabled=true;try{await request("/api/notifications/read",{method:"PUT",body:"{}"});notificationList.querySelectorAll(".notification-item").forEach(item=>{item.classList.remove("unread");const read=item.querySelector(".social-result-actions button");if(read){read.textContent="خوانده‌شده";read.disabled=true;}});document.querySelectorAll('[data-open-social="notifications"]').forEach(b=>{b.dataset.unread="0";b.setAttribute("aria-label","اعلان‌ها");});}catch(e){markAll.disabled=false;toast(e.message);}};
+      notificationList.prepend(markAll);
     }catch(e){notificationList.append(el("p","muted",e.message));}
   }
   async function loadRequests(){
