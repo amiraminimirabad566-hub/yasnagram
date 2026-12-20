@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" role="img" aria-labelledby="title">
+  <title id="title">نشان یسناگرام</title>
+  <defs>
+    <linearGradient id="g" x1="12" y1="8" x2="112" y2="120" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#087fbd"/>
+      <stop offset="1" stop-color="#20b9ad"/>
+    </linearGradient>
+  </defs>
+  <rect x="4" y="4" width="120" height="120" rx="34" fill="url(#g)"/>
+  <path d="M34 38c10-8 22-8 31 1l17 17c7 7 17 7 25 0" fill="none" stroke="#fff" stroke-width="11" stroke-linecap="round"/>
+  <path d="M34 70c10-8 22-8 31 1l17 17c7 7 17 7 25 0" fill="none" stroke="#fff" stroke-width="11" stroke-linecap="round" opacity=".96"/>
+  <circle cx="31" cy="99" r="5" fill="#d9fbf5"/>
+  <circle cx="97" cy="29" r="5" fill="#d9fbf5"/>
+</svg>
