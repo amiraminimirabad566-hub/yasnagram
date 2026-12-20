@@ -32,17 +32,28 @@
   let activeConversation=null;
   async function loadExplore(q=""){
     people.replaceChildren();
-    if(!q){people.append(el("p","muted","برای پیدا کردن کاربران، نام کاربری را جست‌وجو کن."));return;}
+    if(!q){people.append(el("p","muted","برای پیدا کردن کاربران یا پست‌ها، نام یا عبارت موردنظرت را جست‌وجو کن."));return;}
     try{
       const data=await request("/api/search?q="+encodeURIComponent(q));
-      if(!data.users?.length){people.append(el("p","muted","کاربری پیدا نشد."));return;}
-      data.users.forEach(user=>{
-        const item=el("article","social-result"),info=el("button","social-profile-link",user.display_name+" · @"+user.username),actions=el("div","social-result-actions");info.type="button";info.addEventListener("click",()=>loadPublicProfile(user.id));
-        const follow=el("button","small-button","دنبال‌کردن");follow.type="button";follow.onclick=async()=>{try{const result=await request("/api/users/"+encodeURIComponent(user.id)+"/follow",{method:"POST",body:"{}"});follow.textContent=result.status==="pending"?"درخواست ارسال شد":"دنبال می‌کنی";follow.disabled=true;}catch(e){toast(e.message)}};
-        const dm=el("button","outline-button","پیام");dm.type="button";dm.onclick=async()=>{try{const result=await request("/api/conversations",{method:"POST",body:JSON.stringify({username:user.username})});openDialog("messagesDialog");await loadConversations();await loadMessages(result.conversationId,user.display_name||user.username);}catch(e){toast(e.message)}};
-        const block=el("button","outline-button","مسدود");block.type="button";block.onclick=async()=>{if(!confirm("این کاربر مسدود شود؟ ارتباط و دنبال‌کردن دوطرفه قطع می‌شود."))return;try{await request("/api/users/"+encodeURIComponent(user.id)+"/block",{method:"POST",body:"{}"});item.remove();toast("کاربر مسدود شد.")}catch(e){toast(e.message)}};
-        actions.append(follow,dm,block);item.append(info,actions);people.append(item);
-      });
+      const users=data.users||[],posts=data.posts||[];
+      if(!users.length&&!posts.length){people.append(el("p","muted","نتیجه‌ای برای این جست‌وجو پیدا نشد."));return;}
+      if(users.length){
+        people.append(el("h3","explore-section-title","حساب‌ها"));
+        users.forEach(user=>{
+          const item=el("article","social-result"),info=el("button","social-profile-link",(user.display_name||user.username)+" · @"+user.username),actions=el("div","social-result-actions");info.type="button";info.addEventListener("click",()=>loadPublicProfile(user.id));
+          const follow=el("button","small-button","دنبال‌کردن");follow.type="button";follow.onclick=async()=>{try{const result=await request("/api/users/"+encodeURIComponent(user.id)+"/follow",{method:"POST",body:"{}"});follow.textContent=result.status==="pending"?"درخواست ارسال شد":"دنبال می‌کنی";follow.disabled=true;}catch(e){toast(e.message)}};
+          const dm=el("button","outline-button","پیام");dm.type="button";dm.onclick=async()=>{try{const result=await request("/api/conversations",{method:"POST",body:JSON.stringify({username:user.username})});openDialog("messagesDialog");await loadConversations();await loadMessages(result.conversationId,user.display_name||user.username);}catch(e){toast(e.message)}};
+          actions.append(follow,dm);item.append(info,actions);people.append(item);
+        });
+      }
+      if(posts.length){
+        people.append(el("h3","explore-section-title","پست‌های عمومی"));
+        posts.forEach(post=>{
+          const item=el("article","social-result explore-post-result"),head=el("button","social-profile-link",(post.display_name||post.username)+" · @"+post.username),body=el("p","explore-post-body",post.body),meta=el("small","muted","♥ "+post.likes_count+" · "+new Date(post.created_at).toLocaleDateString("fa-IR"));
+          head.type="button";head.addEventListener("click",()=>loadPublicProfile(post.user_id));
+          item.append(head,body,meta);people.append(item);
+        });
+      }
     }catch(e){people.append(el("p","muted",e.message));}
   }
   async function loadConversations(){
