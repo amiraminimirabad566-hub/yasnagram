@@ -1431,3 +1431,194 @@ a {
     font-size: 11px;
   }
 }
+
+
+/* =========================================================
+   YASNAGRAM VISUAL REFRESH — Iranian blue / turquoise identity
+   Inspired by the clarity of classic social feeds, not a clone.
+========================================================= */
+:root {
+  --bg: #f3f7fb;
+  --surface: #ffffff;
+  --text: #172b3b;
+  --muted: #718394;
+  --line: #e2eaf0;
+  --primary: #087fbd;
+  --hover: #edf5fa;
+  --soft: #e5f5fb;
+  --danger: #d94d61;
+  --shadow: 0 12px 34px rgba(27, 67, 91, .07);
+}
+:root[data-theme="dark"] {
+  --bg: #101b25;
+  --surface: #172633;
+  --text: #edf6fb;
+  --muted: #9bb0bf;
+  --line: #2a3c49;
+  --primary: #55c0e8;
+  --hover: #203543;
+  --soft: #1d3d4d;
+  --danger: #ff7182;
+  --shadow: 0 12px 34px rgba(0,0,0,.2);
+}
+body {
+  background:
+    radial-gradient(ellipse at 50% 0%, rgba(35, 166, 190, .07), transparent 38rem),
+    var(--bg);
+}
+.ig-layout {
+  max-width: 1540px;
+  grid-template-columns: 248px minmax(0, 650px) 286px;
+  gap: 34px;
+  padding: 0 30px;
+}
+.ig-left {
+  border-left: 0;
+  border-right: 1px solid var(--line);
+  padding: 26px 15px 18px;
+  background: color-mix(in srgb, var(--bg) 92%, transparent);
+}
+.ig-brand { gap: 11px; margin-bottom: 30px; letter-spacing: -.5px; }
+.ig-brand-symbol {
+  border-radius: 15px;
+  background: linear-gradient(145deg, #087fbd, #22b7b0);
+  box-shadow: 0 7px 18px rgba(8,127,189,.22);
+}
+.ig-search { border-radius: 14px; background: var(--surface); border: 1px solid var(--line); }
+.ig-nav { gap: 5px; }
+.ig-nav-item {
+  min-height: 48px;
+  border-radius: 14px;
+  transition: background .18s ease, transform .18s ease, color .18s ease;
+}
+.ig-nav-item:hover { transform: translateX(-2px); }
+.ig-nav-item.active {
+  color: var(--primary);
+  background: var(--soft);
+}
+.ig-nav-item.active b { font-weight: 900; }
+.ig-account { border-top-color: var(--line); }
+.ig-avatar, .mini-avatar, .profile-avatar, .post-avatar,
+.home-suggestion-avatar {
+  background: linear-gradient(145deg, #087fbd, #24b7a9);
+}
+.ig-center { max-width: 650px; padding-top: 30px; }
+.ig-stories, .composer, .post-card, .ig-safety {
+  border-color: var(--line);
+  border-radius: 19px;
+  box-shadow: var(--shadow);
+}
+.ig-stories { padding: 17px 18px 16px; }
+.ig-section-title h2 { font-size: 15px; }
+.story-circle {
+  background: linear-gradient(145deg, #087fbd, #20b9ad 55%, #f0c66c);
+}
+.add-circle { background: var(--surface); color: var(--primary); }
+.composer { padding: 18px; }
+.composer textarea {
+  border-radius: 13px;
+  background: var(--bg);
+  border-color: var(--line);
+  padding: 13px;
+}
+.media-pick {
+  border-radius: 11px;
+  background: var(--soft);
+  color: var(--primary);
+}
+.primary-button {
+  border: 0;
+  border-radius: 12px;
+  background: linear-gradient(115deg, #087fbd, #16a9a7);
+  box-shadow: 0 7px 16px rgba(8,127,189,.18);
+  transition: transform .18s ease, box-shadow .18s ease;
+}
+.primary-button:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 10px 20px rgba(8,127,189,.23);
+}
+.outline-button { border-radius: 12px; border-color: var(--line); }
+.ig-feed-heading { margin: 28px 2px 13px; }
+.ig-feed-heading h2 { font-size: 20px; letter-spacing: -.4px; }
+.feed-tab { border-radius: 10px; }
+.feed-tab.active { background: var(--soft); color: var(--primary); }
+.ig-feed { gap: 17px; }
+.post-card { padding: 17px; }
+.post-head { padding-bottom: 13px; }
+.post-media { border-radius: 15px; }
+.post-content { line-height: 2; }
+.post-actions { border-top-color: var(--line); }
+.action-button { border-radius: 10px; }
+.ig-right { padding-top: 42px; }
+.ig-profile-card {
+  padding: 17px;
+  border: 1px solid var(--line);
+  border-radius: 19px;
+  background: var(--surface);
+  box-shadow: var(--shadow);
+}
+.ig-stats { border-color: var(--line); }
+.ig-suggestions { padding: 24px 5px; }
+.ig-safety { background: var(--surface); padding: 15px; }
+.ig-footer { padding: 0 5px; }
+.modal {
+  border-radius: 22px;
+  box-shadow: 0 24px 80px rgba(10, 40, 60, .2);
+}
+.modal::backdrop { background: rgba(8, 25, 38, .55); backdrop-filter: blur(7px); }
+.auth-tab.active { border-color: transparent; border-radius: 11px; }
+.toast { border-radius: 13px; box-shadow: 0 8px 28px rgba(0,0,0,.2); }
+@media (min-width: 761px) and (max-width: 1150px) {
+  .ig-layout { grid-template-columns: 76px minmax(0, 700px); gap: 24px; }
+}
+@media (max-width: 760px) {
+  body { background: var(--bg); }
+  .ig-mobile-header {
+    height: 60px;
+    flex-basis: 60px;
+    padding: 0 17px;
+    border-bottom-color: var(--line);
+    box-shadow: 0 3px 14px rgba(20,60,80,.04);
+  }
+  .ig-mobile-brand {
+    background: linear-gradient(110deg, #087fbd, #19a9a7);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+    letter-spacing: -.5px;
+  }
+  .ig-mobile-actions button { color: var(--primary); }
+  .ig-stories {
+    padding: 13px 14px 14px;
+    background: var(--surface);
+  }
+  .composer {
+    margin: 13px 11px 17px;
+    border: 1px solid var(--line);
+    border-radius: 17px;
+    box-shadow: var(--shadow);
+  }
+  .ig-feed-heading { margin-top: 22px; }
+  .post-card {
+    border: 1px solid var(--line);
+    border-radius: 17px;
+    padding: 13px 14px 15px;
+    box-shadow: var(--shadow);
+    background: var(--surface);
+  }
+  .post-media {
+    width: 100%;
+    margin: 0 0 9px;
+    border-radius: 13px;
+  }
+  .mobile-footer {
+    border-top-color: var(--line);
+    background: color-mix(in srgb, var(--surface) 94%, transparent);
+    backdrop-filter: blur(14px);
+    box-shadow: 0 -5px 22px rgba(20,60,80,.06);
+  }
+  .mobile-tab.active, .mobile-tab.active small { color: var(--primary); }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; }
+}
