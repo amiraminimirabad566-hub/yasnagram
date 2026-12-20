@@ -18,6 +18,7 @@
     .reel-upload{flex:0 0 auto;max-height:38vh;overflow:auto;padding:14px;background:#181818;color:#fff;border-bottom:1px solid #ffffff22;display:grid;gap:9px}
     .reel-upload input,.reel-upload textarea{width:100%;padding:10px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--text);font:inherit}
     .reel-upload small{font-size:11px;color:var(--muted)}
+    .reel-upload-progress{display:grid;gap:6px}.reel-upload-progress progress{width:100%;height:12px;accent-color:var(--primary)}.reel-upload-buttons{display:flex;gap:8px;align-items:center}.reel-upload-buttons button{flex:1}.reel-upload-buttons .outline-button{border:1px solid #777;color:#fff;background:#252525}
     .reel-admin{padding:14px;background:var(--surface);color:var(--text);display:grid;gap:10px}
     .reel-admin-item{padding:10px;border:1px solid var(--line);border-radius:12px;display:grid;gap:8px}
     .reel-admin-item video{width:100%;max-height:280px;background:#111}
@@ -44,8 +45,9 @@
       <strong>انتشار ریلز جدید</strong>
       <input id="reelFile" type="file" accept="video/mp4,video/webm">
       <textarea id="reelCaption" maxlength="180" rows="2" placeholder="برای ویدئوت توضیح بنویس..."></textarea>
-      <small>MP4 یا WebM، حداکثر ۱۰۰ مگابایت و بدون محدودیت زمانی. ویدئوها قبل از انتشار برای محافظت از کاربران بررسی می‌شوند.</small>
-      <button type="button" class="primary-button" id="reelUploadSubmit">ارسال برای بررسی</button>
+      <small>MP4 یا WebM، حداکثر ۱۰۰ مگابایت. ویدئوها قبل از انتشار برای محافظت از کاربران بررسی می‌شوند.</small>
+      <div class="reel-upload-progress" id="reelUploadProgressWrap" hidden><progress id="reelUploadProgress" max="100" value="0"></progress><small id="reelUploadStatus" aria-live="polite">در حال آماده‌سازی...</small></div>
+      <div class="reel-upload-buttons"><button type="button" class="primary-button" id="reelUploadSubmit">ارسال برای بررسی</button><button type="button" class="outline-button" id="reelUploadCancel" hidden>لغو ارسال</button></div>
     </section>
     <section class="reels-scroll" id="reelFeed"><div class="reel-empty">در حال دریافت ریلزها...</div></section>
     <section class="reel-admin" id="reelAdmin" hidden></section>
@@ -117,6 +119,12 @@
     panel.append(head,list,form);card.append(panel);await loadComments();
   }
 
+  let activeUpload=null;
+  const uploadProgressWrap=$("#reelUploadProgressWrap");
+  const uploadProgress=$("#reelUploadProgress");
+  const uploadStatus=$("#reelUploadStatus");
+  const uploadCancel=$("#reelUploadCancel");
+  uploadCancel.addEventListener("click",()=>{if(activeUpload)activeUpload.abort();});
   $("#reelUploadSubmit").addEventListener("click",async()=>{
     if(!signedIn){toast("ابتدا وارد حساب شو.");return;}
     const file=$("#reelFile").files[0],caption=$("#reelCaption").value.trim(),button=$("#reelUploadSubmit");
@@ -124,15 +132,35 @@
     if(!["video/mp4","video/webm"].includes(file.type)){toast("فقط MP4 یا WebM انتخاب کن.");return;}
     if(file.size>100*1024*1024){toast("حجم ویدئو باید حداکثر ۱۰۰ مگابایت باشد.");return;}
     button.disabled=true;button.textContent="در حال ارسال...";
+    uploadProgressWrap.hidden=false;uploadCancel.hidden=false;uploadProgress.value=0;
+    uploadStatus.textContent="در حال اتصال به سرور...";
     try{
-      const res=await fetch("/api/reels",{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/octet-stream","X-Reel-Mime":file.type,"X-Reel-Caption":encodeURIComponent(caption)},body:file});
-      const data=await res.json().catch(()=>({}));
-      if(!res.ok)throw new Error(data.error||"ارسال ریلز انجام نشد.");
+      const data=await new Promise((resolve,reject)=>{
+        const xhr=new XMLHttpRequest();activeUpload=xhr;
+        xhr.open("POST","/api/reels",true);xhr.withCredentials=true;xhr.timeout=5*60*1000;
+        xhr.setRequestHeader("Content-Type","application/octet-stream");
+        xhr.setRequestHeader("X-Reel-Mime",file.type);
+        xhr.setRequestHeader("X-Reel-Caption",encodeURIComponent(caption));
+        xhr.upload.addEventListener("progress",event=>{
+          if(event.lengthComputable){const percent=Math.round(event.loaded/event.total*100);uploadProgress.value=percent;uploadStatus.textContent="در حال ارسال ویدئو: "+percent+"٪";}
+          else uploadStatus.textContent="در حال ارسال ویدئو...";
+        });
+        xhr.addEventListener("load",()=>{
+          let result={};try{result=JSON.parse(xhr.responseText||"{}")}catch{}
+          if(xhr.status>=200&&xhr.status<300)resolve(result);
+          else reject(new Error(result.error||"ارسال ریلز انجام نشد (کد "+xhr.status+")."));
+        });
+        xhr.addEventListener("error",()=>reject(new Error("ارتباط با سرور قطع شد. اتصال اینترنت را بررسی کن.")));
+        xhr.addEventListener("timeout",()=>reject(new Error("ارسال بیش از حد طول کشید. اینترنت را بررسی کن و دوباره تلاش کن.")));
+        xhr.addEventListener("abort",()=>reject(new Error("ارسال ریلز لغو شد.")));
+        xhr.send(file);
+      });
+      uploadProgress.value=100;uploadStatus.textContent="ارسال کامل شد؛ در انتظار بررسی مدیر.";
       $("#reelFile").value="";$("#reelCaption").value="";$("#reelUpload").hidden=true;
       toast(data.message||"ریلز برای بررسی ارسال شد.");
       if(isAdmin)await loadPending();
-    }catch(e){toast(e.message);}
-    finally{button.disabled=false;button.textContent="ارسال برای بررسی";}
+    }catch(e){toast(e.message);uploadStatus.textContent=e.message;}
+    finally{activeUpload=null;button.disabled=false;button.textContent="ارسال برای بررسی";uploadCancel.hidden=true;}
   });
 
   async function loadPending(){
