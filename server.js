@@ -51,11 +51,14 @@ async function canViewPost(postId, viewerId = null) {
       AND (
         p.user_id = $2
         OR (p.visibility = 'public' AND pr.is_private = false)
-        OR EXISTS (
-          SELECT 1 FROM follows f
-          WHERE f.follower_id = $2
-            AND f.followed_id = p.user_id
-            AND f.status = 'accepted'
+        OR (
+          p.visibility IN ('public', 'followers')
+          AND EXISTS (
+            SELECT 1 FROM follows f
+            WHERE f.follower_id = $2
+              AND f.followed_id = p.user_id
+              AND f.status = 'accepted'
+          )
         )
       )
       AND NOT EXISTS (
@@ -217,8 +220,12 @@ app.get("/api/posts",async(req,res,next)=>{try{const me=await currentUser(req);c
  (SELECT count(*)::int FROM comments c WHERE c.post_id=p.id AND c.status='published') comments_count,
  EXISTS(SELECT 1 FROM likes l WHERE l.post_id=p.id AND l.user_id=$1) liked
  FROM posts p JOIN users u ON u.id=p.user_id JOIN profiles pr ON pr.user_id=u.id
- WHERE p.status='published' AND p.visibility='public' AND u.is_active=true
- AND (pr.is_private=false OR p.user_id=$1 OR EXISTS(SELECT 1 FROM follows f WHERE f.follower_id=$1 AND f.followed_id=u.id AND f.status='accepted'))
+ WHERE p.status='published' AND p.visibility IN ('public','followers') AND u.is_active=true
+ AND (
+   p.user_id=$1
+   OR (p.visibility='public' AND pr.is_private=false)
+   OR EXISTS(SELECT 1 FROM follows f WHERE f.follower_id=$1 AND f.followed_id=u.id AND f.status='accepted')
+ )
  AND NOT EXISTS(SELECT 1 FROM blocks b WHERE (b.blocker_id=$1 AND b.blocked_id=u.id) OR (b.blocker_id=u.id AND b.blocked_id=$1))
  ORDER BY p.created_at DESC LIMIT 50`,[me?.id||null]);res.json({posts:rows})}catch(e){next(e)}});
 app.post("/api/posts",requireUser,async(req,res,next)=>{try{
