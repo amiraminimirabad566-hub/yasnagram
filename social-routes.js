@@ -354,6 +354,15 @@ export async function installSocialFeatures(app, pool, requireUser) {
     } catch(e) { next(e); }
   });
 
+  app.put("/api/notifications/:id/read", requireUser, async (req,res,next) => {
+    try {
+      if (!validOrigin(req)) return fail(res,403,"درخواست نامعتبر است.");
+      const result = await pool.query("UPDATE notifications SET read_at=COALESCE(read_at,now()) WHERE id=$1 AND user_id=$2 RETURNING id,read_at", [req.params.id,req.user.id]);
+      if (!result.rowCount) return fail(res,404,"اعلان پیدا نشد.");
+      res.json({ ok:true, notification:result.rows[0] });
+    } catch(e) { next(e); }
+  });
+
   app.put("/api/notifications/read", requireUser, async (req,res,next) => {
     try {
       if (!validOrigin(req)) return fail(res,403,"درخواست نامعتبر است.");
