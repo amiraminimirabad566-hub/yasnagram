@@ -39,6 +39,33 @@ async function currentUser(req) {
 }
 function originOk(req){const origin=req.get("origin");return !!origin && origin===`${req.protocol}://${req.get("host")}`;}
 async function requireUser(req,res,next){try{req.user=await currentUser(req);if(!req.user)return jsonError(res,401,"برای ادامه ابتدا وارد حساب شو.");next()}catch(e){next(e)}}
+async function canViewPost(postId, viewerId = null) {
+  const { rowCount } = await pool.query(`
+    SELECT p.id
+    FROM posts p
+    JOIN users u ON u.id = p.user_id
+    JOIN profiles pr ON pr.user_id = u.id
+    WHERE p.id = $1
+      AND p.status = 'published'
+      AND u.is_active = true
+      AND (
+        p.user_id = $2
+        OR (p.visibility = 'public' AND pr.is_private = false)
+        OR EXISTS (
+          SELECT 1 FROM follows f
+          WHERE f.follower_id = $2
+            AND f.followed_id = p.user_id
+            AND f.status = 'accepted'
+        )
+      )
+      AND NOT EXISTS (
+        SELECT 1 FROM blocks b
+        WHERE (b.blocker_id = $2 AND b.blocked_id = p.user_id)
+           OR (b.blocker_id = p.user_id AND b.blocked_id = $2)
+      )
+  `, [postId, viewerId]);
+  return rowCount > 0;
+}
 async function initDb(){
  await pool.query(`
  CREATE TABLE IF NOT EXISTS users(id TEXT PRIMARY KEY,username VARCHAR(24) UNIQUE NOT NULL,email VARCHAR(254) UNIQUE,password_hash TEXT NOT NULL,is_admin BOOLEAN NOT NULL DEFAULT false,is_active BOOLEAN NOT NULL DEFAULT true,created_at TIMESTAMPTZ NOT NULL DEFAULT now());
@@ -209,12 +236,14 @@ app.post("/api/posts",requireUser,async(req,res,next)=>{try{
  res.status(201).json({ok:true,status:"published",post:{...post[0],username:req.user.username,display_name:req.user.display_name}});
  }catch(e){next(e)}});
 app.get("/api/posts/:id/media",async(req,res,next)=>{try{
+ const viewer=await currentUser(req);
+ if(!await canViewPost(req.params.id,viewer?.id||null))return res.status(404).end();
  const {rows}=await pool.query("SELECT media_type,media_data FROM posts WHERE id=$1 AND status='published' AND media_data IS NOT NULL",[req.params.id]);
  if(!rows.length)return res.status(404).end();
- res.set("Content-Type",rows[0].media_type);res.set("Cache-Control","public, max-age=3600");res.send(rows[0].media_data);
+ res.set("Content-Type",rows[0].media_type);res.set("Cache-Control","private, no-store");res.send(rows[0].media_data);
  }catch(e){next(e)}});
-app.post("/api/posts/:id/likes",requireUser,async(req,res,next)=>{try{if(!originOk(req))return jsonError(res,403,"درخواست نامعتبر است.");const exists=await pool.query("SELECT user_id FROM posts WHERE id=$1 AND status='published'",[req.params.id]);if(!exists.rowCount)return jsonError(res,404,"پست پیدا نشد.");const inserted=await pool.query("INSERT INTO likes(post_id,user_id) VALUES($1,$2) ON CONFLICT DO NOTHING RETURNING post_id",[req.params.id,req.user.id]);if(inserted.rowCount&&exists.rows[0].user_id!==req.user.id)await pool.query("INSERT INTO notifications(id,user_id,actor_id,kind,target_id) VALUES($1,$2,$3,'like',$4)",[crypto.randomUUID(),exists.rows[0].user_id,req.user.id,req.params.id]);const {rows}=await pool.query("SELECT count(*)::int total FROM likes WHERE post_id=$1",[req.params.id]);res.json({ok:true,liked:true,likes:rows[0].total})}catch(e){next(e)}});
-app.delete("/api/posts/:id/likes",requireUser,async(req,res,next)=>{try{if(!originOk(req))return jsonError(res,403,"درخواست نامعتبر است.");await pool.query("DELETE FROM likes WHERE post_id=$1 AND user_id=$2",[req.params.id,req.user.id]);const {rows}=await pool.query("SELECT count(*)::int total FROM likes WHERE post_id=$1",[req.params.id]);res.json({ok:true,liked:false,likes:rows[0].total})}catch(e){next(e)}});
+app.post("/api/posts/:id/likes",requireUser,async(req,res,next)=>{try{if(!originOk(req))return jsonError(res,403,"درخواست نامعتبر است.");if(!await canViewPost(req.params.id,req.user.id))return jsonError(res,404,"پست پیدا نشد.");const exists=await pool.query("SELECT user_id FROM posts WHERE id=$1 AND status='published'",[req.params.id]);if(!exists.rowCount)return jsonError(res,404,"پست پیدا نشد.");const inserted=await pool.query("INSERT INTO likes(post_id,user_id) VALUES($1,$2) ON CONFLICT DO NOTHING RETURNING post_id",[req.params.id,req.user.id]);if(inserted.rowCount&&exists.rows[0].user_id!==req.user.id)await pool.query("INSERT INTO notifications(id,user_id,actor_id,kind,target_id) VALUES($1,$2,$3,'like',$4)",[crypto.randomUUID(),exists.rows[0].user_id,req.user.id,req.params.id]);const {rows}=await pool.query("SELECT count(*)::int total FROM likes WHERE post_id=$1",[req.params.id]);res.json({ok:true,liked:true,likes:rows[0].total})}catch(e){next(e)}});
+app.delete("/api/posts/:id/likes",requireUser,async(req,res,next)=>{try{if(!originOk(req))return jsonError(res,403,"درخواست نامعتبر است.");if(!await canViewPost(req.params.id,req.user.id))return jsonError(res,404,"پست پیدا نشد.");await pool.query("DELETE FROM likes WHERE post_id=$1 AND user_id=$2",[req.params.id,req.user.id]);const {rows}=await pool.query("SELECT count(*)::int total FROM likes WHERE post_id=$1",[req.params.id]);res.json({ok:true,liked:false,likes:rows[0].total})}catch(e){next(e)}});
 app.patch("/api/posts/:id",requireUser,async(req,res,next)=>{try{
  if(!originOk(req))return jsonError(res,403,"درخواست نامعتبر است.");
  const body=String(req.body.body||"").trim();if(!validText(body,1200))return jsonError(res,400,"متن پست باید بین ۱ تا ۱۲۰۰ نویسه باشد.");
@@ -228,8 +257,8 @@ app.delete("/api/posts/:id",requireUser,async(req,res,next)=>{try{
  if(!result.rowCount)return jsonError(res,404,"پست پیدا نشد یا اجازه حذف آن را نداری.");
  res.json({ok:true});
 }catch(e){next(e)}});
-app.get("/api/posts/:id/comments",async(req,res,next)=>{try{const {rows}=await pool.query("SELECT c.id,c.user_id,c.body,c.created_at,u.username,p.display_name FROM comments c JOIN users u ON u.id=c.user_id JOIN profiles p ON p.user_id=u.id WHERE c.post_id=$1 AND c.status='published' ORDER BY c.created_at ASC LIMIT 100",[req.params.id]);res.json({comments:rows})}catch(e){next(e)}});
-app.post("/api/posts/:id/comments",requireUser,async(req,res,next)=>{try{if(!originOk(req))return jsonError(res,403,"درخواست نامعتبر است.");const body=String(req.body.body||"").trim();if(!validText(body,500))return jsonError(res,400,"دیدگاه باید بین ۱ تا ۵۰۰ نویسه باشد.");const {rows:rate}=await pool.query("SELECT count(*)::int total FROM comments WHERE user_id=$1 AND created_at>now()-interval '1 minute'",[req.user.id]);if(rate[0].total>=10)return jsonError(res,429,"تعداد دیدگاه‌ها بیش از حد مجاز است.");const id=crypto.randomUUID(),status=needsReview(body)?"pending":"published";const post=await pool.query("SELECT user_id FROM posts WHERE id=$1 AND status='published'",[req.params.id]);if(!post.rowCount)return jsonError(res,404,"پست پیدا نشد.");await pool.query("INSERT INTO comments(id,post_id,user_id,body,status) VALUES($1,$2,$3,$4,$5)",[id,req.params.id,req.user.id,body,status]);if(status==="pending")return res.status(202).json({ok:true,status,message:"دیدگاه برای بررسی نگه داشته شد."});if(post.rows[0].user_id!==req.user.id)await pool.query("INSERT INTO notifications(id,user_id,actor_id,kind,target_id) VALUES($1,$2,$3,'comment',$4)",[crypto.randomUUID(),post.rows[0].user_id,req.user.id,req.params.id]);res.status(201).json({ok:true,comment:{id,body,display_name:req.user.display_name}})}catch(e){next(e)}});
+app.get("/api/posts/:id/comments",async(req,res,next)=>{try{const viewer=await currentUser(req);if(!await canViewPost(req.params.id,viewer?.id||null))return jsonError(res,404,"پست پیدا نشد.");const {rows}=await pool.query("SELECT c.id,c.user_id,c.body,c.created_at,u.username,p.display_name FROM comments c JOIN users u ON u.id=c.user_id JOIN profiles p ON p.user_id=u.id WHERE c.post_id=$1 AND c.status='published' ORDER BY c.created_at ASC LIMIT 100",[req.params.id]);res.json({comments:rows})}catch(e){next(e)}});
+app.post("/api/posts/:id/comments",requireUser,async(req,res,next)=>{try{if(!originOk(req))return jsonError(res,403,"درخواست نامعتبر است.");if(!await canViewPost(req.params.id,req.user.id))return jsonError(res,404,"پست پیدا نشد.");const body=String(req.body.body||"").trim();if(!validText(body,500))return jsonError(res,400,"دیدگاه باید بین ۱ تا ۵۰۰ نویسه باشد.");const {rows:rate}=await pool.query("SELECT count(*)::int total FROM comments WHERE user_id=$1 AND created_at>now()-interval '1 minute'",[req.user.id]);if(rate[0].total>=10)return jsonError(res,429,"تعداد دیدگاه‌ها بیش از حد مجاز است.");const id=crypto.randomUUID(),status=needsReview(body)?"pending":"published";const post=await pool.query("SELECT user_id FROM posts WHERE id=$1 AND status='published'",[req.params.id]);if(!post.rowCount)return jsonError(res,404,"پست پیدا نشد.");await pool.query("INSERT INTO comments(id,post_id,user_id,body,status) VALUES($1,$2,$3,$4,$5)",[id,req.params.id,req.user.id,body,status]);if(status==="pending")return res.status(202).json({ok:true,status,message:"دیدگاه برای بررسی نگه داشته شد."});if(post.rows[0].user_id!==req.user.id)await pool.query("INSERT INTO notifications(id,user_id,actor_id,kind,target_id) VALUES($1,$2,$3,'comment',$4)",[crypto.randomUUID(),post.rows[0].user_id,req.user.id,req.params.id]);res.status(201).json({ok:true,comment:{id,body,display_name:req.user.display_name}})}catch(e){next(e)}});
 app.patch("/api/comments/:id",requireUser,async(req,res,next)=>{try{
  if(!originOk(req))return jsonError(res,403,"درخواست نامعتبر است.");
  const body=String(req.body?.body||"").trim();
