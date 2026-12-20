@@ -1,5 +1,9 @@
 (() => {
 "use strict";
+if(location.hostname==="yasnagram.onrender.com"){
+  location.replace("https://yasnagram-app.onrender.com"+location.pathname+location.search+location.hash);
+  return;
+}
 const $=s=>document.querySelector(s), KEY="yasnagram.v1";
 const blocked=["porn","xxx","پورن","برهنه","هرزه","محتوای جنسی صریح"];
 const state={posts:[],remotePosts:[],remoteSavedPosts:[],savedCollection:"همه",serverReady:false,stories:[],remoteStories:[],profile:{name:"کاربر مهمان",bio:"عضو تازه یسناگرام"},filter:"all",sort:"new",theme:"light",user:null,authAvailable:null};
