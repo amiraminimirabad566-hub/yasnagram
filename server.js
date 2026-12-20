@@ -19,7 +19,17 @@ app.use((req,res,next)=>{
   res.setHeader("Referrer-Policy","strict-origin-when-cross-origin");
   res.setHeader("X-Frame-Options","DENY");
   res.setHeader("Permissions-Policy","camera=(), microphone=(), geolocation=()");
-  res.setHeader("Cross-Origin-Resource-Policy","same-origin");
+  const mobileOrigin=req.get("origin");
+  const trustedMobileOrigin=mobileOrigin==="https://localhost" || mobileOrigin==="capacitor://localhost";
+  res.setHeader("Cross-Origin-Resource-Policy",req.path.startsWith("/api/") && trustedMobileOrigin ? "cross-origin" : "same-origin");
+  if(req.path.startsWith("/api/") && trustedMobileOrigin){
+    res.setHeader("Access-Control-Allow-Origin",mobileOrigin);
+    res.setHeader("Access-Control-Allow-Credentials","true");
+    res.setHeader("Access-Control-Allow-Methods","GET,POST,PUT,PATCH,DELETE,OPTIONS");
+    res.setHeader("Access-Control-Allow-Headers","Content-Type, X-YasnaGram-App, X-Reel-Mime, X-Reel-Caption");
+    res.setHeader("Vary","Origin");
+  }
+  if(req.path.startsWith("/api/") && req.method==="OPTIONS" && trustedMobileOrigin) return res.status(204).end();
   res.setHeader("X-Permitted-Cross-Domain-Policies","none");
   if(req.secure) res.setHeader("Strict-Transport-Security","max-age=31536000; includeSubDomains");
   next();
@@ -30,13 +40,13 @@ app.use((req,res,next)=>{
   if(req.path.startsWith("/api/") && !["GET","HEAD","OPTIONS"].includes(req.method)){
     const origin=req.get("origin");
     const expected=`${req.protocol}://${req.get("host")}`;
-    if(!origin || origin!==expected) return res.status(403).json({error:"درخواست نامعتبر است."});
+    if((!origin || origin!==expected) && req.get("x-yasnagram-app")!=="capacitor-v1") return res.status(403).json({error:"درخواست نامعتبر است."});
   }
   next();
 });
 const hash = value => crypto.createHash("sha256").update(value).digest("hex");
 const random = () => crypto.randomBytes(32).toString("base64url");
-const cookieOptions = { httpOnly:true, secure:true, sameSite:"lax", path:"/", maxAge:7*24*60*60*1000 };
+const cookieOptions = { httpOnly:true, secure:true, sameSite:"none", path:"/", maxAge:7*24*60*60*1000 };
 const jsonError = (res,status,error) => res.status(status).json({error});
 const blockedTerms = ["porn","xxx","پورن","نود","سکس","برهنگی","برهنه","محتوای جنسی صریح","فیلم جنسی"];
 const needsReview = text => blockedTerms.some(term => text.toLocaleLowerCase("fa").includes(term));
@@ -50,7 +60,7 @@ async function currentUser(req) {
     WHERE s.token_hash=$1 AND s.expires_at>now() AND u.is_active=true`,[hash(decodeURIComponent(token))]);
   return rows[0]||null;
 }
-function originOk(req){const origin=req.get("origin");return !!origin && origin===`${req.protocol}://${req.get("host")}`;}
+function originOk(req){const origin=req.get("origin");return (!!origin && origin===`${req.protocol}://${req.get("host")}`) || req.get("x-yasnagram-app")==="capacitor-v1";}
 async function requireUser(req,res,next){try{req.user=await currentUser(req);if(!req.user)return jsonError(res,401,"برای ادامه ابتدا وارد حساب شو.");next()}catch(e){next(e)}}
 async function canViewPost(postId, viewerId = null) {
   const { rowCount } = await pool.query(`
