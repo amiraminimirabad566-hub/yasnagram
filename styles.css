@@ -1338,11 +1338,21 @@ a {
 }
 
 .thread-choice {
-  padding: 9px;
+  display: grid;
+  width: 100%;
+  gap: 4px;
+  padding: 10px;
   border: 1px solid var(--line);
-  border-radius: 8px;
+  border-radius: 9px;
   background: transparent;
+  text-align: right;
 }
+.thread-choice.active { border-color: var(--primary); background: var(--soft); }
+.thread-choice.has-unread .thread-choice-title { font-weight: 900; }
+.thread-choice-title { font-size: 12px; }
+.thread-choice-preview,
+.thread-choice-meta { display: block; overflow: hidden; color: var(--muted); font-size: 10px; text-overflow: ellipsis; white-space: nowrap; }
+.thread-choice-meta { font-size: 9px; }
 
 /* ---------- Toast ---------- */
 
