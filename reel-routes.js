@@ -133,8 +133,7 @@ export async function installReelFeatures(app, pool, requireUser) {
   app.post("/api/reels/:id/saves", requireUser, async(req,res,next) => {
     try {
       if(!sameOrigin(req)) return res.status(403).json({error:"درخواست نامعتبر است."});
-      const exists=await pool.query("SELECT id FROM reels WHERE id=$1 AND status='published'",[req.params.id]);
-      if(!exists.rowCount) return res.status(404).json({error:"ریلز پیدا نشد."});
+      if (!await canViewReel(req, req.params.id)) return res.status(404).json({error:"ریلز پیدا نشد."});
       await pool.query("INSERT INTO reel_saves(reel_id,user_id) VALUES($1,$2) ON CONFLICT DO NOTHING",[req.params.id,req.user.id]);
       res.json({saved:true});
     } catch(e) { next(e); }
