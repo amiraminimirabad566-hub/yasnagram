@@ -1717,7 +1717,8 @@ body {
   gap: 10px;
   margin: 15px 0;
 }
-.yasna-profile-stats > div {
+.yasna-profile-stats > div,
+.yasna-profile-stats > button {
   display: grid;
   justify-items: center;
   gap: 5px;
