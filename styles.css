@@ -1891,3 +1891,8 @@ body {
 .notification-item.unread { border-color: var(--primary); background: var(--soft); }
 .notification-open { padding: 0; border: 0; background: transparent; color: var(--text); text-align: right; font-size: 13px; font-weight: 700; }
 .notification-time { color: var(--muted); font-size: 10px; }
+
+/* Search people and public posts */
+.explore-section-title{margin:12px 0 2px;color:var(--primary);font-size:13px;font-weight:900}
+.explore-post-result{display:flex;flex-direction:column;align-items:stretch;gap:6px;border:1px solid var(--line);border-radius:10px;background:var(--surface)}
+.explore-post-body{margin:0;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.9;font-size:13px}
