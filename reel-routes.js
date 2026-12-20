@@ -38,6 +38,30 @@ export async function installReelFeatures(app, pool, requireUser) {
     );
   `);
 
+  async function canViewReel(req, reelId) {
+    const viewer = await getViewer(req, pool);
+    const { rows } = await pool.query(`
+      SELECT r.id
+      FROM reels r
+      JOIN users u ON u.id=r.user_id
+      JOIN profiles p ON p.user_id=u.id
+      WHERE r.id=$1 AND r.status='published' AND u.is_active=true
+        AND (p.is_private=false OR r.user_id=$2 OR EXISTS(
+          SELECT 1 FROM follows f
+          WHERE f.follower_id=$2 AND f.followed_id=r.user_id AND f.status='accepted'
+        ))
+        AND NOT EXISTS(
+          SELECT 1 FROM blocks b
+          WHERE $2::text IS NOT NULL AND (
+            (b.blocker_id=$2 AND b.blocked_id=r.user_id) OR
+            (b.blocker_id=r.user_id AND b.blocked_id=$2)
+          )
+        )
+      LIMIT 1
+    `, [reelId, viewer?.id || null]);
+    return rows.length > 0;
+  }
+
   app.post("/api/reels", requireUser, expressRawVideo(), async (req,res,next) => {
     try {
       if (!sameOrigin(req)) return res.status(403).json({error:"درخواست نامعتبر است."});
@@ -81,17 +105,17 @@ export async function installReelFeatures(app, pool, requireUser) {
 
   app.get("/api/reels/:id/video", async (req,res,next) => {
     try {
+      if (!await canViewReel(req, req.params.id)) return res.status(404).end();
       const {rows}=await pool.query("SELECT mime_type,video_data,byte_size FROM reels WHERE id=$1 AND status='published'",[req.params.id]);
       if(!rows.length) return res.status(404).end();
-      sendVideo(req,res,rows[0], "public, max-age=3600");
+      sendVideo(req,res,rows[0], "private, max-age=300");
     } catch(e) { next(e); }
   });
 
   app.post("/api/reels/:id/likes", requireUser, async(req,res,next) => {
     try {
       if(!sameOrigin(req)) return res.status(403).json({error:"درخواست نامعتبر است."});
-      const exists=await pool.query("SELECT id FROM reels WHERE id=$1 AND status='published'",[req.params.id]);
-      if(!exists.rowCount) return res.status(404).json({error:"ریلز پیدا نشد."});
+      if (!await canViewReel(req, req.params.id)) return res.status(404).json({error:"ریلز پیدا نشد."});
       await pool.query("INSERT INTO reel_likes(reel_id,user_id) VALUES($1,$2) ON CONFLICT DO NOTHING",[req.params.id,req.user.id]);
       const {rows}=await pool.query("SELECT count(*)::int total FROM reel_likes WHERE reel_id=$1",[req.params.id]);
       res.json({liked:true,likes:rows[0].total});
@@ -100,6 +124,7 @@ export async function installReelFeatures(app, pool, requireUser) {
   app.delete("/api/reels/:id/likes", requireUser, async(req,res,next) => {
     try {
       if(!sameOrigin(req)) return res.status(403).json({error:"درخواست نامعتبر است."});
+      if (!await canViewReel(req, req.params.id)) return res.status(404).json({error:"ریلز پیدا نشد."});
       await pool.query("DELETE FROM reel_likes WHERE reel_id=$1 AND user_id=$2",[req.params.id,req.user.id]);
       const {rows}=await pool.query("SELECT count(*)::int total FROM reel_likes WHERE reel_id=$1",[req.params.id]);
       res.json({liked:false,likes:rows[0].total});
@@ -117,12 +142,14 @@ export async function installReelFeatures(app, pool, requireUser) {
   app.delete("/api/reels/:id/saves", requireUser, async(req,res,next) => {
     try {
       if(!sameOrigin(req)) return res.status(403).json({error:"درخواست نامعتبر است."});
+      if (!await canViewReel(req, req.params.id)) return res.status(404).json({error:"ریلز پیدا نشد."});
       await pool.query("DELETE FROM reel_saves WHERE reel_id=$1 AND user_id=$2",[req.params.id,req.user.id]);
       res.json({saved:false});
     } catch(e) { next(e); }
   });
   app.get("/api/reels/:id/comments", async(req,res,next) => {
     try {
+      if (!await canViewReel(req, req.params.id)) return res.status(404).json({error:"ریلز پیدا نشد."});
       const {rows}=await pool.query("SELECT c.id,c.body,c.created_at,u.username,p.display_name FROM reel_comments c JOIN users u ON u.id=c.user_id JOIN profiles p ON p.user_id=u.id WHERE c.reel_id=$1 AND c.status='published' ORDER BY c.created_at ASC LIMIT 100",[req.params.id]);
       res.json({comments:rows});
     } catch(e) { next(e); }
@@ -130,6 +157,7 @@ export async function installReelFeatures(app, pool, requireUser) {
   app.post("/api/reels/:id/comments", requireUser, async(req,res,next) => {
     try {
       if(!sameOrigin(req)) return res.status(403).json({error:"درخواست نامعتبر است."});
+      if (!await canViewReel(req, req.params.id)) return res.status(404).json({error:"ریلز پیدا نشد."});
       const body=String(req.body?.body||"").trim();
       if(!body || body.length>500) return res.status(400).json({error:"دیدگاه باید حداکثر ۵۰۰ نویسه باشد."});
       const exists=await pool.query("SELECT id FROM reels WHERE id=$1 AND status='published'",[req.params.id]);
