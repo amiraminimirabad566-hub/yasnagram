@@ -78,6 +78,40 @@ export async function installSocialFeatures(app, pool, requireUser) {
     } catch(e) { next(e); }
   });
 
+  const readViewer = async req => {
+    const token = req.headers.cookie?.split(";").map(x => x.trim()).find(x => x.startsWith("yasnagram_session="))?.slice(18);
+    if (!token) return null;
+    try {
+      const { rows } = await pool.query("SELECT user_id FROM sessions WHERE token_hash=$1 AND expires_at>now()", [crypto.createHash("sha256").update(decodeURIComponent(token)).digest("hex")]);
+      return rows[0]?.user_id || null;
+    } catch { return null; }
+  };
+
+  const listFollowUsers = async (req,res,next,kind) => {
+    try {
+      const viewer = await readViewer(req);
+      const target = await pool.query("SELECT u.id,p.is_private FROM users u JOIN profiles p ON p.user_id=u.id WHERE u.id=$1 AND u.is_active=true", [req.params.id]);
+      if (!target.rowCount) return fail(res,404,"کاربر پیدا نشد.");
+      if (viewer && viewer !== req.params.id) {
+        const blocked = await pool.query("SELECT 1 FROM blocks WHERE (blocker_id=$1 AND blocked_id=$2) OR (blocker_id=$2 AND blocked_id=$1)", [viewer,req.params.id]);
+        if (blocked.rowCount) return fail(res,403,"این فهرست در دسترس نیست.");
+      }
+      if (target.rows[0].is_private && viewer !== req.params.id) {
+        if (!viewer) return fail(res,401,"برای دیدن این فهرست وارد حساب شو.");
+        const accepted = await pool.query("SELECT 1 FROM follows WHERE follower_id=$1 AND followed_id=$2 AND status='accepted'", [viewer,req.params.id]);
+        if (!accepted.rowCount) return fail(res,403,"برای دیدن این فهرست باید این حساب را دنبال کنی.");
+      }
+      const column = kind === "followers" ? "f.followed_id" : "f.follower_id";
+      const other = kind === "followers" ? "f.follower_id" : "f.followed_id";
+      const sql = "SELECT u.id,u.username,p.display_name,f.created_at FROM follows f JOIN users u ON u.id="+other+" JOIN profiles p ON p.user_id=u.id WHERE "+column+"=$1 AND f.status='accepted' AND u.is_active=true AND NOT EXISTS(SELECT 1 FROM blocks b WHERE (b.blocker_id=$2 AND b.blocked_id=u.id) OR (b.blocker_id=u.id AND b.blocked_id=$2)) ORDER BY f.created_at DESC LIMIT 100";
+      const { rows } = await pool.query(sql, [req.params.id,viewer]);
+      res.json({ users: rows });
+    } catch(e) { next(e); }
+  };
+
+  app.get("/api/users/:id/followers", (req,res,next) => listFollowUsers(req,res,next,"followers"));
+  app.get("/api/users/:id/following", (req,res,next) => listFollowUsers(req,res,next,"following"));
+
   app.delete("/api/users/:id/follow", requireUser, async (req,res,next) => {
     try {
       if (!validOrigin(req)) return fail(res,403,"درخواست نامعتبر است.");
