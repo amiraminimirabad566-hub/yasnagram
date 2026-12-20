@@ -37,6 +37,7 @@
       <div class="ig-side-actions">
         <button class="ig-quiet-button" id="authOpen" type="button">ورود / ثبت‌نام</button>
         <button class="ig-quiet-button" id="adminOpen" type="button" hidden>مدیریت گزارش‌ها</button>
+        <button class="ig-quiet-button" id="adminReelsOpen" type="button" hidden>بررسی و انتشار ریلزها</button>
         <button class="ig-quiet-button" id="themeToggle" type="button">☼ حالت نمایش</button>
       </div>
     </aside>
@@ -107,6 +108,14 @@
     <p class="auth-status" id="adminStatus" role="status" aria-live="polite"></p>
     <div id="adminReports" class="admin-reports"></div>
     <button class="outline-button full" id="refreshReports" type="button">به‌روزرسانی فهرست</button>
+  </dialog>
+  <dialog id="adminReelsDialog" class="modal admin-modal admin-reels-modal">
+    <form method="dialog" class="modal-close"><button aria-label="بستن" class="close-button">×</button></form>
+    <div class="modal-icon">▣</div><h2>بررسی و انتشار ریلزها</h2>
+    <p class="muted">ویدئوها را تماشا کن؛ سپس تأیید و منتشر یا رد کن.</p>
+    <p class="auth-status" id="adminReelsStatus" role="status" aria-live="polite"></p>
+    <div id="adminReelsList" class="admin-reports"></div>
+    <button class="outline-button full" id="refreshAdminReels" type="button">به‌روزرسانی فهرست</button>
   </dialog>
   <dialog id="authDialog" class="modal auth-modal">
     <form method="dialog" class="modal-close"><button aria-label="بستن" class="close-button">×</button></form>
