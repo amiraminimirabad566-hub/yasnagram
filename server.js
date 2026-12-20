@@ -358,7 +358,20 @@ app.get("/api/suggestions",async(req,res,next)=>{try{
  `,[pattern,me?.id||null]);
  res.json({users,posts});
  }catch(e){next(e)}});
- app.get("/api/notifications",requireUser,async(req,res,next)=>{try{const {rows}=await pool.query("SELECT n.id,n.actor_id,n.kind,n.target_id,n.read_at,n.created_at,u.username,p.display_name FROM notifications n LEFT JOIN users u ON u.id=n.actor_id LEFT JOIN profiles p ON p.user_id=u.id WHERE n.user_id=$1 ORDER BY n.created_at DESC LIMIT 50",[req.user.id]);res.json({notifications:rows})}catch(e){next(e)}});
+ app.get("/api/explore",async(req,res,next)=>{try{
+ const me=await currentUser(req),sort=String(req.query.sort||"popular")==="recent"?"recent":"popular";
+ const order=sort==="recent"?"p.created_at DESC":"likes_count DESC,p.created_at DESC";
+ const {rows}=await pool.query(`
+  SELECT p.id,p.user_id,p.body,p.created_at,u.username,pr.display_name,
+   (SELECT count(*)::int FROM likes l WHERE l.post_id=p.id) likes_count
+  FROM posts p JOIN users u ON u.id=p.user_id JOIN profiles pr ON pr.user_id=u.id
+  WHERE p.status='published' AND p.visibility='public' AND pr.is_private=false AND u.is_active=true
+   AND NOT EXISTS(SELECT 1 FROM blocks b WHERE $1::text IS NOT NULL AND ((b.blocker_id=$1 AND b.blocked_id=u.id) OR (b.blocker_id=u.id AND b.blocked_id=$1)))
+  ORDER BY ${order} LIMIT 30
+ `,[me?.id||null]);
+ res.json({posts:rows,sort});
+}catch(e){next(e)}});
+app.get("/api/notifications",requireUser,async(req,res,next)=>{try{const {rows}=await pool.query("SELECT n.id,n.actor_id,n.kind,n.target_id,n.read_at,n.created_at,u.username,p.display_name FROM notifications n LEFT JOIN users u ON u.id=n.actor_id LEFT JOIN profiles p ON p.user_id=u.id WHERE n.user_id=$1 ORDER BY n.created_at DESC LIMIT 50",[req.user.id]);res.json({notifications:rows})}catch(e){next(e)}});
 app.post("/api/reports",requireUser,async(req,res,next)=>{try{if(!originOk(req))return jsonError(res,403,"درخواست نامعتبر است.");const {targetType,targetId,reason="other"}=req.body||{};if(!["post","comment","story","user"].includes(targetType)||!targetId)return jsonError(res,400,"گزارش معتبر نیست.");const id=crypto.randomUUID();await pool.query("INSERT INTO reports(id,reporter_id,target_type,target_id,reason) VALUES($1,$2,$3,$4,$5)",[id,req.user.id,targetType,String(targetId).slice(0,100),String(reason).slice(0,32)]);res.status(201).json({ok:true,message:"گزارش ثبت شد."})}catch(e){next(e)}});
 app.get("/api/admin/reports",requireUser,async(req,res,next)=>{try{if(!req.user.is_admin)return jsonError(res,403,"دسترسی مدیر لازم است.");const {rows}=await pool.query("SELECT r.*,u.username reporter_username FROM reports r JOIN users u ON u.id=r.reporter_id WHERE r.status IN ('pending','reviewing') ORDER BY r.created_at ASC LIMIT 100");res.json({reports:rows})}catch(e){next(e)}});
 app.put("/api/admin/reports",requireUser,async(req,res,next)=>{try{if(!req.user.is_admin)return jsonError(res,403,"دسترسی مدیر لازم است.");if(!originOk(req))return jsonError(res,403,"درخواست نامعتبر است.");const {reportId,status}=req.body||{};if(!["reviewing","actioned","dismissed"].includes(status))return jsonError(res,400,"وضعیت معتبر نیست.");const {rows}=await pool.query("SELECT target_type,target_id FROM reports WHERE id=$1",[reportId]);if(!rows.length)return jsonError(res,404,"گزارش پیدا نشد.");if(status==="actioned"){const report=rows[0];if(report.target_type==="post")await pool.query("UPDATE posts SET status='removed',updated_at=now() WHERE id=$1",[report.target_id]);else if(report.target_type==="comment")await pool.query("UPDATE comments SET status='removed' WHERE id=$1",[report.target_id]);else if(report.target_type==="story")await pool.query("DELETE FROM stories WHERE id=$1",[report.target_id]);}await pool.query("UPDATE reports SET status=$1 WHERE id=$2",[status,reportId]);res.json({ok:true,contentActioned:status==="actioned"})}catch(e){next(e)}});
