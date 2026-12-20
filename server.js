@@ -28,11 +28,11 @@ const jsonError = (res,status,error) => res.status(status).json({error});
 const blockedTerms = ["porn","xxx","پورن","نود","سکس","برهنگی","برهنه","محتوای جنسی صریح","فیلم جنسی"];
 const needsReview = text => blockedTerms.some(term => text.toLocaleLowerCase("fa").includes(term));
 const validText = (v,max) => typeof v==="string" && v.trim().length>0 && v.trim().length<=max;
-const publicUser = u => ({id:u.id,username:u.username,email:u.email,displayName:u.display_name||u.username,bio:u.bio||"",avatarUrl:u.avatar_url||null,isAdmin:!!u.is_admin,emailVerified:!!u.email_verified_at});
+const publicUser = u => ({id:u.id,username:u.username,email:u.email,displayName:u.display_name||u.username,bio:u.bio||"",website:u.website||"",avatarUrl:u.avatar_url||null,isAdmin:!!u.is_admin,emailVerified:!!u.email_verified_at});
 async function currentUser(req) {
   const token=req.cookies?.yasnagram_session || req.headers.cookie?.split(";").map(x=>x.trim()).find(x=>x.startsWith("yasnagram_session="))?.slice(18);
   if(!token) return null;
-  const {rows}=await pool.query(`SELECT u.id,u.username,u.email,u.is_admin,u.email_verified_at,p.display_name,p.bio,p.avatar_url
+  const {rows}=await pool.query(`SELECT u.id,u.username,u.email,u.is_admin,u.email_verified_at,p.display_name,p.bio,p.avatar_url,p.website
     FROM sessions s JOIN users u ON u.id=s.user_id LEFT JOIN profiles p ON p.user_id=u.id
     WHERE s.token_hash=$1 AND s.expires_at>now() AND u.is_active=true`,[hash(decodeURIComponent(token))]);
   return rows[0]||null;
@@ -116,14 +116,14 @@ app.post("/api/auth/register",async(req,res,next)=>{try{
  if(password.length<10||password.length>128)return jsonError(res,400,"رمز عبور باید حداقل ۱۰ نویسه باشد.");
  const id=crypto.randomUUID(),salt=crypto.randomBytes(16),derived=crypto.pbkdf2Sync(password,salt,310000,32,"sha256").toString("hex"),passwordHash=`pbkdf2-sha256$${salt.toString("hex")}$${derived}`;
  const client=await pool.connect();try{await client.query("BEGIN");await client.query("INSERT INTO users(id,username,email,password_hash) VALUES($1,$2,$3,$4)",[id,username,email||null,passwordHash]);await client.query("INSERT INTO profiles(user_id,display_name) VALUES($1,$2)",[id,username]);await client.query("COMMIT")}catch(e){await client.query("ROLLBACK");if(e.code==="23505")return jsonError(res,409,"این نام کاربری یا ایمیل قبلاً ثبت شده است.");throw e}finally{client.release()}
- const token=random();await pool.query("INSERT INTO sessions(id,user_id,token_hash,expires_at) VALUES($1,$2,$3,now()+interval '7 days')",[crypto.randomUUID(),id,hash(token)]);res.cookie("yasnagram_session",token,cookieOptions);const {rows}=await pool.query("SELECT u.*,p.display_name,p.bio,p.avatar_url FROM users u JOIN profiles p ON p.user_id=u.id WHERE u.id=$1",[id]);res.status(201).json({ok:true,user:publicUser(rows[0])});
+ const token=random();await pool.query("INSERT INTO sessions(id,user_id,token_hash,expires_at) VALUES($1,$2,$3,now()+interval '7 days')",[crypto.randomUUID(),id,hash(token)]);res.cookie("yasnagram_session",token,cookieOptions);const {rows}=await pool.query("SELECT u.*,p.display_name,p.bio,p.avatar_url,p.website FROM users u JOIN profiles p ON p.user_id=u.id WHERE u.id=$1",[id]);res.status(201).json({ok:true,user:publicUser(rows[0])});
  }catch(e){next(e)}});
 app.post("/api/auth/login",async(req,res,next)=>{try{
  if(!originOk(req))return jsonError(res,403,"درخواست نامعتبر است.");
  const login=String(req.body.login||"").trim().toLowerCase(),password=String(req.body.password||"");if(!login||!password||login.length>254||password.length>128)return jsonError(res,400,"نام کاربری و رمز عبور را بررسی کن.");
  const ipHash=hash(req.ip||"unknown"),loginHash=hash(login);const {rows:attempts}=await pool.query("SELECT count(*)::int AS total FROM auth_attempts WHERE (ip_hash=$1 OR login_hash=$2) AND created_at>now()-interval '15 minutes'",[ipHash,loginHash]);if(attempts[0].total>=12)return jsonError(res,429,"تلاش‌های ورود بیش از حد مجاز است. بعداً دوباره تلاش کن.");
  await pool.query("INSERT INTO auth_attempts(id,ip_hash,login_hash) VALUES($1,$2,$3)",[crypto.randomUUID(),ipHash,loginHash]);
- const {rows}=await pool.query("SELECT u.*,p.display_name,p.bio,p.avatar_url FROM users u LEFT JOIN profiles p ON p.user_id=u.id WHERE (lower(u.username)= $1 OR lower(coalesce(u.email,''))=$1) AND u.is_active=true LIMIT 1",[login]);const u=rows[0];let ok=false;
+ const {rows}=await pool.query("SELECT u.*,p.display_name,p.bio,p.avatar_url,p.website FROM users u LEFT JOIN profiles p ON p.user_id=u.id WHERE (lower(u.username)= $1 OR lower(coalesce(u.email,''))=$1) AND u.is_active=true LIMIT 1",[login]);const u=rows[0];let ok=false;
  if(u){const parts=u.password_hash.split("$");if(parts.length===3&&parts[0]==="pbkdf2-sha256"){const actual=crypto.pbkdf2Sync(password,Buffer.from(parts[1],"hex"),310000,32,"sha256").toString("hex");ok=crypto.timingSafeEqual(Buffer.from(actual,"hex"),Buffer.from(parts[2],"hex"))}}
  if(!ok)return jsonError(res,401,"نام کاربری یا رمز عبور اشتباه است.");
  await pool.query("DELETE FROM auth_attempts WHERE login_hash=$1",[loginHash]);const token=random();await pool.query("INSERT INTO sessions(id,user_id,token_hash,expires_at) VALUES($1,$2,$3,now()+interval '7 days')",[crypto.randomUUID(),u.id,hash(token)]);res.cookie("yasnagram_session",token,cookieOptions).json({ok:true,user:publicUser(u)});
@@ -214,7 +214,7 @@ app.get("/api/profile/privacy",requireUser,async(req,res,next)=>{try{
  const {rows}=await pool.query("SELECT is_private FROM profiles WHERE user_id=$1",[req.user.id]);
  res.json({isPrivate:!!rows[0]?.is_private});
 }catch(e){next(e)}});
-app.put("/api/profile",requireUser,async(req,res,next)=>{try{if(!originOk(req))return jsonError(res,403,"درخواست نامعتبر است.");const displayName=String(req.body.displayName||"").trim(),bio=String(req.body.bio||"").trim();if(!validText(displayName,32)||bio.length>120)return jsonError(res,400,"نام نمایشی یا معرفی معتبر نیست.");const {rows}=await pool.query("UPDATE profiles SET display_name=$1,bio=$2,updated_at=now() WHERE user_id=$3 RETURNING *",[displayName,bio,req.user.id]);res.json({ok:true,user:{...publicUser({...req.user,...rows[0],display_name:rows[0].display_name}),bio}})}catch(e){next(e)}});
+app.put("/api/profile",requireUser,async(req,res,next)=>{try{if(!originOk(req))return jsonError(res,403,"درخواست نامعتبر است.");const displayName=String(req.body.displayName||"").trim(),bio=String(req.body.bio||"").trim(),website=String(req.body.website||"").trim();if(!validText(displayName,32)||bio.length>120||website.length>200)return jsonError(res,400,"نام نمایشی، معرفی یا پیوند معتبر نیست.");if(website){try{const parsed=new URL(website);if(!["http:","https:"].includes(parsed.protocol))throw new Error("invalid");}catch{return jsonError(res,400,"پیوند باید یک نشانی معتبر با https:// یا http:// باشد.");}}const {rows}=await pool.query("UPDATE profiles SET display_name=$1,bio=$2,website=$3,updated_at=now() WHERE user_id=$4 RETURNING *",[displayName,bio,website||null,req.user.id]);res.json({ok:true,user:{...publicUser({...req.user,...rows[0],display_name:rows[0].display_name}),bio,website:rows[0].website||""}})}catch(e){next(e)}});
 app.get("/api/posts",async(req,res,next)=>{try{
  const me=await currentUser(req),limit=30;
  const cursorAt=String(req.query.cursorAt||""),cursorId=String(req.query.cursorId||"");
