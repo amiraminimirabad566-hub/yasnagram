@@ -79,9 +79,14 @@
       if(!data.conversations?.length){threads.append(el("p","muted","هنوز گفت‌وگویی نداری."));return;}
       data.conversations.forEach(c=>{
         const label=c.conversation_name||c.title||"گفت‌وگو";
-        const b=el("button","thread-choice",label+(c.unread_count>0?" · "+c.unread_count+" خوانده‌نشده":""));
+        const b=el("button","thread-choice"+(c.unread_count>0?" has-unread":"")+(activeConversation===c.id?" active":""));
         b.type="button";
-        b.onclick=()=>loadMessages(c.id,label);
+        const heading=el("span","thread-choice-title",label);
+        const preview=el("small","thread-choice-preview",c.last_message||"هنوز پیامی ارسال نشده است.");
+        const meta=el("small","thread-choice-meta",c.last_message_at?new Date(c.last_message_at).toLocaleString("fa-IR",{dateStyle:"short",timeStyle:"short"}):(c.member_count>2?c.member_count+" عضو":"گفت‌وگوی خصوصی"));
+        if(c.unread_count>0)meta.textContent+=" · "+c.unread_count+" خوانده‌نشده";
+        b.append(heading,preview,meta);
+        b.onclick=async()=>{await loadMessages(c.id,label);await loadConversations();};
         threads.append(b);
       });
     }catch(e){threads.append(el("p","muted",e.message));}
@@ -94,12 +99,17 @@
       messageList.scrollTop=messageList.scrollHeight;
     }catch(e){toast(e.message);}
   }
-  setInterval(()=>{if(messages.open&&activeConversation)loadMessages(activeConversation,threadTitle.textContent);},10000);
+  setInterval(()=>{
+    if(messages.open&&signedIn()){
+      loadConversations();
+      if(activeConversation)loadMessages(activeConversation,threadTitle.textContent);
+    }
+  },10000);
   sendForm.addEventListener("submit",async e=>{
     e.preventDefault();const body=messageInput.value.trim(),file=messageFile.files?.[0];if((!body&&!file)||!activeConversation)return;
     if(file&&(!["image/jpeg","image/png","image/webp"].includes(file.type)||file.size>5*1024*1024)){toast("تصویر پیام باید JPG، PNG یا WebP و حداکثر ۵ مگابایت باشد.");return;}
     send.disabled=true;
-    try{let mediaBase64="";if(file)mediaBase64=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(String(reader.result).split(",")[1]||"");reader.onerror=reject;reader.readAsDataURL(file)});await request("/api/conversations/"+encodeURIComponent(activeConversation)+"/messages",{method:"POST",body:JSON.stringify({body,mediaType:file?.type||"",mediaBase64})});messageInput.value="";messageFile.value="";await loadMessages(activeConversation,threadTitle.textContent);}
+    try{let mediaBase64="";if(file)mediaBase64=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(String(reader.result).split(",")[1]||"");reader.onerror=reject;reader.readAsDataURL(file)});await request("/api/conversations/"+encodeURIComponent(activeConversation)+"/messages",{method:"POST",body:JSON.stringify({body,mediaType:file?.type||"",mediaBase64})});messageInput.value="";messageFile.value="";await loadMessages(activeConversation,threadTitle.textContent);await loadConversations();}
     catch(err){toast(err.message);}finally{send.disabled=false;}
   });
   async function loadNotifications(){
