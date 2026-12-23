@@ -2610,3 +2610,12 @@ body {
     grid-template-columns:58px minmax(245px,290px) minmax(0,1fr)!important;
   }
 }
+
+/* YasnaGram multi-image post carousel */
+.post-gallery{position:relative;width:100%;margin:0 auto 8px;overflow:hidden;border-radius:8px;background:var(--hover)}
+.post-gallery .post-media{margin:0;max-height:740px;border-radius:8px}
+.post-gallery-arrow{position:absolute;top:50%;transform:translateY(-50%);width:36px;height:36px;display:grid;place-items:center;border:1px solid rgba(255,255,255,.55);border-radius:50%;background:rgba(15,23,42,.58);color:#fff;font-size:26px;line-height:1}
+.post-gallery-prev{right:12px}.post-gallery-next{left:12px}
+.post-gallery-arrow:disabled{opacity:.3;cursor:default}
+.post-gallery-counter{position:absolute;top:12px;left:12px;padding:4px 9px;border-radius:20px;background:rgba(15,23,42,.68);color:#fff;font-size:11px}
+@media(max-width:760px){.post-gallery{width:calc(100% + 24px);max-width:none;margin:0 -12px 8px;border-radius:0}.post-gallery .post-media{max-height:78vh;border-radius:0}}
