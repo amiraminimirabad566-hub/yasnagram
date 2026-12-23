@@ -42,7 +42,7 @@ export async function installSocialFeatures(app, pool, requireUser) {
     CREATE INDEX IF NOT EXISTS post_hashtags_tag_idx ON post_hashtags(tag,created_at DESC);
     CREATE TABLE IF NOT EXISTS post_views(post_id TEXT NOT NULL REFERENCES posts(id) ON DELETE CASCADE,user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,viewed_at TIMESTAMPTZ NOT NULL DEFAULT now(),PRIMARY KEY(post_id,user_id));
     CREATE INDEX IF NOT EXISTS post_views_user_idx ON post_views(user_id,viewed_at DESC);
-    CREATE OR REPLACE FUNCTION yasna_notify_story_mentions() RETURNS trigger AS $
+    CREATE OR REPLACE FUNCTION yasna_notify_story_mentions() RETURNS trigger AS $yasna_story_mentions$
     DECLARE mention_username TEXT; mentioned_id TEXT;
     BEGIN
       FOR mention_username IN
@@ -58,7 +58,7 @@ export async function installSocialFeatures(app, pool, requireUser) {
       END LOOP;
       RETURN NEW;
     END;
-    $ LANGUAGE plpgsql;
+    $yasna_story_mentions$ LANGUAGE plpgsql;
     DROP TRIGGER IF EXISTS yasna_stories_mentions_notify ON stories;
     CREATE TRIGGER yasna_stories_mentions_notify AFTER INSERT ON stories FOR EACH ROW EXECUTE FUNCTION yasna_notify_story_mentions();
 
