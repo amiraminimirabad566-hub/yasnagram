@@ -308,7 +308,13 @@
       showProfileHighlights(ownHighlights,highlightData.highlights||[]);
       profilePosts.replaceChildren();
       if(!mine.length){profilePosts.append(el("div","yasna-profile-empty","هنوز نوشته‌ای منتشر نکرده‌ای. از صفحهٔ خانه اولین نوشته‌ات را بساز."));return;}
-      mine.forEach(p=>{const card=el("article","yasna-profile-post");card.append(el("p","",p.body||"نوشتهٔ تصویری"),el("small","",new Date(p.created_at).toLocaleDateString("fa-IR")+" · ♥ "+(p.likes_count||0)));profilePosts.append(card);});
+      mine.sort((a,b)=>{if(a.pinned_at&&!b.pinned_at)return -1;if(!a.pinned_at&&b.pinned_at)return 1;return new Date(b.created_at)-new Date(a.created_at);}).forEach(p=>{
+         const card=el("article","yasna-profile-post"),top=el("div","yasna-profile-post-top");
+         if(p.pinned_at)top.append(el("span","yasna-pinned-label","📌 سنجاق‌شده"));
+         const pin=el("button","yasna-pin-post",p.pinned_at?"برداشتن سنجاق":"سنجاق‌کردن");pin.type="button";pin.disabled=false;
+         pin.addEventListener("click",async()=>{pin.disabled=true;try{await request("/api/posts/"+encodeURIComponent(p.id)+"/pin",{method:"PUT",body:JSON.stringify({pinned:!p.pinned_at})});toast(p.pinned_at?"سنجاق برداشته شد.":"پست در پروفایل سنجاق شد.");await loadOwnProfile();}catch(e){toast(e.message);pin.disabled=false;}});
+         top.append(pin);card.append(top,el("p","",p.body||"نوشتهٔ تصویری"),el("small","",new Date(p.created_at).toLocaleDateString("fa-IR")+" · ♥ "+(p.likes_count||0)));profilePosts.append(card);
+       });
     }catch(e){profilePosts.replaceChildren(el("p","muted",e.message));}
   }
   window.YasnaGramOpenProfile=loadOwnProfile;
@@ -364,7 +370,7 @@
       publicProfilePosts.replaceChildren();
       if(data.private){publicProfilePosts.append(el("div","yasna-profile-empty","این نمایه خصوصی است."));return;}
       if(!data.posts?.length){publicProfilePosts.append(el("div","yasna-profile-empty","هنوز نوشته عمومی منتشر نشده است."));return;}
-      data.posts.forEach(p=>{const card=el("article","yasna-profile-post");card.append(el("p","",p.body||"نوشته تصویری"),el("small","","♥ "+(p.likes_count||0)+" · "+new Date(p.created_at).toLocaleDateString("fa-IR")));publicProfilePosts.append(card);});
+      data.posts.forEach(p=>{const card=el("article","yasna-profile-post");if(p.pinned_at)card.append(el("span","yasna-pinned-label","📌 سنجاق‌شده"));card.append(el("p","",p.body||"نوشته تصویری"),el("small","","♥ "+(p.likes_count||0)+" · "+new Date(p.created_at).toLocaleDateString("fa-IR")));publicProfilePosts.append(card);});
     }catch(e){publicProfilePosts.replaceChildren(el("p","muted",e.message));}
   }
 

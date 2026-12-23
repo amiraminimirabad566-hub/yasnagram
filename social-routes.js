@@ -144,11 +144,11 @@ export async function installSocialFeatures(app, pool, requireUser) {
         return res.json({ user: { ...user, bio: "", avatar_url: null }, private: true, posts: [] });
       }
       const posts = await pool.query(`
-        SELECT p.id,p.body,p.created_at,
+        SELECT p.id,p.body,p.created_at,p.pinned_at,
           (SELECT count(*)::int FROM likes l WHERE l.post_id=p.id) likes_count,
           EXISTS(SELECT 1 FROM likes l WHERE l.post_id=p.id AND l.user_id=$2) liked
         FROM posts p WHERE p.user_id=$1 AND p.status='published'
-        ORDER BY p.created_at DESC LIMIT 30
+        ORDER BY p.pinned_at DESC NULLS LAST,p.created_at DESC LIMIT 30
       `, [req.params.id, viewer]);
       res.json({ user, private: false, posts: posts.rows });
     } catch (e) { next(e); }
