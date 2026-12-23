@@ -57,13 +57,41 @@ const blockedTerms = ["porn","xxx","پورن","نود","سکس","برهنگی","
 const needsReview = text => blockedTerms.some(term => text.toLocaleLowerCase("fa").includes(term));
 const validText = (v,max) => typeof v==="string" && v.trim().length>0 && v.trim().length<=max;
 const publicUser = u => ({id:u.id,username:u.username,email:u.email,displayName:u.display_name||u.username,bio:u.bio||"",website:u.website||"",avatarUrl:u.avatar_url||null,isAdmin:!!u.is_admin,isVerified:!!u.is_verified,emailVerified:!!u.email_verified_at});
+function readCookie(req,name){
+ const item=(req.headers.cookie||"").split(";").map(x=>x.trim()).find(x=>x.startsWith(name+"="));
+ if(!item)return "";
+ try{return decodeURIComponent(item.slice(name.length+1))}catch{return ""}
+}
+function accountSlot(req){const value=readCookie(req,"yasnagram_active_slot");return /^[0-4]$/.test(value)?Number(value):null}
+async function accountTokenForSlot(req,slot){
+ const token=readCookie(req,"yasnagram_session_"+slot);if(!token)return "";
+ const result=await pool.query("SELECT 1 FROM sessions WHERE token_hash=$1 AND expires_at>now()",[hash(token)]);
+ return result.rowCount?token:"";
+}
+async function findAccountSlot(req,userId){
+ let free=null;
+ for(let slot=0;slot<5;slot++){
+  const token=readCookie(req,"yasnagram_session_"+slot);
+  if(!token){if(free===null)free=slot;continue}
+  const result=await pool.query("SELECT user_id FROM sessions WHERE token_hash=$1 AND expires_at>now()",[hash(token)]);
+  if(result.rows[0]?.user_id===userId)return slot;
+  if(!result.rows.length&&free===null)free=slot;
+ }
+ return free;
+}
+async function saveAccountSession(req,res,userId,token){
+ const slot=await findAccountSlot(req,userId);if(slot===null)return null;
+ res.cookie("yasnagram_session_"+slot,token,cookieOptions);
+ res.cookie("yasnagram_active_slot",String(slot),cookieOptions);
+ res.clearCookie("yasnagram_session",{...cookieOptions,maxAge:0});
+ return slot;
+}
 async function currentUser(req) {
-  const token=req.cookies?.yasnagram_session || req.headers.cookie?.split(";").map(x=>x.trim()).find(x=>x.startsWith("yasnagram_session="))?.slice(18);
-  if(!token) return null;
-  const {rows}=await pool.query(`SELECT u.id,u.username,u.email,u.is_admin,u.is_verified,u.email_verified_at,p.display_name,p.bio,p.avatar_url,p.website
-    FROM sessions s JOIN users u ON u.id=s.user_id LEFT JOIN profiles p ON p.user_id=u.id
-    WHERE s.token_hash=$1 AND s.expires_at>now() AND u.is_active=true`,[hash(decodeURIComponent(token))]);
-  return rows[0]||null;
+ const slot=accountSlot(req);
+ const token=slot===null?readCookie(req,"yasnagram_session"):await accountTokenForSlot(req,slot);
+ if(!token)return null;
+ const result=await pool.query("SELECT u.id,u.username,u.email,u.is_admin,u.is_verified,u.email_verified_at,p.display_name,p.bio,p.avatar_url,p.website FROM sessions s JOIN users u ON u.id=s.user_id LEFT JOIN profiles p ON p.user_id=u.id WHERE s.token_hash=$1 AND s.expires_at>now() AND u.is_active=true",[hash(token)]);
+ return result.rows[0]||null;
 }
 function originOk(req){const origin=req.get("origin");return (!!origin && origin===`${req.protocol}://${req.get("host")}`) || req.get("x-yasnagram-app")==="capacitor-v1";}
 async function requireUser(req,res,next){try{req.user=await currentUser(req);if(!req.user)return jsonError(res,401,"برای ادامه ابتدا وارد حساب شو.");next()}catch(e){next(e)}}
@@ -144,7 +172,7 @@ app.post("/api/auth/register",async(req,res,next)=>{try{
  if(password.length<10||password.length>128)return jsonError(res,400,"رمز عبور باید حداقل ۱۰ نویسه باشد.");
  const id=crypto.randomUUID(),salt=crypto.randomBytes(16),derived=crypto.pbkdf2Sync(password,salt,310000,32,"sha256").toString("hex"),passwordHash=`pbkdf2-sha256$${salt.toString("hex")}$${derived}`;
  const client=await pool.connect();try{await client.query("BEGIN");await client.query("INSERT INTO users(id,username,email,password_hash) VALUES($1,$2,$3,$4)",[id,username,email||null,passwordHash]);await client.query("INSERT INTO profiles(user_id,display_name) VALUES($1,$2)",[id,username]);await client.query("COMMIT")}catch(e){await client.query("ROLLBACK");if(e.code==="23505")return jsonError(res,409,"این نام کاربری یا ایمیل قبلاً ثبت شده است.");throw e}finally{client.release()}
- const token=random();await pool.query("INSERT INTO sessions(id,user_id,token_hash,expires_at) VALUES($1,$2,$3,now()+interval '7 days')",[crypto.randomUUID(),id,hash(token)]);res.cookie("yasnagram_session",token,cookieOptions);const {rows}=await pool.query("SELECT u.*,p.display_name,p.bio,p.avatar_url,p.website FROM users u JOIN profiles p ON p.user_id=u.id WHERE u.id=$1",[id]);res.status(201).json({ok:true,user:publicUser(rows[0])});
+ if(await findAccountSlot(req,id)===null)return jsonError(res,409,"حداکثر ۵ حساب می‌توانی هم‌زمان وارد نگه داری.");const token=random();await pool.query("INSERT INTO sessions(id,user_id,token_hash,expires_at) VALUES($1,$2,$3,now()+interval '7 days')",[crypto.randomUUID(),id,hash(token)]);await saveAccountSession(req,res,id,token);const {rows}=await pool.query("SELECT u.*,p.display_name,p.bio,p.avatar_url,p.website FROM users u JOIN profiles p ON p.user_id=u.id WHERE u.id=$1",[id]);res.status(201).json({ok:true,user:publicUser(rows[0])});
  }catch(e){next(e)}});
 app.post("/api/auth/login",async(req,res,next)=>{try{
  if(!originOk(req))return jsonError(res,403,"درخواست نامعتبر است.");
@@ -154,10 +182,34 @@ app.post("/api/auth/login",async(req,res,next)=>{try{
  const {rows}=await pool.query("SELECT u.*,p.display_name,p.bio,p.avatar_url,p.website FROM users u LEFT JOIN profiles p ON p.user_id=u.id WHERE (lower(u.username)= $1 OR lower(coalesce(u.email,''))=$1) AND u.is_active=true LIMIT 1",[login]);const u=rows[0];let ok=false;
  if(u){const parts=u.password_hash.split("$");if(parts.length===3&&parts[0]==="pbkdf2-sha256"){const actual=crypto.pbkdf2Sync(password,Buffer.from(parts[1],"hex"),310000,32,"sha256").toString("hex");ok=crypto.timingSafeEqual(Buffer.from(actual,"hex"),Buffer.from(parts[2],"hex"))}}
  if(!ok)return jsonError(res,401,"نام کاربری یا رمز عبور اشتباه است.");
- await pool.query("DELETE FROM auth_attempts WHERE login_hash=$1",[loginHash]);const token=random();await pool.query("INSERT INTO sessions(id,user_id,token_hash,expires_at) VALUES($1,$2,$3,now()+interval '7 days')",[crypto.randomUUID(),u.id,hash(token)]);res.cookie("yasnagram_session",token,cookieOptions).json({ok:true,user:publicUser(u)});
+ await pool.query("DELETE FROM auth_attempts WHERE login_hash=$1",[loginHash]);if(await findAccountSlot(req,u.id)===null)return jsonError(res,409,"حداکثر ۵ حساب می‌توانی هم‌زمان وارد نگه داری.");const token=random();await pool.query("INSERT INTO sessions(id,user_id,token_hash,expires_at) VALUES($1,$2,$3,now()+interval '7 days')",[crypto.randomUUID(),u.id,hash(token)]);await saveAccountSession(req,res,u.id,token);res.json({ok:true,user:publicUser(u)});
  }catch(e){next(e)}});
 app.get("/api/auth/me",async(req,res,next)=>{try{const u=await currentUser(req);res.json(u?{authenticated:true,user:publicUser(u)}:{authenticated:false})}catch(e){next(e)}});
-app.post("/api/auth/logout",async(req,res,next)=>{try{const token=req.headers.cookie?.split(";").map(x=>x.trim()).find(x=>x.startsWith("yasnagram_session="))?.slice(18);if(token)await pool.query("DELETE FROM sessions WHERE token_hash=$1",[hash(decodeURIComponent(token))]);res.clearCookie("yasnagram_session",{...cookieOptions,maxAge:0}).json({ok:true})}catch(e){next(e)}});
+app.get("/api/auth/accounts",async(req,res,next)=>{try{
+ const active=accountSlot(req),accounts=[];
+ for(let slot=0;slot<5;slot++){
+  const token=await accountTokenForSlot(req,slot);if(!token)continue;
+  const result=await pool.query("SELECT u.id,u.username,u.is_admin,u.is_verified,p.display_name,p.avatar_url FROM sessions s JOIN users u ON u.id=s.user_id LEFT JOIN profiles p ON p.user_id=u.id WHERE s.token_hash=$1 AND s.expires_at>now() AND u.is_active=true",[hash(token)]);
+  if(result.rows[0])accounts.push({...result.rows[0],slot,is_current:slot===active});
+ }
+ res.json({accounts,active_slot:active,max_accounts:5});
+}catch(e){next(e)}});
+app.post("/api/auth/switch",async(req,res,next)=>{try{
+ if(!originOk(req))return jsonError(res,403,"درخواست نامعتبر است.");
+ const slot=Number(req.body.slot);if(!Number.isInteger(slot)||slot<0||slot>4)return jsonError(res,400,"حساب انتخاب‌شده معتبر نیست.");
+ const token=await accountTokenForSlot(req,slot);if(!token)return jsonError(res,404,"نشست این حساب منقضی شده است؛ دوباره وارد شو.");
+ res.cookie("yasnagram_active_slot",String(slot),cookieOptions).json({ok:true,slot});
+}catch(e){next(e)}});
+app.post("/api/auth/logout",async(req,res,next)=>{try{
+ const slot=accountSlot(req),token=slot===null?readCookie(req,"yasnagram_session"):readCookie(req,"yasnagram_session_"+slot);
+ if(token)await pool.query("DELETE FROM sessions WHERE token_hash=$1",[hash(token)]);
+ if(slot!==null)res.clearCookie("yasnagram_session_"+slot,{...cookieOptions,maxAge:0});
+ res.clearCookie("yasnagram_session",{...cookieOptions,maxAge:0});
+ let nextSlot=null;for(let i=0;i<5;i++){if(i!==slot&&await accountTokenForSlot(req,i)){nextSlot=i;break}}
+ if(nextSlot===null)res.clearCookie("yasnagram_active_slot",{...cookieOptions,maxAge:0});
+ else res.cookie("yasnagram_active_slot",String(nextSlot),cookieOptions);
+ res.json({ok:true,active_slot:nextSlot});
+}catch(e){next(e)}});
 app.get("/api/profile",requireUser,async(req,res)=>res.json({user:publicUser(req.user)}));
 app.get("/api/account/sessions",requireUser,async(req,res,next)=>{try{
  const token=req.headers.cookie?.split(";").map(x=>x.trim()).find(x=>x.startsWith("yasnagram_session="))?.slice(18),currentHash=token?hash(decodeURIComponent(token)):"";
