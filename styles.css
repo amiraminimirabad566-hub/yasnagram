@@ -2379,3 +2379,57 @@ body {
 .story-close-friends-actions{display:flex;flex-direction:column;gap:6px;flex:0 0 auto}
 .story-close-friends-add-button{border:0;border-radius:10px;padding:8px 10px;background:#20b965;color:#fff;font-size:10px;font-weight:800;white-space:nowrap}
 .story-close-friends-manage-button{padding:7px 10px;background:#e1f7e9;color:#17643a}
+
+
+/* Desktop messenger: icon-only global rail + inbox + active conversation */
+@media(min-width:761px){
+ #messagesDialog.modal.social-modal{position:fixed;inset:0;margin:0;width:100vw;height:100dvh;max-width:none;max-height:none;overflow:hidden;padding:0;border:0;border-radius:0;background:var(--surface);color:var(--text)}
+ #messagesDialog::backdrop{background:#fff}
+ #messagesDialog>.modal-close{position:absolute;top:10px;right:12px;z-index:20}
+ #messagesDialog>.modal-close .close-button{width:34px;height:34px;border-radius:50%;background:var(--surface);box-shadow:0 1px 8px #00000012}
+ #messagesDialog>h2,#messagesDialog>p.muted{display:none}
+ #messagesDialog .message-layout{position:absolute;inset:0;display:grid;grid-template-columns:66px minmax(270px,330px) minmax(0,1fr);gap:0;min-height:0;height:100%;direction:ltr}
+ #messagesDialog .message-icon-rail{display:flex;flex-direction:column;align-items:center;gap:12px;padding:13px 0;border-right:1px solid var(--line);background:var(--surface)}
+ #messagesDialog .message-rail-button{width:44px;height:44px;display:grid;place-items:center;border:0;border-radius:12px;background:transparent;color:var(--text);cursor:pointer;transition:background .16s,color .16s}
+ #messagesDialog .message-rail-button:hover{background:var(--hover)}
+ #messagesDialog .message-rail-button.active{color:var(--primary)}
+ #messagesDialog .message-rail-button svg{width:24px;height:24px}
+ #messagesDialog .message-threads{direction:rtl;display:flex;flex-direction:column;gap:12px;min-width:0;height:100%;overflow:auto;padding:20px 14px 14px;border-right:1px solid var(--line);background:var(--surface)}
+ #messagesDialog .message-inbox-header{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:0 2px 6px}
+ #messagesDialog .message-inbox-header strong{font-size:20px;font-weight:850}
+ #messagesDialog .message-compose-new{width:36px;height:36px;display:grid;place-items:center;border:0;border-radius:50%;background:transparent;color:var(--text)}
+ #messagesDialog .message-compose-new:hover{background:var(--hover)}
+ #messagesDialog .message-compose-new svg{width:21px;height:21px}
+ #messagesDialog .inbox-tools{display:flex;flex-direction:column;gap:8px}
+ #messagesDialog .thread-search{width:100%;height:38px;border:0;border-radius:10px;background:var(--hover);padding:0 12px;font-size:12px}
+ #messagesDialog .message-tool{font-size:11px}
+ #messagesDialog .message-thread-list{display:flex;flex-direction:column;gap:3px}
+ #messagesDialog .thread-choice{display:grid;grid-template-columns:44px minmax(0,1fr);grid-template-rows:auto auto;column-gap:10px;align-items:center;min-height:66px;padding:9px 7px;border:0;border-radius:10px;text-align:right}
+ #messagesDialog .thread-choice:hover,#messagesDialog .thread-choice.active{background:var(--hover);border:0}
+ #messagesDialog .thread-choice-title{font-size:12px;font-weight:750;grid-column:2}
+ #messagesDialog .thread-choice-preview{font-size:10px;grid-column:2}
+ #messagesDialog .thread-choice-meta{display:none}
+ #messagesDialog .message-thread{direction:rtl;grid-template-rows:auto minmax(0,1fr) auto;gap:0;min-width:0;height:100%;padding:0 20px 12px}
+ #messagesDialog .message-thread-heading{display:flex;align-items:center;min-height:66px;padding:10px 0;border-bottom:1px solid var(--line)}
+ #messagesDialog .message-header-copy{display:flex;flex-direction:column;gap:3px}
+ #messagesDialog .message-header-actions{margin-right:auto;display:flex;gap:14px}
+ #messagesDialog .message-list{min-height:0;max-height:none;height:100%;overflow:auto;padding:20px 5px;gap:13px}
+ #messagesDialog .message-row{display:flex;align-items:flex-end;gap:8px}
+ #messagesDialog .message-bubble{max-width:min(64%,560px);padding:9px 12px}
+ #messagesDialog .message-media{max-width:260px;max-height:270px}
+ #messagesDialog .message-send{display:grid;grid-template-columns:minmax(0,1fr);gap:7px;padding:7px 10px 4px;border:0;border-radius:15px;background:var(--hover)}
+ #messagesDialog .message-composer-input{min-height:38px;border:0;background:transparent;box-shadow:none;padding:7px 5px}
+ #messagesDialog .message-composer-tools{padding-top:2px}
+ #messagesDialog .message-send-button{min-width:58px;min-height:34px;padding:6px 12px}
+ #messagesDialog .message-emoji-tools{display:none}
+ #messagesDialog .message-quick-tools{display:flex;gap:10px}
+ #messagesDialog .message-composer-icon{width:30px;height:30px;border:0;border-radius:50%;background:transparent;color:var(--text);font-size:19px}
+}
+@media(min-width:761px) and (max-width:1050px){
+ #messagesDialog .message-layout{grid-template-columns:58px minmax(245px,290px) minmax(0,1fr)}
+ #messagesDialog .message-thread{padding-inline:13px}
+}
+@media(max-width:760px){
+ #messagesDialog .message-icon-rail{display:none}
+ #messagesDialog .message-inbox-header{display:none}
+}
