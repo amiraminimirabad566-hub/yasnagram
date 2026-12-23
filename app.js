@@ -122,7 +122,7 @@ async function authRequest(path,payload){
 function setUser(user){
   state.user=user||null;
   if(user){state.profile={name:user.displayName||user.username,bio:user.bio||""}}else{state.profile={name:"کاربر مهمان",bio:"عضو تازه یسناگرام"}}
-  profile();render();authView();
+  profile();render();authView();if(state.user){installHighlightsPanel();refreshMyHighlights()}else{$("#storyHighlightsPanel")?.remove()}
   $("#authOpen").textContent=user?"حساب من":"ورود / ثبت‌نام";$("#adminOpen").hidden=!(user&&user.isAdmin);$("#adminReelsOpen").hidden=!(user&&user.isAdmin);
 }
 async function checkSession(){
@@ -255,6 +255,80 @@ $("#themeToggle")?.addEventListener("click",()=>{state.theme=state.theme==="dark
 document.querySelectorAll("[data-topic]").forEach(b=>b.onclick=()=>{$("#searchInput").value=b.dataset.topic;render();$("#searchInput").scrollIntoView({behavior:"smooth",block:"center"})});
 }
 
+
+async function refreshMyHighlights(){
+ if(!state.user)return;
+ try{
+  const response=await fetch("/api/highlights/"+encodeURIComponent(state.user.id),{credentials:"same-origin",cache:"no-store"});
+  const data=await response.json();if(!response.ok)throw new Error(data.error||"هایلایت‌ها دریافت نشدند.");
+  renderMyHighlights(data.highlights||[]);
+ }catch(e){const list=$("#storyHighlightsList");if(list)list.replaceChildren(node("p","muted",e.message))}
+}
+function installHighlightsPanel(){
+ const card=$(".ig-profile-card");if(!card||$("#storyHighlightsPanel"))return;
+ const panel=node("section","story-highlights-panel");panel.id="storyHighlightsPanel";
+ const head=node("div","story-highlights-head"),title=node("strong","","هایلایت‌های من"),add=node("button","outline-button","＋ ساخت");
+ add.type="button";add.onclick=openCreateHighlight;head.append(title,add);
+ const list=node("div","story-highlights-list");list.id="storyHighlightsList";
+ panel.append(head,list);const edit=$("#editProfile");card.insertBefore(panel,edit||null);
+}
+function renderMyHighlights(highlights){
+ const list=$("#storyHighlightsList");if(!list)return;list.replaceChildren();
+ if(!highlights.length){list.append(node("p","muted","هنوز هایلایتی نساخته‌ای."));return}
+ highlights.forEach(h=>{
+  const wrap=node("div","story-highlight-chip-wrap"),b=node("button","story-highlight-chip"),circle=node("span","story-highlight-cover","✦"),name=node("span","",""+h.title);
+  b.type="button";b.append(circle,name);b.onclick=()=>openHighlightViewer(h);const more=node("button","story-highlight-more","•••");more.type="button";more.title="مدیریت هایلایت";
+  more.onclick=async()=>{const choice=prompt("مدیریت «"+h.title+"»:\n1 تغییر نام\n2 حذف هایلایت");if(choice==="1"){const title=prompt("نام جدید هایلایت:",h.title);if(title===null)return;try{const response=await fetch("/api/highlights/"+encodeURIComponent(h.id),{method:"PATCH",credentials:"same-origin",headers:{"content-type":"application/json"},body:JSON.stringify({title})});const data=await response.json();if(!response.ok)throw new Error(data.error||"تغییر نام انجام نشد.");await refreshMyHighlights();toast("نام هایلایت تغییر کرد.")}catch(e){toast(e.message)}}else if(choice==="2"&&confirm("این هایلایت حذف شود؟ استوری‌های آرشیو حذف نمی‌شوند.")){try{const response=await fetch("/api/highlights/"+encodeURIComponent(h.id),{method:"DELETE",credentials:"same-origin"});const data=await response.json();if(!response.ok)throw new Error(data.error||"حذف انجام نشد.");await refreshMyHighlights();toast("هایلایت حذف شد.")}catch(e){toast(e.message)}}};
+  wrap.append(b,more);list.append(wrap);
+ });
+}
+async function openCreateHighlight(){
+ if(!state.user){toast("ابتدا وارد حساب شو.");return}
+ let dlg=$("#createHighlightDialog");
+ if(!dlg){
+  dlg=node("dialog","modal story-highlight-dialog");dlg.id="createHighlightDialog";
+  const close=node("button","close-button","×");close.type="button";close.onclick=()=>dlg.close();
+  const heading=node("h2","","ساخت هایلایت"),sub=node("p","muted","از استوری‌های آرشیوشده انتخاب کن؛ آن‌ها در پروفایلت می‌مانند.");
+  const title=node("input","");title.id="highlightTitleInput";title.maxLength=32;title.placeholder="مثلاً سفرها";
+  const list=node("div","story-highlight-pick-list");list.id="highlightPickList";
+  const submit=node("button","primary-button full","ساخت هایلایت");submit.type="button";submit.onclick=async()=>{
+   const ids=[...list.querySelectorAll("input[type=checkbox]:checked")].map(x=>x.value),name=title.value.trim();
+   if(!name)return toast("نام هایلایت را وارد کن.");if(!ids.length)return toast("حداقل یک استوری انتخاب کن.");
+   submit.disabled=true;try{const response=await fetch("/api/highlights",{method:"POST",credentials:"same-origin",headers:{"content-type":"application/json"},body:JSON.stringify({title:name,storyIds:ids})});const data=await response.json();if(!response.ok)throw new Error(data.error||"ساخت هایلایت انجام نشد.");dlg.close();await refreshMyHighlights();toast("هایلایت ساخته شد.")}catch(e){toast(e.message)}finally{submit.disabled=false}
+  };
+  dlg.append(close,heading,sub,title,list,submit);document.body.append(dlg);
+ }
+ const list=$("#highlightPickList");list.replaceChildren(node("p","muted","در حال دریافت آرشیو..."));$("#highlightTitleInput").value="";
+ if(!dlg.open)dlg.showModal();
+ try{
+  const response=await fetch("/api/stories/archive",{credentials:"same-origin",cache:"no-store"}),data=await response.json();
+  if(!response.ok)throw new Error(data.error||"آرشیو دریافت نشد.");
+  list.replaceChildren();
+  if(!data.stories?.length){list.append(node("p","muted","برای ساخت هایلایت ابتدا یک استوری منتشر کن."));return}
+  data.stories.forEach(story=>{
+   const label=node("label","story-highlight-pick"),check=node("input");check.type="checkbox";check.value=story.id;
+   const preview=node("span","story-archive-preview",story.has_media?"▧":"✦");
+   if(story.has_media){const img=node("img","");img.src="/api/stories/"+encodeURIComponent(story.id)+"/media";img.alt="";preview.replaceChildren(img)}
+   const copy=node("span","story-archive-copy");copy.append(node("strong","",story.text||"استوری تصویری"),node("small","",new Date(story.created_at).toLocaleDateString("fa-IR")));
+   label.append(check,preview,copy);list.append(label);
+  });
+ }catch(e){list.replaceChildren(node("p","muted",e.message))}
+}
+function openHighlightViewer(highlight){
+ let dlg=$("#viewHighlightDialog");
+ if(!dlg){dlg=node("dialog","modal story-highlight-dialog");dlg.id="viewHighlightDialog";const close=node("button","close-button","×");close.type="button";close.onclick=()=>dlg.close();dlg.append(close);document.body.append(dlg)}
+ dlg.querySelectorAll(".story-highlight-content").forEach(n=>n.remove());
+ const content=node("div","story-highlight-content");content.append(node("h2","",highlight.title));
+ const stories=highlight.stories||[];
+ if(!stories.length)content.append(node("p","muted","این هایلایت خالی است."));
+ stories.forEach((story,index)=>{
+  const item=node("article","story-highlight-view-item");
+  item.append(node("p","story-archive-full-text",story.text||"استوری تصویری"));
+  if(story.media_type){const img=node("img","story-archive-full-media");img.src="/api/stories/"+encodeURIComponent(story.id)+"/media";img.alt="تصویر هایلایت";item.append(img)}
+  const remove=node("button","outline-button","حذف از هایلایت");remove.type="button";remove.onclick=async()=>{if(!confirm("این استوری از هایلایت برداشته شود؟"))return;try{const response=await fetch("/api/highlights/"+encodeURIComponent(highlight.id)+"/stories/"+encodeURIComponent(story.id),{method:"DELETE",credentials:"same-origin"});const data=await response.json();if(!response.ok)throw new Error(data.error||"حذف استوری انجام نشد.");highlight.stories.splice(index,1);openHighlightViewer(highlight);await refreshMyHighlights()}catch(e){toast(e.message)}};item.append(remove);content.append(item);
+ });
+ dlg.append(content);if(!dlg.open)dlg.showModal();
+}
 async function openStoryArchive(){
  if(!state.user){toast("برای دیدن آرشیو وارد حساب شو.");return}
  let dlg=$("#storyArchiveDialog");
