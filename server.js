@@ -495,6 +495,9 @@ app.get("/api/suggestions",async(req,res,next)=>{try{
  const me=await currentUser(req);
  const {rows}=await pool.query(`
  SELECT u.id,u.username,p.display_name,p.bio,
+ (SELECT count(*)::int FROM follows followers WHERE followers.followed_id=u.id AND followers.status='accepted') followers_count,
+ (SELECT count(*)::int FROM follows common WHERE common.followed_id=u.id AND common.status='accepted'
+   AND common.follower_id IN (SELECT mine.followed_id FROM follows mine WHERE mine.follower_id=$1 AND mine.status='accepted')) mutual_followers_count,
  EXISTS(SELECT 1 FROM follows f WHERE f.follower_id=$1 AND f.followed_id=u.id) following
  FROM users u JOIN profiles p ON p.user_id=u.id
  WHERE u.is_active=true AND p.is_private=false AND ($1::text IS NULL OR u.id<>$1)

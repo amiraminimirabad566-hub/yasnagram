@@ -2179,3 +2179,9 @@ body {
 .yasna-pin-post:hover{border-color:var(--primary);color:var(--primary)}
 .yasna-pin-post:disabled{opacity:.55;cursor:wait}
 .yasna-profile-post:has(.yasna-pinned-label){border-color:color-mix(in srgb,var(--primary) 36%,var(--line))}
+
+/* Suggested accounts in Explore */
+.explore-user-result{display:flex;flex-direction:column;align-items:stretch;gap:8px;padding:12px}
+.explore-user-name{font-weight:800;text-align:right}
+.explore-user-footer{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.explore-user-footer .muted{font-size:11px}
