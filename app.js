@@ -6,7 +6,7 @@ if(location.hostname==="yasnagram.onrender.com"){
 }
 const $=s=>document.querySelector(s), KEY="yasnagram.v1";
 const blocked=["porn","xxx","پورن","برهنه","هرزه","محتوای جنسی صریح"];
-const state={posts:[],remotePosts:[],remoteSavedPosts:[],savedCollection:"همه",serverReady:false,feedCursor:null,feedHasMore:false,feedLoading:false,feedError:"",stories:[],remoteStories:[],profile:{name:"کاربر مهمان",bio:"عضو تازه یسناگرام"},filter:"all",sort:"new",theme:"light",user:null,authAvailable:null};
+const state={posts:[],remotePosts:[],remoteSavedPosts:[],savedCollection:"همه",serverReady:false,feedCursor:null,feedHasMore:false,feedLoading:false,feedError:"",stories:[],remoteStories:[],profile:{name:"کاربر مهمان",bio:"عضو تازه یسناگرام"},filter:"all",sort:"new",theme:"light",user:null,authAvailable:null,addingAccount:false};
 const fa=n=>new Intl.NumberFormat("fa-IR").format(n);
 const bad=s=>blocked.some(w=>s.toLowerCase().includes(w));
 const toast=s=>{const n=$("#toast");if(!n)return;n.textContent=s;n.classList.add("show");clearTimeout(window.__yt);window.__yt=setTimeout(()=>n.classList.remove("show"),2500)};
@@ -46,13 +46,37 @@ function stories(){const row=$("#storiesRow");if(!row)return;row.querySelectorAl
 async function refreshServerStories(){try{const response=await fetch("/api/stories",{credentials:"same-origin",cache:"no-store"});if(!response.ok)return;const data=await response.json();state.remoteStories=(data.stories||[]).map(s=>({id:s.id,userId:s.user_id,author:s.display_name||s.username||"کاربر",text:s.text,mediaType:s.media_type||"",createdAt:Date.parse(s.created_at)||Date.now(),expiresAt:Date.parse(s.expires_at)||Date.now(),remote:true}));stories()}catch(e){/* استوری‌های محلی همچنان قابل نمایش‌اند */}}
 function authMessage(message,isError=false){const el=$("#authStatus");if(el){el.textContent=message||"";el.classList.toggle("error",!!isError)}}
 function authView(mode="login"){
-  const signedIn=!!state.user;
-  $("#authTitle").textContent=signedIn?"حساب کاربری":"ورود به یسناگرام";
-  $("#authDescription").textContent=signedIn?"وضعیت ورود تو در سرور یسناگرام فعال است.":"برای استفاده از حساب، وارد شو یا یک حساب تازه بساز.";
-  $("#authTabs").hidden=signedIn;$("#loginForm").hidden=signedIn||mode!=="login";$("#registerForm").hidden=signedIn||mode!=="register";$("#authAccount").hidden=!signedIn;
-  $("#authAccountName").textContent=signedIn?"واردشده با نام کاربری @"+state.user.username:"";
+  const signedIn=!!state.user,adding=!!state.addingAccount;
+  $("#authTitle").textContent=signedIn&&!adding?"حساب‌های کاربری":"ورود به یسناگرام";
+  $("#authDescription").textContent=signedIn&&!adding?"بین حساب‌ها جابه‌جا شو یا حساب دیگری اضافه کن.":"برای ورود به حساب موجود یا ساخت حساب تازه، اطلاعاتت را وارد کن.";
+  $("#authTabs").hidden=signedIn&&!adding;
+  $("#loginForm").hidden=(signedIn&&!adding)||mode!=="login";
+  $("#registerForm").hidden=(signedIn&&!adding)||mode!=="register";
+  $("#authAccount").hidden=!signedIn||adding;
+  $("#authAccountName").textContent=signedIn?"حساب فعال: @"+state.user.username:"";
   document.querySelectorAll("[data-auth-mode]").forEach(b=>b.classList.toggle("active",b.dataset.authMode===mode));
   authMessage(state.authAvailable===false?"سرویس حساب هنوز آماده نیست؛ پایگاه داده سرور پیکربندی نشده است.":state.authAvailable===null?"در حال بررسی وضعیت سرور...":"");
+  if(signedIn&&!adding)refreshAccountSwitcher();
+}
+async function refreshAccountSwitcher(){
+ const host=$("#authAccounts");if(!host)return;host.replaceChildren();
+ try{
+  const response=await fetch("/api/auth/accounts",{credentials:"same-origin",cache:"no-store"});
+  const data=await response.json();if(!response.ok)throw new Error(data.error||"فهرست حساب‌ها دریافت نشد.");
+  (data.accounts||[]).forEach(account=>{
+   const button=node("button","auth-account-item"),avatar=node("span","auth-account-avatar",(account.display_name||account.username||"ی").slice(0,1)),details=node("span","auth-account-details");
+   details.append(node("strong","",account.display_name||account.username),node("small","","@"+account.username));
+   button.append(avatar,details,node("span","auth-account-state",account.is_current?"حساب فعال":"ورود"));
+   button.type="button";button.disabled=!!account.is_current;
+   button.addEventListener("click",async()=>{
+    button.disabled=true;
+    try{await authRequest("/api/auth/switch",{slot:account.slot});state.addingAccount=false;await checkSession();await refreshServerPosts();await refreshAccountSwitcher();toast("حساب @"+account.username+" فعال شد.");}
+    catch(e){authMessage(e.message,true);button.disabled=false;}
+   });
+   host.append(button);
+  });
+  if((data.accounts||[]).length>=5)$("#addAccountButton").disabled=true;else $("#addAccountButton").disabled=false;
+ }catch(e){host.append(node("p","muted",e.message));}
 }
 async function authRequest(path,payload){
   let response;
@@ -178,9 +202,11 @@ const resetToken=new URLSearchParams(location.search).get("reset");
 if(resetToken){const password=prompt("رمز عبور تازه را وارد کن (حداقل ۱۰ نویسه):");if(password){authRequest("/api/auth/password-reset/confirm",{token:resetToken,password}).then(d=>{history.replaceState(null,"",location.pathname);authMessage(d.message||"رمز تغییر کرد.");$("#authDialog")?.showModal();}).catch(err=>{authMessage(err.message,true);$("#authDialog")?.showModal();});}}
 const verifyToken=new URLSearchParams(location.search).get("verify");
 if(verifyToken){authRequest("/api/auth/verify-email/confirm",{token:verifyToken}).then(d=>{history.replaceState(null,"",location.pathname);toast(d.message||"ایمیل تأیید شد.");}).catch(err=>toast(err.message));}
-$("#loginForm")?.addEventListener("submit",async e=>{e.preventDefault();const button=e.submitter;button.disabled=true;authMessage("در حال ورود...");try{const data=await authRequest("/api/auth/login",{login:$("#loginIdentity").value.trim(),password:$("#loginPassword").value});setUser(data.user);$("#loginPassword").value="";$("#authDialog").close();toast("با موفقیت وارد شدی.")}catch(err){authMessage(err.message,true)}finally{button.disabled=false}});
-$("#registerForm")?.addEventListener("submit",async e=>{e.preventDefault();const button=e.submitter;button.disabled=true;authMessage("در حال ساخت حساب...");try{const data=await authRequest("/api/auth/register",{username:$("#registerUsername").value.trim(),email:$("#registerEmail").value.trim(),password:$("#registerPassword").value});setUser(data.user);$("#registerPassword").value="";$("#authDialog").close();toast("حسابت ساخته شد.")}catch(err){authMessage(err.message,true)}finally{button.disabled=false}});
-$("#logoutButton")?.addEventListener("click",async()=>{try{await authRequest("/api/auth/logout",{});setUser(null);authView("login");$("#authDialog").showModal();toast("از حساب خارج شدی.")}catch(err){authMessage(err.message,true)}});
+$("#loginForm")?.addEventListener("submit",async e=>{e.preventDefault();const button=e.submitter;button.disabled=true;authMessage("در حال ورود...");try{const data=await authRequest("/api/auth/login",{login:$("#loginIdentity").value.trim(),password:$("#loginPassword").value});state.addingAccount=false;setUser(data.user);$("#loginPassword").value="";$("#authDialog").close();toast("با موفقیت وارد شدی.")}catch(err){authMessage(err.message,true)}finally{button.disabled=false}});
+$("#registerForm")?.addEventListener("submit",async e=>{e.preventDefault();const button=e.submitter;button.disabled=true;authMessage("در حال ساخت حساب...");try{const data=await authRequest("/api/auth/register",{username:$("#registerUsername").value.trim(),email:$("#registerEmail").value.trim(),password:$("#registerPassword").value});state.addingAccount=false;setUser(data.user);$("#registerPassword").value="";$("#authDialog").close();toast("حسابت ساخته شد.")}catch(err){authMessage(err.message,true)}finally{button.disabled=false}});
+$("#logoutButton")?.addEventListener("click",async()=>{try{await authRequest("/api/auth/logout",{});state.addingAccount=false;await checkSession();if(!state.user){authView("login");$("#authDialog").showModal();toast("از حساب خارج شدی.")}else{await refreshServerPosts();toast("حساب بعدی فعال شد.")}}catch(err){authMessage(err.message,true)}});
+$("#addAccountButton")?.addEventListener("click",()=>{state.addingAccount=true;authView("login");$("#loginIdentity").focus()});
+document.querySelectorAll("[data-auth-mode]").forEach(button=>button.addEventListener("click",()=>authView(button.dataset.authMode)));
 $("#postForm")?.addEventListener("submit",async e=>{e.preventDefault();const v=$("#postInput").value.trim(),file=$("#postMediaInput")?.files?.[0];if(!v&&!file)return;if(!state.user){toast("برای انتشار پست ابتدا وارد حساب شو.");$("#authDialog").showModal();authView("login");return}if(bad(v))return toast("این محتوا با قوانین ایمنی سازگار نیست.");if(file&&(!["image/jpeg","image/png","image/webp"].includes(file.type)||file.size>5*1024*1024))return toast("فقط عکس JPG، PNG یا WebP تا ۵ مگابایت مجاز است.");const submit=e.submitter;submit.disabled=true;try{let mediaBase64="";if(file){mediaBase64=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(String(reader.result).split(",")[1]||"");reader.onerror=reject;reader.readAsDataURL(file)})}const response=await fetch("/api/posts",{method:"POST",credentials:"same-origin",headers:{"content-type":"application/json"},body:JSON.stringify({body:v,mediaType:file?.type||"",mediaBase64})});const data=await response.json().catch(()=>({}));if(!response.ok)throw new Error(data.error||"انتشار پست انجام نشد.");$("#postInput").value="";if($("#postMediaInput"))$("#postMediaInput").value="";if($("#mediaFileName"))$("#mediaFileName").textContent="عکسی انتخاب نشده";$("#charCount").textContent="۰ / ۱۲۰۰";state.filter="all";if(data.status==="pending"){toast(data.message||"پست برای بررسی نگه داشته شد.");}else{await refreshServerPosts();toast("پست در یسناگرام منتشر شد.")}}catch(err){toast(err.message)}finally{submit.disabled=false}});
 $("#postInput")?.addEventListener("input",e=>$("#charCount").textContent=fa(e.target.value.length)+" / ۱۲۰۰");
 $("#searchInput")?.addEventListener("input",render);

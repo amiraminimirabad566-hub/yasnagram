@@ -2102,3 +2102,11 @@ body {
 }
 
 .verified-badge{display:inline-flex;align-items:center;justify-content:center;width:17px;height:17px;margin-inline-start:6px;border-radius:50%;background:#1877f2;color:#fff;font-size:11px;font-weight:800;vertical-align:middle;box-shadow:0 0 0 2px #fff;}
+
+.auth-accounts{display:grid;gap:8px;margin:12px 0}
+.auth-account-item{display:flex;align-items:center;gap:11px;width:100%;padding:10px 12px;border:1px solid var(--line,#e5eaf2);border-radius:14px;background:var(--surface,#fff);color:inherit;text-align:start;cursor:pointer}
+.auth-account-item:disabled{opacity:.72;cursor:default}
+.auth-account-avatar{display:grid;place-items:center;width:40px;height:40px;flex:0 0 40px;border-radius:50%;background:#eaf2ff;color:#1768d2;font-weight:800}
+.auth-account-details{display:grid;gap:3px;flex:1;min-width:0}
+.auth-account-details small,.auth-account-state{color:var(--muted,#718096);font-size:12px}
+.auth-account-state{white-space:nowrap}
