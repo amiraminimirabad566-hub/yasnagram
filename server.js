@@ -220,7 +220,7 @@ app.post("/api/auth/logout",async(req,res,next)=>{try{
 }catch(e){next(e)}});
 app.get("/api/profile",requireUser,async(req,res)=>res.json({user:publicUser(req.user)}));
 app.get("/api/account/sessions",requireUser,async(req,res,next)=>{try{
- const token=req.headers.cookie?.split(";").map(x=>x.trim()).find(x=>x.startsWith("yasnagram_session="))?.slice(18),currentHash=token?hash(decodeURIComponent(token)):"";
+ const slot=accountSlot(req),token=slot===null?readCookie(req,"yasnagram_session"):readCookie(req,"yasnagram_session_"+slot),currentHash=token?hash(token):"";
  const {rows}=await pool.query("SELECT id,created_at,expires_at,(token_hash=$2) is_current FROM sessions WHERE user_id=$1 AND expires_at>now() ORDER BY created_at DESC",[req.user.id,currentHash]);res.json({sessions:rows});
 }catch(e){next(e)}});
 app.delete("/api/account/sessions/:id",requireUser,async(req,res,next)=>{try{
