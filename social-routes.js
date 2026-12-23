@@ -522,4 +522,36 @@ export async function installSocialFeatures(app, pool, requireUser) {
     } catch(e) { next(e); }
   });
 
+
+  app.get("/api/recommendations", async (req,res,next) => {
+    try {
+      const viewer=await readViewer(req);
+      const {rows}=await pool.query(`
+        SELECT p.id,p.user_id,p.body,p.created_at,u.username,pr.display_name,
+          (SELECT count(*)::int FROM likes l WHERE l.post_id=p.id) likes_count,
+          (SELECT count(*)::int FROM comments c WHERE c.post_id=p.id AND c.status='published') comments_count,
+          EXISTS(SELECT 1 FROM follows f WHERE f.follower_id=$1 AND f.followed_id=u.id AND f.status='accepted') followed_author,
+          (SELECT count(*)::int FROM post_hashtags candidate
+            WHERE candidate.post_id=p.id AND candidate.tag IN (
+              SELECT ph.tag FROM likes l JOIN post_hashtags ph ON ph.post_id=l.post_id WHERE l.user_id=$1
+              UNION
+              SELECT ph.tag FROM saved_posts sp JOIN post_hashtags ph ON ph.post_id=sp.post_id WHERE sp.user_id=$1
+              UNION
+              SELECT ph.tag FROM comments c JOIN post_hashtags ph ON ph.post_id=c.post_id WHERE c.user_id=$1 AND c.status='published'
+            )
+          ) interest_score
+        FROM posts p JOIN users u ON u.id=p.user_id JOIN profiles pr ON pr.user_id=u.id
+        WHERE p.status='published' AND p.visibility IN ('public','followers') AND u.is_active=true
+          AND (p.user_id=$1 OR (p.visibility='public' AND pr.is_private=false)
+            OR EXISTS(SELECT 1 FROM follows f WHERE f.follower_id=$1 AND f.followed_id=u.id AND f.status='accepted'))
+          AND ($1::text IS NULL OR p.user_id<>$1)
+          AND NOT EXISTS(SELECT 1 FROM blocks b WHERE $1::text IS NOT NULL AND ((b.blocker_id=$1 AND b.blocked_id=u.id) OR (b.blocker_id=u.id AND b.blocked_id=$1)))
+          AND ($1::text IS NULL OR NOT EXISTS(SELECT 1 FROM post_views v WHERE v.post_id=p.id AND v.user_id=$1))
+        ORDER BY followed_author DESC,interest_score DESC,likes_count DESC,p.created_at DESC
+        LIMIT 30
+      `,[viewer]);
+      res.json({posts:rows,personalized:!!viewer});
+    } catch(e) { next(e); }
+  });
+
 }
