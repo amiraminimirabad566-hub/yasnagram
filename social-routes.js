@@ -39,6 +39,28 @@ export async function installSocialFeatures(app, pool, requireUser) {
     CREATE TABLE IF NOT EXISTS hashtags(tag VARCHAR(40) PRIMARY KEY,created_at TIMESTAMPTZ NOT NULL DEFAULT now());
     CREATE TABLE IF NOT EXISTS post_hashtags(post_id TEXT NOT NULL REFERENCES posts(id) ON DELETE CASCADE,tag VARCHAR(40) NOT NULL REFERENCES hashtags(tag) ON DELETE CASCADE,created_at TIMESTAMPTZ NOT NULL DEFAULT now(),PRIMARY KEY(post_id,tag));
     CREATE INDEX IF NOT EXISTS post_hashtags_tag_idx ON post_hashtags(tag,created_at DESC);
+    CREATE TABLE IF NOT EXISTS post_views(post_id TEXT NOT NULL REFERENCES posts(id) ON DELETE CASCADE,user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,viewed_at TIMESTAMPTZ NOT NULL DEFAULT now(),PRIMARY KEY(post_id,user_id));
+    CREATE INDEX IF NOT EXISTS post_views_user_idx ON post_views(user_id,viewed_at DESC);
+    CREATE OR REPLACE FUNCTION yasna_notify_story_mentions() RETURNS trigger AS $
+    DECLARE mention_username TEXT; mentioned_id TEXT;
+    BEGIN
+      FOR mention_username IN
+        SELECT DISTINCT lower((match)[1])
+        FROM regexp_matches(COALESCE(NEW.text,''), '@([a-zA-Z0-9_]{3,24})', 'g') AS matches(match)
+      LOOP
+        SELECT id INTO mentioned_id FROM users WHERE username=mention_username AND is_active=true;
+        IF mentioned_id IS NOT NULL AND mentioned_id<>NEW.user_id THEN
+          INSERT INTO notifications(id,user_id,actor_id,kind,target_id)
+          VALUES(gen_random_uuid()::text,mentioned_id,NEW.user_id,'mention_story',NEW.id);
+        END IF;
+        mentioned_id := NULL;
+      END LOOP;
+      RETURN NEW;
+    END;
+    $ LANGUAGE plpgsql;
+    DROP TRIGGER IF EXISTS yasna_stories_mentions_notify ON stories;
+    CREATE TRIGGER yasna_stories_mentions_notify AFTER INSERT ON stories FOR EACH ROW EXECUTE FUNCTION yasna_notify_story_mentions();
+
     CREATE OR REPLACE FUNCTION yasna_sync_post_hashtags() RETURNS trigger AS $$
     BEGIN
       DELETE FROM post_hashtags WHERE post_id=NEW.id;
@@ -472,6 +494,31 @@ export async function installSocialFeatures(app, pool, requireUser) {
         ORDER BY p.created_at DESC LIMIT 50
       `,[tag,viewer]);
       res.json({hashtag:tag,posts:rows,posts_count:rows.length});
+    } catch(e) { next(e); }
+  });
+
+
+  app.post("/api/posts/:id/views", requireUser, async (req,res,next) => {
+    try {
+      if(!validOrigin(req)) return fail(res,403,"درخواست نامعتبر است.");
+      const {rows}=await pool.query(`
+        SELECT p.user_id FROM posts p
+        JOIN users u ON u.id=p.user_id JOIN profiles pr ON pr.user_id=u.id
+        WHERE p.id=$1 AND p.status='published' AND u.is_active=true
+          AND (p.user_id=$2 OR (p.visibility='public' AND pr.is_private=false)
+            OR (p.visibility IN ('public','followers') AND EXISTS(
+              SELECT 1 FROM follows f WHERE f.follower_id=$2 AND f.followed_id=p.user_id AND f.status='accepted'
+            )))
+          AND NOT EXISTS(SELECT 1 FROM blocks b WHERE (b.blocker_id=$2 AND b.blocked_id=p.user_id) OR (b.blocker_id=p.user_id AND b.blocked_id=$2))
+      `,[req.params.id,req.user.id]);
+      if(!rows.length) return fail(res,404,"پست پیدا نشد.");
+      let counted=false;
+      if(rows[0].user_id!==req.user.id){
+        const inserted=await pool.query("INSERT INTO post_views(post_id,user_id) VALUES($1,$2) ON CONFLICT DO NOTHING RETURNING post_id",[req.params.id,req.user.id]);
+        counted=inserted.rowCount>0;
+      }
+      const total=await pool.query("SELECT count(*)::int total FROM post_views WHERE post_id=$1",[req.params.id]);
+      res.json({ok:true,counted,views:total.rows[0].total});
     } catch(e) { next(e); }
   });
 
