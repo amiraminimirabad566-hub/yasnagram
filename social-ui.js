@@ -3,7 +3,7 @@
   const $ = (s, root=document) => root.querySelector(s);
   const el = (tag, cls, text) => { const n=document.createElement(tag); if(cls)n.className=cls; if(text!==undefined)n.textContent=text; return n; };
   function appendExploreTokens(target,value){
- const source=String(value||""),pattern=/(#[\\p{L}\\p{N}_]{2,40}|@[a-zA-Z0-9_]{3,24})/gu;
+ const source=String(value||""),pattern=/(#[\p{L}\p{N}_]{2,40}|@[a-zA-Z0-9_]{3,24})/gu;
  let cursor=0,match;
  while((match=pattern.exec(source))){
   if(match.index>cursor)target.append(document.createTextNode(source.slice(cursor,match.index)));
