@@ -265,7 +265,7 @@ $("#storyInput")?.addEventListener("input",e=>{storyCaption.textContent=e.target
 document.querySelectorAll("[data-story-tool]").forEach(button=>button.addEventListener("click",()=>{
  const tool=button.dataset.storyTool;
  if(tool==="music"){$("#storyMusicInput")?.click();}
- if(tool==="text"){$("#storyOverlayInput").focus();toast("متن را در کادر متن بنویس.");}
+ if(tool==="text"){const input=$("#storyOverlayInput"),value=prompt("متن روی استوری را بنویس:",input.value||"");if(value!==null){input.value=value.slice(0,160);storyOverlay.textContent=input.value;}}
  if(tool==="sticker"){storyOverlay.textContent+=(storyStickers[storyStickerIndex++%storyStickers.length]);$("#storyOverlayInput").value=storyOverlay.textContent;}
  if(tool==="filter"){storyFilterIndex=(storyFilterIndex+1)%storyFilters.length;storyPreview.style.filter=storyFilters[storyFilterIndex];}
  if(tool==="draw"){if(!storyCanvas.width){toast("برای نقاشی ابتدا یک عکس انتخاب کن.");return;}storyCanvas.hidden=false;storyDrawing=!storyDrawing;button.classList.toggle("active",storyDrawing);storyCanvas.style.pointerEvents=storyDrawing?"auto":"none";storyCanvas.style.touchAction=storyDrawing?"none":"auto";toast(storyDrawing?"حالت نقاشی روشن شد؛ روی عکس بکش.":"حالت نقاشی خاموش شد.");}
