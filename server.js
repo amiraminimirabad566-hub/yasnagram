@@ -353,19 +353,21 @@ app.get("/api/posts/:id/media",async(req,res,next)=>{try{
  }catch(e){next(e)}});
 app.post("/api/posts/:id/likes",requireUser,async(req,res,next)=>{try{if(!originOk(req))return jsonError(res,403,"درخواست نامعتبر است.");if(!await canViewPost(req.params.id,req.user.id))return jsonError(res,404,"پست پیدا نشد.");const exists=await pool.query("SELECT user_id FROM posts WHERE id=$1 AND status='published'",[req.params.id]);if(!exists.rowCount)return jsonError(res,404,"پست پیدا نشد.");const inserted=await pool.query("INSERT INTO likes(post_id,user_id) VALUES($1,$2) ON CONFLICT DO NOTHING RETURNING post_id",[req.params.id,req.user.id]);if(inserted.rowCount&&exists.rows[0].user_id!==req.user.id)await pool.query("INSERT INTO notifications(id,user_id,actor_id,kind,target_id) VALUES($1,$2,$3,'like',$4)",[crypto.randomUUID(),exists.rows[0].user_id,req.user.id,req.params.id]);const {rows}=await pool.query("SELECT count(*)::int total FROM likes WHERE post_id=$1",[req.params.id]);res.json({ok:true,liked:true,likes:rows[0].total})}catch(e){next(e)}});
 app.delete("/api/posts/:id/likes",requireUser,async(req,res,next)=>{try{if(!originOk(req))return jsonError(res,403,"درخواست نامعتبر است.");if(!await canViewPost(req.params.id,req.user.id))return jsonError(res,404,"پست پیدا نشد.");await pool.query("DELETE FROM likes WHERE post_id=$1 AND user_id=$2",[req.params.id,req.user.id]);const {rows}=await pool.query("SELECT count(*)::int total FROM likes WHERE post_id=$1",[req.params.id]);res.json({ok:true,liked:false,likes:rows[0].total})}catch(e){next(e)}});
-app.put("/api/posts/:id/pin",requireUser,async(req,res,next)=>{try{
+app.put("/api/posts/:id/pin",requireUser,async(req,res,next)=>{const client=await pool.connect();try{
  if(!originOk(req))return jsonError(res,403,"درخواست نامعتبر است.");
  if(typeof req.body.pinned!=="boolean")return jsonError(res,400,"وضعیت سنجاق معتبر نیست.");
- const {rows}=await pool.query("SELECT id,user_id,status FROM posts WHERE id=$1",[req.params.id]);
- if(!rows.length||rows[0].status!=="published")return jsonError(res,404,"پست پیدا نشد.");
- if(rows[0].user_id!==req.user.id)return jsonError(res,403,"فقط صاحب پست می‌تواند آن را سنجاق کند.");
+ await client.query("BEGIN");
+ const post=await client.query("SELECT id,user_id,status FROM posts WHERE id=$1 FOR UPDATE",[req.params.id]);
+ if(!post.rowCount||post.rows[0].status!=="published"){await client.query("ROLLBACK");return jsonError(res,404,"پست پیدا نشد.");}
+ if(post.rows[0].user_id!==req.user.id){await client.query("ROLLBACK");return jsonError(res,403,"فقط صاحب پست می‌تواند آن را سنجاق کند.");}
+ await client.query("SELECT id FROM users WHERE id=$1 FOR UPDATE",[req.user.id]);
  if(req.body.pinned){
-  const count=await pool.query("SELECT count(*)::int total FROM posts WHERE user_id=$1 AND pinned_at IS NOT NULL AND status='published'",[req.user.id]);
-  if(count.rows[0].total>=3)return jsonError(res,409,"حداکثر ۳ پست را می‌توانی در پروفایل سنجاق کنی.");
-  await pool.query("UPDATE posts SET pinned_at=now(),updated_at=now() WHERE id=$1",[req.params.id]);
- }else await pool.query("UPDATE posts SET pinned_at=NULL,updated_at=now() WHERE id=$1",[req.params.id]);
- res.json({ok:true,pinned:req.body.pinned});
-}catch(e){next(e)}});
+  const count=await client.query("SELECT count(*)::int total FROM posts WHERE user_id=$1 AND pinned_at IS NOT NULL AND status='published'",[req.user.id]);
+  if(count.rows[0].total>=3){await client.query("ROLLBACK");return jsonError(res,409,"حداکثر ۳ پست را می‌توانی در پروفایل سنجاق کنی.");}
+  await client.query("UPDATE posts SET pinned_at=now(),updated_at=now() WHERE id=$1",[req.params.id]);
+ }else await client.query("UPDATE posts SET pinned_at=NULL,updated_at=now() WHERE id=$1",[req.params.id]);
+ await client.query("COMMIT");res.json({ok:true,pinned:req.body.pinned});
+}catch(e){await client.query("ROLLBACK").catch(()=>{});next(e)}finally{client.release()}});
 app.patch("/api/posts/:id",requireUser,async(req,res,next)=>{try{
  if(!originOk(req))return jsonError(res,403,"درخواست نامعتبر است.");
  const body=String(req.body.body||"").trim();if(!validText(body,1200))return jsonError(res,400,"متن پست باید بین ۱ تا ۱۲۰۰ نویسه باشد.");
