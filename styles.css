@@ -2117,3 +2117,11 @@ body {
 .content-mention{color:#6554c0}
 .content-token:hover{text-decoration:underline;text-underline-offset:3px}
 .content-token:focus-visible{outline:2px solid currentColor;outline-offset:2px;border-radius:4px}
+
+
+.story-viewers-button{width:100%;margin-top:12px}
+.story-viewers-list{display:grid;gap:8px;max-height:220px;overflow:auto;margin-top:10px}
+.story-viewer-person{display:flex;align-items:center;gap:8px;padding:9px 11px;border:1px solid var(--line);border-radius:12px;background:var(--surface);text-align:right}
+.story-viewer-person strong{font-size:12px}
+.story-viewer-person small{color:var(--muted);font-size:10px;direction:ltr;margin-right:auto}
+.story-viewer-reaction{font-size:16px}
