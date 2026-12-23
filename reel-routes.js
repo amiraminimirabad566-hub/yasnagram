@@ -22,6 +22,13 @@ export async function installReelFeatures(app, pool, requireUser) {
       created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
       PRIMARY KEY(reel_id,user_id)
     );
+    CREATE TABLE IF NOT EXISTS reel_reposts (
+      reel_id TEXT NOT NULL REFERENCES reels(id) ON DELETE CASCADE,
+      user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+      PRIMARY KEY(reel_id,user_id)
+    );
+    CREATE INDEX IF NOT EXISTS reel_reposts_user_idx ON reel_reposts(user_id,created_at DESC);
     CREATE TABLE IF NOT EXISTS reel_views (
       reel_id TEXT NOT NULL REFERENCES reels(id) ON DELETE CASCADE,
       user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
@@ -116,27 +123,68 @@ export async function installReelFeatures(app, pool, requireUser) {
     try {
       const me=await getViewer(req,pool);
       const {rows}=await pool.query(`
+        WITH feed_items AS (
+          SELECT r.id AS reel_id, NULL::text AS reposted_by, r.created_at AS item_created_at
+          FROM reels r
+          UNION ALL
+          SELECT rr.reel_id, rr.user_id AS reposted_by, rr.created_at AS item_created_at
+          FROM reel_reposts rr
+          JOIN users repost_user ON repost_user.id=rr.user_id AND repost_user.is_active=true
+          WHERE $1::text IS NOT NULL AND (
+            rr.user_id=$1 OR EXISTS(
+              SELECT 1 FROM follows rf WHERE rf.follower_id=$1 AND rf.followed_id=rr.user_id AND rf.status='accepted'
+            )
+          )
+        )
         SELECT r.id,r.user_id,r.caption,r.mime_type,r.created_at,u.username,p.display_name,p.avatar_url,
+          fi.reposted_by,repost_user.username AS reposted_by_username,fi.item_created_at,
           (SELECT count(*)::int FROM reel_views v WHERE v.reel_id=r.id) views_count,
           (SELECT count(*)::int FROM reel_likes l WHERE l.reel_id=r.id) likes_count,
           (SELECT count(*)::int FROM reel_comments c WHERE c.reel_id=r.id AND c.status='published') comments_count,
+          (SELECT count(*)::int FROM reel_reposts x WHERE x.reel_id=r.id) reposts_count,
           EXISTS(SELECT 1 FROM reel_likes l WHERE l.reel_id=r.id AND l.user_id=$1) liked,
           EXISTS(SELECT 1 FROM reel_saves s WHERE s.reel_id=r.id AND s.user_id=$1) saved,
+          EXISTS(SELECT 1 FROM reel_reposts x WHERE x.reel_id=r.id AND x.user_id=$1) reposted,
           COALESCE((SELECT f.status FROM follows f WHERE f.follower_id=$1 AND f.followed_id=r.user_id),'none') follow_status
-        FROM reels r JOIN users u ON u.id=r.user_id JOIN profiles p ON p.user_id=u.id
+        FROM feed_items fi
+        JOIN reels r ON r.id=fi.reel_id
+        JOIN users u ON u.id=r.user_id
+        JOIN profiles p ON p.user_id=u.id
+        LEFT JOIN users repost_user ON repost_user.id=fi.reposted_by
         WHERE r.status='published' AND u.is_active=true
           AND (p.is_private=false OR r.user_id=$1 OR EXISTS(
             SELECT 1 FROM follows f WHERE f.follower_id=$1 AND f.followed_id=r.user_id AND f.status='accepted'
           ))
           AND NOT EXISTS(
-            SELECT 1 FROM blocks b WHERE
+            SELECT 1 FROM blocks b WHERE $1::text IS NOT NULL AND (
               (b.blocker_id=$1 AND b.blocked_id=r.user_id) OR
-              (b.blocker_id=r.user_id AND b.blocked_id=$1)
+              (b.blocker_id=r.user_id AND b.blocked_id=$1) OR
+              (fi.reposted_by IS NOT NULL AND ((b.blocker_id=$1 AND b.blocked_id=fi.reposted_by) OR (b.blocker_id=fi.reposted_by AND b.blocked_id=$1)))
+            )
           )
-          AND ($2::boolean=false OR EXISTS(SELECT 1 FROM follows ff WHERE ff.follower_id=$1 AND ff.followed_id=r.user_id AND ff.status='accepted'))
-        ORDER BY r.created_at DESC LIMIT 50
+          AND ($2::boolean=false OR EXISTS(SELECT 1 FROM follows ff WHERE ff.follower_id=$1 AND ff.followed_id=r.user_id AND ff.status='accepted') OR (fi.reposted_by IS NOT NULL AND EXISTS(SELECT 1 FROM follows fr WHERE fr.follower_id=$1 AND fr.followed_id=fi.reposted_by AND fr.status='accepted')))
+        ORDER BY fi.item_created_at DESC LIMIT 50
       `,[me?.id||null,req.query.following==="1"]);
       res.json({reels:rows});
+    } catch(e) { next(e); }
+  });
+
+  app.post("/api/reels/:id/reposts", requireUser, async(req,res,next) => {
+    try {
+      if(!sameOrigin(req)) return res.status(403).json({error:"درخواست نامعتبر است."});
+      if(!await canViewReel(req,req.params.id)) return res.status(404).json({error:"ریلز پیدا نشد."});
+      const result=await pool.query("INSERT INTO reel_reposts(reel_id,user_id) VALUES($1,$2) ON CONFLICT DO NOTHING RETURNING reel_id",[req.params.id,req.user.id]);
+      const count=await pool.query("SELECT count(*)::int total FROM reel_reposts WHERE reel_id=$1",[req.params.id]);
+      res.json({ok:true,reposted:true,created:result.rowCount>0,reposts:count.rows[0].total});
+    } catch(e) { next(e); }
+  });
+  app.delete("/api/reels/:id/reposts", requireUser, async(req,res,next) => {
+    try {
+      if(!sameOrigin(req)) return res.status(403).json({error:"درخواست نامعتبر است."});
+      if(!await canViewReel(req,req.params.id)) return res.status(404).json({error:"ریلز پیدا نشد."});
+      await pool.query("DELETE FROM reel_reposts WHERE reel_id=$1 AND user_id=$2",[req.params.id,req.user.id]);
+      const count=await pool.query("SELECT count(*)::int total FROM reel_reposts WHERE reel_id=$1",[req.params.id]);
+      res.json({ok:true,reposted:false,reposts:count.rows[0].total});
     } catch(e) { next(e); }
   });
 
