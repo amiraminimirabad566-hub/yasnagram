@@ -2223,3 +2223,6 @@ body {
 .message-empty{padding:24px 12px;text-align:center;font-size:12px}
 .message-actions{opacity:.82}.message-bubble:hover .message-actions{opacity:1}
 @media(max-width:760px){.message-layout{grid-template-columns:1fr;min-height:0}.message-threads{order:2}.message-thread{order:1;min-height:420px}.message-list{max-height:48vh;min-height:240px}.message-thread-list{max-height:210px}.message-bubble{max-width:92%}}
+
+/* Respect collapsed preview and reply controls */
+.message-reply-banner[hidden],.message-image-preview[hidden]{display:none!important}
