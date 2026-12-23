@@ -21,8 +21,9 @@
   const search=el("input","social-search");search.placeholder="جست‌وجوی نام کاربری یا موضوع...";
   const topicBar=el("div","explore-topic-bar");
   const people=el("div","social-results");
+  const trendingTags=el("div","explore-topic-bar");
   const popular=el("button","outline-button full","نمایش تازه‌ترین پست‌ها");
-  explore.append(search,topicBar,people,popular);
+  explore.append(search,topicBar,trendingTags,people,popular);
   const topics=["همه","آموزش","فناوری","هنر","ورزش","کتاب","سفر","سرگرمی"];
   topics.forEach(topic=>{const chip=el("button","explore-topic-chip",topic);chip.type="button";chip.addEventListener("click",()=>{search.value=topic==="همه"?"":topic;topicBar.querySelectorAll("button").forEach(x=>x.classList.toggle("active",x===chip));if(search.value)loadExplore(search.value);else loadTrending("popular");});topicBar.append(chip);});
   topicBar.querySelector('button')?.classList.add("active");
@@ -50,8 +51,10 @@
   async function loadTrending(sort="popular"){
     people.replaceChildren(el("p","muted","در حال پیدا کردن نوشته‌های عمومی..."));
     try{
-      const data=await request("/api/explore?sort="+encodeURIComponent(sort));
+      const [data,tags]=await Promise.all([request("/api/explore?sort="+encodeURIComponent(sort)),request("/api/hashtags/trending")]);
       people.replaceChildren();
+      trendingTags.replaceChildren();
+      (tags.hashtags||[]).forEach(item=>{const chip=el("button","explore-topic-chip","#"+item.tag+" · "+item.posts_count);chip.type="button";chip.addEventListener("click",()=>{search.value="#"+item.tag;loadExplore(search.value);});trendingTags.append(chip);});
       renderExplorePosts(data.posts||[],sort==="popular"?"محبوب در یسناگرام":"تازه‌های یسناگرام");
     }catch(e){people.replaceChildren(el("p","muted",e.message));}
   }
@@ -59,6 +62,13 @@
     people.replaceChildren();
     if(!q){await loadTrending("popular");return;}
     try{
+      if(q.trim().startsWith("#")){
+        const tag=q.trim().slice(1).replace(/[^\\p{L}\\p{N}_]/gu,"");
+        if(!tag){people.append(el("p","muted","نام هشتگ معتبر نیست."));return;}
+        const tagged=await request("/api/hashtags/"+encodeURIComponent(tag));
+        renderExplorePosts(tagged.posts||[],"نوشته‌های #"+tag);
+        return;
+      }
       const data=await request("/api/search?q="+encodeURIComponent(q));
       const users=data.users||[],posts=data.posts||[];
       if(!users.length&&!posts.length){people.append(el("p","muted","نتیجه‌ای برای این جست‌وجو پیدا نشد."));return;}
@@ -137,7 +147,7 @@
       const unread=(data.notifications||[]).filter(n=>!n.read_at).length;
       document.querySelectorAll('[data-open-social="notifications"]').forEach(b=>{b.dataset.unread=String(unread);b.setAttribute("aria-label",unread?"اعلان‌ها، "+unread+" خوانده‌نشده":"اعلان‌ها");});
       if(!data.notifications?.length){notificationList.append(el("p","muted","اعلان تازه‌ای نداری."));return;}
-      const labels={message:"پیام جدید برایت فرستاده شد",follow_request:"درخواست دنبال‌کردن جدید",follow:"یک نفر تو را دنبال کرد",follow_accepted:"درخواست دنبال‌کردنت پذیرفته شد",like:"پستت پسندیده شد",comment:"برای پستت دیدگاه ثبت شد",story_reaction:"به استوری‌ات واکنش نشان داده شد"};
+      const labels={message:"پیام جدید برایت فرستاده شد",follow_request:"درخواست دنبال‌کردن جدید",follow:"یک نفر تو را دنبال کرد",follow_accepted:"درخواست دنبال‌کردنت پذیرفته شد",like:"پستت پسندیده شد",comment:"برای پستت دیدگاه ثبت شد",story_reaction:"به استوری‌ات واکنش نشان داده شد",mention_post:"در یک پست از تو نام برده شد",mention_comment:"در یک دیدگاه از تو نام برده شد"};
       data.notifications.forEach(n=>{
         const item=el("article","social-result notification-item"+(n.read_at?"":" unread"));
         const info=el("button","notification-open",(n.display_name||n.username||"کاربر یسناگرام")+" · "+(labels[n.kind]||"فعالیت جدید"));info.type="button";
