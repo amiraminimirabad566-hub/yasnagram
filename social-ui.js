@@ -197,26 +197,49 @@
   });
   async function loadNotifications(){
     notificationList.replaceChildren();
-    try{
-      const data=await request("/api/notifications");
-      const unread=(data.notifications||[]).filter(n=>!n.read_at).length;
-      document.querySelectorAll('[data-open-social="notifications"]').forEach(b=>{b.dataset.unread=String(unread);b.setAttribute("aria-label",unread?"اعلان‌ها، "+unread+" خوانده‌نشده":"اعلان‌ها");});
-      if(!data.notifications?.length){notificationList.append(el("p","muted","اعلان تازه‌ای نداری."));return;}
-      const labels={message:"پیام جدید برایت فرستاده شد",follow_request:"درخواست دنبال‌کردن جدید",follow:"یک نفر تو را دنبال کرد",follow_accepted:"درخواست دنبال‌کردنت پذیرفته شد",like:"پستت پسندیده شد",comment:"برای پستت دیدگاه ثبت شد",story_reaction:"به استوری‌ات واکنش نشان داده شد",mention_post:"در یک پست از تو نام برده شد",mention_comment:"در یک دیدگاه از تو نام برده شد",mention_story:"در یک استوری از تو نام برده شد"};
-      data.notifications.forEach(n=>{
+    const toolbar=el("div","notification-toolbar");
+    const filters=el("div","notification-filters");
+    let activeFilter="all",currentNotifications=[];
+    const allButton=el("button","notification-filter active","همه");
+    const unreadButton=el("button","notification-filter","خوانده‌نشده");
+    allButton.type=unreadButton.type="button";
+    filters.append(allButton,unreadButton);
+    const markAll=el("button","outline-button","خواندن همه");
+    const clearRead=el("button","outline-button","پاک‌کردن خوانده‌شده‌ها");
+    markAll.type=clearRead.type="button";
+    toolbar.append(filters,markAll,clearRead);
+    notificationList.append(toolbar);
+    const list=el("div","notification-list");
+    notificationList.append(list);
+    const labels={message:"پیام جدید برایت فرستاده شد",follow_request:"درخواست دنبال‌کردن جدید",follow:"یک نفر تو را دنبال کرد",follow_accepted:"درخواست دنبال‌کردنت پذیرفته شد",like:"پستت پسندیده شد",comment:"برای پستت دیدگاه ثبت شد",story_reaction:"به استوری‌ات واکنش نشان داده شد",mention_post:"در یک پست از تو نام برده شد",mention_comment:"در یک دیدگاه از تو نام برده شد",mention_story:"در یک استوری از تو نام برده شد"};
+    const updateBadge=()=>{const unread=currentNotifications.filter(n=>!n.read_at).length;document.querySelectorAll('[data-open-social="notifications"]').forEach(b=>{b.dataset.unread=String(unread);b.setAttribute("aria-label",unread?"اعلان‌ها، "+unread+" خوانده‌نشده":"اعلان‌ها");});markAll.disabled=!unread;clearRead.disabled=!currentNotifications.some(n=>n.read_at);};
+    const render=()=>{
+      list.replaceChildren();
+      const shown=activeFilter==="unread"?currentNotifications.filter(n=>!n.read_at):currentNotifications;
+      if(!shown.length){list.append(el("p","muted",activeFilter==="unread"?"اعلان خوانده‌نشده‌ای نداری.":"اعلانی برای نمایش وجود ندارد."));return;}
+      shown.forEach(n=>{
         const item=el("article","social-result notification-item"+(n.read_at?"":" unread"));
         const info=el("button","notification-open",(n.display_name||n.username||"کاربر یسناگرام")+" · "+(labels[n.kind]||"فعالیت جدید"));info.type="button";
         const meta=el("small","notification-time",new Date(n.created_at).toLocaleString("fa-IR",{dateStyle:"medium",timeStyle:"short"}));
-        const actions=el("div","social-result-actions"),read=el("button","outline-button",n.read_at?"خوانده‌شده":"خواندم");read.type="button";read.disabled=!!n.read_at;
-        const markRead=async()=>{if(n.read_at)return;await request("/api/notifications/"+encodeURIComponent(n.id)+"/read",{method:"PUT",body:"{}"});n.read_at=new Date().toISOString();item.classList.remove("unread");read.textContent="خوانده‌شده";read.disabled=true;const remaining=(data.notifications||[]).filter(x=>!x.read_at).length;document.querySelectorAll('[data-open-social="notifications"]').forEach(b=>{b.dataset.unread=String(remaining);b.setAttribute("aria-label",remaining?"اعلان‌ها، "+remaining+" خوانده‌نشده":"اعلان‌ها");});};
+        const actions=el("div","social-result-actions");
+        const read=el("button","outline-button",n.read_at?"خوانده‌شده":"خواندم");read.type="button";read.disabled=!!n.read_at;
+        const remove=el("button","outline-button notification-delete","حذف");remove.type="button";
+        const markRead=async()=>{if(n.read_at)return;await request("/api/notifications/"+encodeURIComponent(n.id)+"/read",{method:"PUT",body:"{}"});n.read_at=new Date().toISOString();item.classList.remove("unread");read.textContent="خوانده‌شده";read.disabled=true;updateBadge();};
         read.onclick=async()=>{try{await markRead();}catch(e){toast(e.message);}};
         info.onclick=async()=>{try{await markRead();}catch(e){toast(e.message);return;}if(n.kind==="message"){notifications.close();openDialog("messagesDialog");await loadConversations();}else if(n.actor_id){notifications.close();loadPublicProfile(n.actor_id);}};
-        actions.append(read);item.append(info,meta,actions);notificationList.append(item);
+        remove.onclick=async()=>{remove.disabled=true;try{await request("/api/notifications/"+encodeURIComponent(n.id),{method:"DELETE"});currentNotifications=currentNotifications.filter(x=>x.id!==n.id);updateBadge();render();}catch(e){remove.disabled=false;toast(e.message);}};
+        actions.append(read,remove);item.append(info,meta,actions);list.append(item);
       });
-      const markAll=el("button","outline-button full","خواندن همه اعلان‌ها");markAll.type="button";markAll.disabled=!unread;
-      markAll.onclick=async()=>{markAll.disabled=true;try{await request("/api/notifications/read",{method:"PUT",body:"{}"});notificationList.querySelectorAll(".notification-item").forEach(item=>{item.classList.remove("unread");const read=item.querySelector(".social-result-actions button");if(read){read.textContent="خوانده‌شده";read.disabled=true;}});document.querySelectorAll('[data-open-social="notifications"]').forEach(b=>{b.dataset.unread="0";b.setAttribute("aria-label","اعلان‌ها");});}catch(e){markAll.disabled=false;toast(e.message);}};
-      notificationList.prepend(markAll);
-    }catch(e){notificationList.append(el("p","muted",e.message));}
+    };
+    allButton.onclick=()=>{activeFilter="all";allButton.classList.add("active");unreadButton.classList.remove("active");render();};
+    unreadButton.onclick=()=>{activeFilter="unread";unreadButton.classList.add("active");allButton.classList.remove("active");render();};
+    markAll.onclick=async()=>{markAll.disabled=true;try{await request("/api/notifications/read",{method:"PUT",body:"{}"});currentNotifications.forEach(n=>{if(!n.read_at)n.read_at=new Date().toISOString();});updateBadge();render();}catch(e){toast(e.message);updateBadge();}};
+    clearRead.onclick=async()=>{if(!confirm("همه اعلان‌های خوانده‌شده پاک شوند؟"))return;clearRead.disabled=true;try{await request("/api/notifications/read",{method:"DELETE"});currentNotifications=currentNotifications.filter(n=>!n.read_at);updateBadge();render();toast("اعلان‌های خوانده‌شده پاک شدند.");}catch(e){toast(e.message);updateBadge();}};
+    try{
+      const data=await request("/api/notifications");
+      currentNotifications=data.notifications||[];
+      updateBadge();render();
+    }catch(e){list.append(el("p","muted",e.message));}
   }
   async function loadRequests(){
     requestList.replaceChildren();
