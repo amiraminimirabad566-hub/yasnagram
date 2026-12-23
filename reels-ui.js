@@ -41,7 +41,7 @@
 
   const dialog=el("dialog","reels-dialog");
   dialog.innerHTML = `
-    <header class="reels-head"><h2>🎬 ریلز یسناگرام</h2><div class="reels-head-actions"><button type="button" class="outline-button" id="reelUploadOpen">＋ ساخت ریلز</button><button type="button" class="close-button" id="reelClose" aria-label="بستن">×</button></div></header>
+    <header class="reels-head"><div class="reels-top-tabs"><button type="button" class="reels-tab active" id="reelsForYou">ریلز</button><button type="button" class="reels-tab" id="reelsFollowing">دنبال‌شده‌ها</button></div><div class="reels-head-actions"><button type="button" class="reels-top-icon" id="reelSettings" aria-label="تنظیمات ریلز">☷</button><button type="button" class="outline-button" id="reelUploadOpen">＋</button><button type="button" class="close-button" id="reelClose" aria-label="بستن">×</button></div></header>
     <section class="reel-upload" id="reelUpload" hidden>
       <strong>انتشار ریلز جدید</strong>
       <input id="reelFile" type="file" accept="video/mp4,video/webm">
@@ -59,7 +59,7 @@
   const mobile=$(".mobile-footer");
   if(mobile){const existing=mobile.querySelector("[data-reels-open], [data-open-social=\"reels\"]");if(existing){existing.classList.add("reel-nav-button");existing.addEventListener("click",openReels);}else{const b=el("button","reel-nav-button","▶ ریلز");b.type="button";b.addEventListener("click",openReels);mobile.prepend(b);}}
 
-  let isAdmin=false, signedIn=false, feed=[];
+  let isAdmin=false, signedIn=false, feed=[], followingOnly=false;
   const viewedReels=new Set();
   async function json(url,options={}) {
     const res=await fetch(url,{credentials:"same-origin",...options});
@@ -75,6 +75,9 @@
     $("#reelUpload").hidden=true;$("#reelAdmin").hidden=true;
     await checkUser();await loadFeed();
   }
+  $("#reelsForYou").addEventListener("click",async()=>{followingOnly=false;$("#reelsForYou").classList.add("active");$("#reelsFollowing").classList.remove("active");await loadFeed();});
+  $("#reelsFollowing").addEventListener("click",async()=>{if(!signedIn){toast("برای دیدن ریلزهای دنبال‌شده‌ها وارد حساب شو.");return;}followingOnly=true;$("#reelsFollowing").classList.add("active");$("#reelsForYou").classList.remove("active");await loadFeed();});
+  $("#reelSettings").addEventListener("click",()=>toast("تنظیمات نمایش ریلز به‌زودی اضافه می‌شود."));
   $("#reelClose").addEventListener("click",()=>{dialog.close();nav?.querySelector(".reel-nav-button")?.classList.remove("active");nav?.querySelector('[data-filter="all"]')?.classList.add("active");});
   dialog.addEventListener("click",e=>{if(e.target===dialog){dialog.close();}});
   $("#reelUploadOpen").addEventListener("click",()=>{
@@ -85,29 +88,29 @@
   async function loadFeed(){
     const root=$("#reelFeed");root.replaceChildren();
     try{
-      const data=await json("/api/reels");feed=data.reels||[];
+      const data=await json("/api/reels"+(followingOnly?"?following=1":""));feed=data.reels||[];
       if(!feed.length){const empty=el("div","reel-empty","هنوز ریلزی منتشر نشده است. اولین ریلز را ارسال کن!");root.append(empty);return;}
       feed.forEach(reel=>{
         const card=el("article","reel-card"),video=el("video");
         card.dataset.reelId=String(reel.id);
         video.src="/api/reels/"+encodeURIComponent(reel.id)+"/video";video.controls=false;video.playsInline=true;video.setAttribute("aria-label","ویدئوی ریلز");video.loop=true;video.muted=true;video.preload="metadata";video.addEventListener("click",()=>{if(video.paused)video.play().catch(()=>{});else video.pause();});
         const overlay=el("div","reel-overlay"),info=el("div","reel-info");
-        info.append(el("strong","", "@"+reel.username+" · "+(reel.display_name||reel.username)));
+        const creatorLine=el("div","reel-creator-line"),creatorName=el("strong","", "@"+reel.username),follow=el("button","reel-follow-button","دنبال‌کردن");creatorLine.append(creatorName,follow);info.append(creatorLine);follow.addEventListener("click",()=>toast("برای دنبال‌کردن سازنده، صفحهٔ کاربری او را باز کن."));
         if(reel.avatar_url){const avatar=el("img","reel-avatar");avatar.src=reel.avatar_url;avatar.alt="";avatar.loading="lazy";info.prepend(avatar);}
         if(reel.caption)info.append(el("p","",reel.caption));
-        const actions=el("div","reel-actions"),like=el("button","", (reel.liked?"♥ ":"♡ ")+reel.likes_count+" پسند");
+        const actions=el("div","reel-actions"),like=el("button","reel-action-button reel-like-action",""),likeIcon=el("span","reel-action-icon",reel.liked?"♥":"♡"),likeCount=el("small","reel-action-count",String(reel.likes_count||0));like.append(likeIcon,likeCount);
         if(reel.liked)like.classList.add("liked");
         like.addEventListener("click",async()=>{
           if(!signedIn){toast("برای پسندیدن وارد حساب شو.");return;}
-          try{const d=await json("/api/reels/"+reel.id+"/likes",{method:reel.liked?"DELETE":"POST"});reel.liked=d.liked;reel.likes_count=d.likes;like.textContent=(reel.liked?"♥ ":"♡ ")+d.likes+" پسند";like.classList.toggle("liked",reel.liked);}catch(e){toast(e.message);}
+          try{const d=await json("/api/reels/"+reel.id+"/likes",{method:reel.liked?"DELETE":"POST"});reel.liked=d.liked;reel.likes_count=d.likes;likeIcon.textContent=reel.liked?"♥":"♡";likeCount.textContent=String(d.likes);like.classList.toggle("liked",reel.liked);}catch(e){toast(e.message);}
         });
-        const comment=el("button","","◯ "+reel.comments_count+" دیدگاه");comment.addEventListener("click",()=>showComments(card,reel));
-        const save=el("button","",reel.saved?"🔖 ذخیره‌شده":"🔖 ذخیره");if(reel.saved)save.classList.add("saved");
-        save.addEventListener("click",async()=>{if(!signedIn){toast("برای ذخیره کردن وارد حساب شو.");return;}try{const d=await json("/api/reels/"+reel.id+"/saves",{method:reel.saved?"DELETE":"POST"});reel.saved=d.saved;save.textContent=reel.saved?"🔖 ذخیره‌شده":"🔖 ذخیره";save.classList.toggle("saved",reel.saved);}catch(e){toast(e.message);}});
+        const comment=el("button","reel-action-button",""),commentIcon=el("span","reel-action-icon","○"),commentCount=el("small","reel-action-count",String(reel.comments_count||0));comment.append(commentIcon,commentCount);comment.addEventListener("click",()=>showComments(card,reel));
+        const save=el("button","reel-action-button",""),saveIcon=el("span","reel-action-icon",reel.saved?"▣":"♧"),saveCount=el("small","reel-action-count","ذخیره");save.append(saveIcon,saveCount);if(reel.saved)save.classList.add("saved");
+        save.addEventListener("click",async()=>{if(!signedIn){toast("برای ذخیره کردن وارد حساب شو.");return;}try{const d=await json("/api/reels/"+reel.id+"/saves",{method:reel.saved?"DELETE":"POST"});reel.saved=d.saved;saveIcon.textContent=reel.saved?"▣":"♧";saveCount.textContent=reel.saved?"ذخیره‌شده":"ذخیره";save.classList.toggle("saved",reel.saved);}catch(e){toast(e.message);}});
         const viewCount=el("span","reel-view-count","◉ "+(reel.views_count||0)+" بازدید");
-        const sound=el("button","","🔇 صدا");sound.title="روشن یا خاموش کردن صدا";sound.addEventListener("click",()=>{video.muted=!video.muted;sound.textContent=video.muted?"🔇 صدا":"🔊 صدا";});
-        const share=el("button","","↗ اشتراک");share.addEventListener("click",async()=>{const shareUrl=location.origin+"/?reel="+encodeURIComponent(reel.id);try{if(navigator.share)await navigator.share({title:"ریلز یسناگرام",text:reel.caption||("ریلز از @"+reel.username),url:shareUrl});else if(navigator.clipboard?.writeText){await navigator.clipboard.writeText(shareUrl);toast("پیوند ریلز کپی شد.");}else{toast("اشتراک‌گذاری در این مرورگر پشتیبانی نمی‌شود.");}}catch(e){if(e.name!=="AbortError")toast("اشتراک‌گذاری انجام نشد.");}});
-        actions.append(like,comment,save,share,sound);overlay.append(info,actions,viewCount);card.append(video,overlay);root.append(card);
+        const sound=el("button","reel-sound-toggle","♪");sound.title="روشن یا خاموش کردن صدا";sound.addEventListener("click",()=>{video.muted=!video.muted;sound.textContent=video.muted?"♪":"♫";});
+        const share=el("button","reel-action-button",""),shareIcon=el("span","reel-action-icon","➤"),shareCount=el("small","reel-action-count","اشتراک");share.append(shareIcon,shareCount);share.addEventListener("click",async()=>{const shareUrl=location.origin+"/?reel="+encodeURIComponent(reel.id);try{if(navigator.share)await navigator.share({title:"ریلز یسناگرام",text:reel.caption||("ریلز از @"+reel.username),url:shareUrl});else if(navigator.clipboard?.writeText){await navigator.clipboard.writeText(shareUrl);toast("پیوند ریلز کپی شد.");}else{toast("اشتراک‌گذاری در این مرورگر پشتیبانی نمی‌شود.");}}catch(e){if(e.name!=="AbortError")toast("اشتراک‌گذاری انجام نشد.");}});
+        const remix=el("button","reel-action-button",""),remixIcon=el("span","reel-action-icon","⟳"),remixLabel=el("small","reel-action-count","بازنشر");remix.append(remixIcon,remixLabel);remix.addEventListener("click",()=>toast("قابلیت بازنشر ریلز در مرحلهٔ بعد اضافه می‌شود."));actions.append(like,comment,remix,share,save);overlay.append(info,actions);card.append(video,sound,overlay);root.append(card);
       });
       const observer=new IntersectionObserver(entries=>entries.forEach(entry=>{
         const v=$("video",entry.target);
