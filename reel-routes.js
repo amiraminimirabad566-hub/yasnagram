@@ -163,7 +163,7 @@ export async function installReelFeatures(app, pool, requireUser) {
               (fi.reposted_by IS NOT NULL AND ((b.blocker_id=$1 AND b.blocked_id=fi.reposted_by) OR (b.blocker_id=fi.reposted_by AND b.blocked_id=$1)))
             )
           )
-          AND ($2::boolean=false OR EXISTS(SELECT 1 FROM follows ff WHERE ff.follower_id=$1 AND ff.followed_id=r.user_id AND ff.status='accepted'))
+          AND ($2::boolean=false OR EXISTS(SELECT 1 FROM follows ff WHERE ff.follower_id=$1 AND ff.followed_id=r.user_id AND ff.status='accepted') OR (fi.reposted_by IS NOT NULL AND EXISTS(SELECT 1 FROM follows fr WHERE fr.follower_id=$1 AND fr.followed_id=fi.reposted_by AND fr.status='accepted')))
         ORDER BY fi.item_created_at DESC LIMIT 50
       `,[me?.id||null,req.query.following==="1"]);
       res.json({reels:rows});
