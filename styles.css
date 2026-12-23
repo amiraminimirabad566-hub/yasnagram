@@ -2433,3 +2433,10 @@ body {
  #messagesDialog .message-icon-rail{display:none}
  #messagesDialog .message-inbox-header{display:none}
 }
+
+@media(min-width:761px){
+ #messagesDialog .thread-avatar{grid-column:1;grid-row:1 / span 2;width:42px;height:42px;display:grid;place-items:center;border-radius:50%;background:var(--soft);font-size:15px;font-weight:800}
+ #messagesDialog .thread-choice-content{grid-column:2;grid-row:1 / span 2;display:grid;align-content:center;gap:4px;min-width:0}
+ #messagesDialog .thread-unread-count{grid-column:3;grid-row:1 / span 2;align-self:center;justify-self:end;min-width:18px;padding:3px 5px;border-radius:12px;background:var(--primary);color:white;text-align:center;font-size:9px}
+ #messagesDialog .message-threads>.outline-button.full{min-height:34px;font-size:11px}
+}
