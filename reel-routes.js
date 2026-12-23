@@ -39,9 +39,17 @@ export async function installReelFeatures(app, pool, requireUser) {
       id TEXT PRIMARY KEY,
       reel_id TEXT NOT NULL REFERENCES reels(id) ON DELETE CASCADE,
       user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      parent_comment_id TEXT REFERENCES reel_comments(id) ON DELETE CASCADE,
       body VARCHAR(500) NOT NULL,
       status VARCHAR(16) NOT NULL DEFAULT 'published',
       created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+    );
+    ALTER TABLE reel_comments ADD COLUMN IF NOT EXISTS parent_comment_id TEXT REFERENCES reel_comments(id) ON DELETE CASCADE;
+    CREATE TABLE IF NOT EXISTS reel_comment_likes (
+      comment_id TEXT NOT NULL REFERENCES reel_comments(id) ON DELETE CASCADE,
+      user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+      PRIMARY KEY(comment_id,user_id)
     );
   `);
 
@@ -219,7 +227,15 @@ export async function installReelFeatures(app, pool, requireUser) {
   app.get("/api/reels/:id/comments", async(req,res,next) => {
     try {
       if (!await canViewReel(req, req.params.id)) return res.status(404).json({error:"ریلز پیدا نشد."});
-      const {rows}=await pool.query("SELECT c.id,c.body,c.created_at,u.username,p.display_name FROM reel_comments c JOIN users u ON u.id=c.user_id JOIN profiles p ON p.user_id=u.id WHERE c.reel_id=$1 AND c.status='published' ORDER BY c.created_at ASC LIMIT 100",[req.params.id]);
+      const viewer=await getViewer(req,pool);
+      const {rows}=await pool.query(`
+        SELECT c.id,c.parent_comment_id,c.body,c.created_at,u.username,p.display_name,p.avatar_url,
+          (SELECT count(*)::int FROM reel_comment_likes l WHERE l.comment_id=c.id) likes_count,
+          EXISTS(SELECT 1 FROM reel_comment_likes l WHERE l.comment_id=c.id AND l.user_id=$2) liked
+        FROM reel_comments c JOIN users u ON u.id=c.user_id JOIN profiles p ON p.user_id=u.id
+        WHERE c.reel_id=$1 AND c.status='published'
+        ORDER BY c.created_at ASC LIMIT 150
+      `,[req.params.id,viewer?.id||null]);
       res.json({comments:rows});
     } catch(e) { next(e); }
   });
@@ -231,12 +247,32 @@ export async function installReelFeatures(app, pool, requireUser) {
       if(!body || body.length>500) return res.status(400).json({error:"دیدگاه باید حداکثر ۵۰۰ نویسه باشد."});
       const exists=await pool.query("SELECT id FROM reels WHERE id=$1 AND status='published'",[req.params.id]);
       if(!exists.rowCount) return res.status(404).json({error:"ریلز پیدا نشد."});
+      const parentCommentId=String(req.body?.parentCommentId||"").trim()||null;
+      if(parentCommentId){
+        const parent=await pool.query("SELECT id FROM reel_comments WHERE id=$1 AND reel_id=$2 AND status='published'",[parentCommentId,req.params.id]);
+        if(!parent.rowCount) return res.status(400).json({error:"دیدگاه موردنظر برای پاسخ پیدا نشد."});
+      }
       const id=crypto.randomUUID();
       const status = needsReview(body) ? "pending" : "published";
-      await pool.query("INSERT INTO reel_comments(id,reel_id,user_id,body,status) VALUES($1,$2,$3,$4,$5)",[id,req.params.id,req.user.id,body,status]);
+      await pool.query("INSERT INTO reel_comments(id,reel_id,user_id,parent_comment_id,body,status) VALUES($1,$2,$3,$4,$5,$6)",[id,req.params.id,req.user.id,parentCommentId,body,status]);
       res.status(201).json(status === "pending"
         ? {ok:true,status,message:"دیدگاه برای بررسی نگه داشته شد و فعلاً نمایش داده نمی‌شود."}
         : {ok:true,status});
+    } catch(e) { next(e); }
+  });
+
+  app.post("/api/reels/:id/comments/:commentId/like", requireUser, async(req,res,next) => {
+    try {
+      if(!sameOrigin(req)) return res.status(403).json({error:"درخواست نامعتبر است."});
+      if(!await canViewReel(req,req.params.id)) return res.status(404).json({error:"ریلز پیدا نشد."});
+      const found=await pool.query("SELECT id FROM reel_comments WHERE id=$1 AND reel_id=$2 AND status='published'",[req.params.commentId,req.params.id]);
+      if(!found.rowCount) return res.status(404).json({error:"دیدگاه پیدا نشد."});
+      const existing=await pool.query("SELECT 1 FROM reel_comment_likes WHERE comment_id=$1 AND user_id=$2",[req.params.commentId,req.user.id]);
+      let liked;
+      if(existing.rowCount){await pool.query("DELETE FROM reel_comment_likes WHERE comment_id=$1 AND user_id=$2",[req.params.commentId,req.user.id]);liked=false;}
+      else {await pool.query("INSERT INTO reel_comment_likes(comment_id,user_id) VALUES($1,$2) ON CONFLICT DO NOTHING",[req.params.commentId,req.user.id]);liked=true;}
+      const count=await pool.query("SELECT count(*)::int likes FROM reel_comment_likes WHERE comment_id=$1",[req.params.commentId]);
+      res.json({liked,likes:count.rows[0].likes});
     } catch(e) { next(e); }
   });
 
