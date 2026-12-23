@@ -131,21 +131,44 @@ export async function installReelFeatures(app, pool, requireUser) {
     try {
       const {rows}=await pool.query(`
         SELECT
+          (SELECT count(*)::int FROM posts WHERE user_id=$1 AND status='published') posts_count,
+          (SELECT count(*)::int FROM post_views v JOIN posts p ON p.id=v.post_id WHERE p.user_id=$1 AND p.status='published') post_views_count,
+          (SELECT count(*)::int FROM likes l JOIN posts p ON p.id=l.post_id WHERE p.user_id=$1 AND p.status='published') post_likes_count,
+          (SELECT count(*)::int FROM comments c JOIN posts p ON p.id=c.post_id WHERE p.user_id=$1 AND p.status='published' AND c.status='published') post_comments_count,
           (SELECT count(*)::int FROM reels WHERE user_id=$1 AND status='published') reels_count,
-          (SELECT count(*)::int FROM reel_views v JOIN reels r ON r.id=v.reel_id WHERE r.user_id=$1 AND r.status='published') views_count,
-          (SELECT count(*)::int FROM reel_likes l JOIN reels r ON r.id=l.reel_id WHERE r.user_id=$1 AND r.status='published') likes_count,
-          (SELECT count(*)::int FROM reel_comments c JOIN reels r ON r.id=c.reel_id WHERE r.user_id=$1 AND r.status='published' AND c.status='published') comments_count,
+          (SELECT count(*)::int FROM reel_views v JOIN reels r ON r.id=v.reel_id WHERE r.user_id=$1 AND r.status='published') reel_views_count,
+          (SELECT count(*)::int FROM reel_likes l JOIN reels r ON r.id=l.reel_id WHERE r.user_id=$1 AND r.status='published') reel_likes_count,
+          (SELECT count(*)::int FROM reel_comments c JOIN reels r ON r.id=c.reel_id WHERE r.user_id=$1 AND r.status='published' AND c.status='published') reel_comments_count,
+          (SELECT count(*)::int FROM stories WHERE user_id=$1 AND expires_at>now()) active_stories_count,
+          (SELECT count(*)::int FROM story_views v JOIN stories s ON s.id=v.story_id WHERE s.user_id=$1) story_views_count,
+          (SELECT count(*)::int FROM story_reactions v JOIN stories s ON s.id=v.story_id WHERE s.user_id=$1) story_reactions_count,
           (SELECT count(*)::int FROM follows WHERE followed_id=$1 AND status='accepted') followers_count,
           (SELECT count(*)::int FROM follows WHERE follower_id=$1 AND status='accepted') following_count
       `,[req.user.id]);
       const {rows:daily}=await pool.query(`
-        SELECT to_char(date_trunc('day',v.viewed_at),'YYYY-MM-DD') day,count(*)::int views
-        FROM reel_views v JOIN reels r ON r.id=v.reel_id
-        WHERE r.user_id=$1 AND r.status='published' AND v.viewed_at>=now()-interval '30 days'
-        GROUP BY date_trunc('day',v.viewed_at)
-        ORDER BY date_trunc('day',v.viewed_at)
+        SELECT day,sum(views)::int views FROM (
+          SELECT to_char(date_trunc('day',v.viewed_at),'YYYY-MM-DD') day,count(*)::int views
+          FROM post_views v JOIN posts p ON p.id=v.post_id
+          WHERE p.user_id=$1 AND p.status='published' AND v.viewed_at>=now()-interval '30 days'
+          GROUP BY date_trunc('day',v.viewed_at)
+          UNION ALL
+          SELECT to_char(date_trunc('day',v.viewed_at),'YYYY-MM-DD') day,count(*)::int views
+          FROM reel_views v JOIN reels r ON r.id=v.reel_id
+          WHERE r.user_id=$1 AND r.status='published' AND v.viewed_at>=now()-interval '30 days'
+          GROUP BY date_trunc('day',v.viewed_at)
+          UNION ALL
+          SELECT to_char(date_trunc('day',v.viewed_at),'YYYY-MM-DD') day,count(*)::int views
+          FROM story_views v JOIN stories s ON s.id=v.story_id
+          WHERE s.user_id=$1 AND v.viewed_at>=now()-interval '30 days'
+          GROUP BY date_trunc('day',v.viewed_at)
+        ) combined GROUP BY day ORDER BY day
       `,[req.user.id]);
-      res.json({ok:true,period_days:30,summary:rows[0],daily_views:daily});
+      const summary=rows[0]||{};
+      summary.views_count=(summary.post_views_count||0)+(summary.reel_views_count||0)+(summary.story_views_count||0);
+      summary.likes_count=(summary.post_likes_count||0)+(summary.reel_likes_count||0);
+      summary.comments_count=(summary.post_comments_count||0)+(summary.reel_comments_count||0);
+      summary.interactions_count=summary.likes_count+summary.comments_count+(summary.story_reactions_count||0);
+      res.json({ok:true,period_days:30,summary,daily_views:daily});
     } catch(e) { next(e); }
   });
 
