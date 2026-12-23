@@ -317,7 +317,7 @@ app.get("/api/posts",async(req,res,next)=>{try{
  let cursorClause="";
  if(hasCursor){params.push(cursorAt,cursorId);cursorClause=" AND (p.created_at,p.id)<($2::timestamptz,$3::text)";}
  params.push(limit+1);
- const {rows}=await pool.query(`SELECT p.id,p.user_id,p.body,p.media_type,p.created_at,u.username,u.is_verified,pr.display_name,
+ const {rows}=await pool.query(`SELECT p.id,p.user_id,p.body,p.media_type,p.created_at,p.pinned_at,u.username,u.is_verified,pr.display_name,
  (SELECT count(*)::int FROM likes l WHERE l.post_id=p.id) likes_count,
  (SELECT count(*)::int FROM comments c WHERE c.post_id=p.id AND c.status='published') comments_count,
  EXISTS(SELECT 1 FROM likes l WHERE l.post_id=p.id AND l.user_id=$1) liked
