@@ -86,6 +86,7 @@
   dialog.addEventListener("click",e=>{if(e.target===dialog){dialog.close();}});
   $("#reelUploadOpen").addEventListener("click",()=>{
     if(!signedIn){toast("برای ساخت ریلز ابتدا وارد حساب شو.");$("#authOpen")?.click();return;}
+    activeRemixSource=null;$("#reelCaption").placeholder="برای ویدئوت توضیح بنویس...";
     $("#reelUpload").hidden=!$("#reelUpload").hidden;
   });
 
