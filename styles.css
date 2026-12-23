@@ -2440,3 +2440,42 @@ body {
  #messagesDialog .thread-unread-count{grid-column:3;grid-row:1 / span 2;align-self:center;justify-self:end;min-width:18px;padding:3px 5px;border-radius:12px;background:var(--primary);color:white;text-align:center;font-size:9px}
  #messagesDialog .message-threads>.outline-button.full{min-height:34px;font-size:11px}
 }
+
+
+/* Post comments use the same threaded bottom-sheet experience as Reels */
+.post-comment-backdrop{position:fixed;z-index:10050;inset:0;display:flex;align-items:flex-end;justify-content:center;background:#0009;backdrop-filter:blur(2px)}
+.post-comment-panel{position:relative;width:100%;max-width:560px;height:min(68dvh,720px);min-height:360px;padding:0;border-radius:24px 24px 0 0;background:#fff;color:#171923;box-shadow:0 -12px 45px #0005;display:flex;flex-direction:column;overflow:hidden}
+.post-comment-handle{width:42px;height:4px;border-radius:9px;background:#c8cbd2;margin:9px auto 5px;flex:0 0 auto}
+.post-comment-head{height:48px;display:flex;align-items:center;justify-content:center;position:relative;border-bottom:1px solid #eef0f4;flex:0 0 auto}
+.post-comment-head strong{font-size:14px;font-weight:800}
+.post-comment-close{position:absolute;right:13px;top:7px;width:32px;height:32px;border:0;border-radius:50%;background:#f3f5f8;color:#475569;font-size:22px}
+.post-comment-list{flex:1;min-height:0;overflow-y:auto;padding:14px 14px 10px;overscroll-behavior:contain}
+.post-comment-group{margin-bottom:17px}
+.post-comment-item{display:flex;align-items:flex-start;gap:10px;direction:ltr;margin:0 0 9px}
+.post-comment-avatar,.post-comment-own-avatar{width:34px;height:34px;flex:0 0 34px;border-radius:50%;display:grid;place-items:center;background:linear-gradient(145deg,#dcecff,#b9d5fa);color:#20528b;font-size:12px;font-weight:800;overflow:hidden}
+.post-comment-avatar img{width:100%;height:100%;object-fit:cover}
+.post-comment-content{min-width:0;flex:1;direction:ltr;text-align:left}
+.post-comment-meta{display:flex;align-items:center;gap:7px;color:#222;line-height:1.4}
+.post-comment-meta strong{font-size:11px;font-weight:800}
+.post-comment-meta small{font-size:10px;color:#89909c}
+.post-comment-body{margin:3px 0 5px;font-size:12px;line-height:1.65;color:#303746;overflow-wrap:anywhere;white-space:pre-wrap}
+.post-comment-tools{display:flex;align-items:center;gap:15px}
+.post-comment-tools button,.post-comment-view-replies{border:0;background:transparent;color:#7a8494;padding:0;font-size:10px;font-weight:600}
+.post-comment-heart{margin-left:auto;color:#8b94a2!important;font-size:10px!important}
+.post-comment-heart.liked{color:#ef476f!important}
+.post-comment-view-replies{margin:0 0 8px 44px;color:#4777b9;font-size:11px}
+.post-comment-replies{margin-left:28px;padding-left:9px;border-left:2px solid #e8edf5}
+.post-comment-replies[hidden]{display:none!important}
+.post-comments-empty,.post-comments-error{padding:30px 12px;text-align:center;color:#8b93a1;font-size:12px}
+.post-comment-quick-reactions{height:48px;display:flex;align-items:center;justify-content:space-around;gap:2px;padding:3px 9px;border-top:1px solid #f0f1f4;flex:0 0 auto}
+.post-comment-quick-reactions button{border:0;background:transparent;padding:4px;font-size:21px;line-height:1}
+.post-comment-reply-banner{display:flex;align-items:center;justify-content:space-between;padding:6px 14px;background:#f4f7fb;color:#65748b;font-size:10px;flex:0 0 auto}
+.post-comment-reply-banner[hidden]{display:none!important}
+.post-comment-reply-banner button{border:0;background:transparent;color:#2876d2;font-size:10px}
+.post-comment-form{display:flex;align-items:center;gap:9px;padding:10px 12px max(12px,env(safe-area-inset-bottom));border-top:1px solid #eef0f4;background:#fff;flex:0 0 auto}
+.post-comment-own-avatar{width:32px;height:32px;flex-basis:32px}
+.post-comment-input{flex:1;min-width:0;height:40px;padding:0 14px;border:1px solid #e6e9ef;border-radius:22px;background:#f7f8fa;color:#202633;font-size:12px;outline:none}
+.post-comment-input:focus{border-color:#9fc8f5;background:#fff}
+.post-comment-send{width:36px;height:36px;flex:0 0 36px;border:0;border-radius:50%;background:linear-gradient(145deg,#2878ed,#514ce8);color:#fff;font-size:17px}
+.post-comment-send:disabled{opacity:.55}
+@media(max-width:700px){.post-comment-panel{height:min(68dvh,720px);max-width:none;border-radius:22px 22px 0 0}.post-comment-list{padding-inline:12px}.post-comment-quick-reactions{height:47px}.post-comment-form{padding-bottom:max(12px,env(safe-area-inset-bottom))}}
