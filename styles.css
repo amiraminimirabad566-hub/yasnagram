@@ -2375,3 +2375,7 @@ body {
 .story-close-friends-info-copy small{font-size:10px;line-height:1.5;color:#397455}
 .story-close-friends-manage-button{border:0;border-radius:10px;padding:8px 10px;background:#20b965;color:white;font-size:10px;font-weight:800;white-space:nowrap}
 @media(max-width:600px){.close-friends-manager{padding:24px 16px 16px}.close-friends-manager-list{max-height:38dvh}}
+
+.story-close-friends-actions{display:flex;flex-direction:column;gap:6px;flex:0 0 auto}
+.story-close-friends-add-button{border:0;border-radius:10px;padding:8px 10px;background:#20b965;color:#fff;font-size:10px;font-weight:800;white-space:nowrap}
+.story-close-friends-manage-button{padding:7px 10px;background:#e1f7e9;color:#17643a}
