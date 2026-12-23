@@ -59,14 +59,32 @@
       item.append(head,body,meta);people.append(item);
     });
   }
+  function renderSuggestedUsers(users){
+    if(!users?.length)return;
+    people.append(el("h3","explore-section-title","حساب‌های پیشنهادی برای دنبال‌کردن"));
+    users.forEach(user=>{
+      const item=el("article","social-result explore-user-result");
+      const info=el("button","social-profile-link explore-user-name",(user.display_name||user.username)+" · @"+user.username);
+      info.type="button";info.addEventListener("click",()=>loadPublicProfile(user.id));
+      const meta=el("small","muted","دنبال‌کننده: "+Number(user.followers_count||0).toLocaleString("fa-IR")+(Number(user.mutual_followers_count||0)?" · "+Number(user.mutual_followers_count).toLocaleString("fa-IR")+" دنبال‌شوندهٔ مشترک":""));
+      const follow=el("button","small-button","دنبال‌کردن");follow.type="button";
+      follow.addEventListener("click",async()=>{
+        if(!signedIn()){toast("برای دنبال‌کردن وارد حساب شو.");return;}
+        follow.disabled=true;
+        try{const result=await request("/api/users/"+encodeURIComponent(user.id)+"/follow",{method:"POST",body:"{}"});follow.textContent=result.status==="pending"?"درخواست ارسال شد":"دنبال می‌کنی";meta.textContent=result.status==="pending"?"درخواست دنبال‌کردن ارسال شد.":"اکنون این حساب را دنبال می‌کنی.";}
+        catch(e){follow.disabled=false;toast(e.message);}
+      });
+      const row=el("div","explore-user-footer");row.append(meta,follow);item.append(info,row);people.append(item);
+    });
+  }
   async function loadTrending(sort="popular"){
     people.replaceChildren(el("p","muted","در حال پیدا کردن نوشته‌های عمومی..."));
     try{
-      const [data,tags]=await Promise.all([request("/api/explore?sort="+encodeURIComponent(sort)),request("/api/hashtags/trending")]);
+      const [data,tags,suggestions]=await Promise.all([request("/api/explore?sort="+encodeURIComponent(sort)),request("/api/hashtags/trending"),request("/api/suggestions")]);
       people.replaceChildren();
       trendingTags.replaceChildren();
       (tags.hashtags||[]).forEach(item=>{const chip=el("button","explore-topic-chip","#"+item.tag+" · "+item.posts_count);chip.type="button";chip.addEventListener("click",()=>{search.value="#"+item.tag;loadExplore(search.value);});trendingTags.append(chip);});
-      renderExplorePosts(data.posts||[],sort==="popular"?"محبوب در یسناگرام":"تازه‌های یسناگرام");
+      renderSuggestedUsers(suggestions.users||[]);renderExplorePosts(data.posts||[],sort==="popular"?"محبوب در یسناگرام":"تازه‌های یسناگرام");
     }catch(e){people.replaceChildren(el("p","muted",e.message));}
   }
   async function loadRecommendations(){
