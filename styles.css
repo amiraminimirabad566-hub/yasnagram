@@ -2161,3 +2161,13 @@ body {
 .story-highlight-view-item{padding:10px;border:1px solid var(--line);border-radius:14px}
 .story-highlight-view-item .story-archive-full-media{max-height:42vh}
 @media(max-width:680px){.story-highlights-panel{margin-top:14px}.story-highlight-cover{width:48px;height:48px}}
+
+.yasna-profile-highlights{display:flex;flex-wrap:wrap;gap:12px;margin:12px 0 20px;min-height:52px}
+.yasna-profile-highlight{display:grid;justify-items:center;gap:6px;max-width:90px;padding:4px;border:0;background:transparent;color:var(--text);font:inherit;cursor:pointer}
+.yasna-profile-highlight-cover{width:58px;height:58px;display:grid;place-items:center;border:2px solid var(--primary);border-radius:50%;background:var(--soft);color:var(--primary);font-size:23px}
+.yasna-profile-highlight{font-size:12px}
+.yasnaHighlightViewer{width:min(560px,calc(100vw - 28px));max-height:84vh;overflow:auto}
+.yasna-highlight-content{display:grid;gap:12px;margin-top:12px}
+.yasna-highlight-story{padding:10px;border:1px solid var(--line);border-radius:14px}
+.yasna-highlight-story p{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.8}
+.yasna-highlight-story img{display:block;width:100%;max-height:55vh;object-fit:contain;border-radius:12px;margin-top:8px}
