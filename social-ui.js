@@ -40,8 +40,22 @@
   topicBar.querySelector('button')?.classList.add("active");
   const messages=modal("messagesDialog","پیام‌های خصوصی","گفت‌وگوهای حساب تو.");
   const messageLayout=el("div","message-layout"),threads=el("div","message-threads"),thread=el("section","message-thread");
-  const threadTitle=el("strong","","یک گفت‌وگو انتخاب کن"),messageList=el("div","message-list"),sendForm=el("form","message-send"),messageInput=el("input");messageInput.placeholder="پیامت را بنویس...";
-  const messageFile=el("input","message-image-input");messageFile.type="file";messageFile.accept="image/jpeg,image/png,image/webp";messageFile.setAttribute("aria-label","افزودن تصویر به پیام");const send=el("button","primary-button","ارسال");send.type="submit";sendForm.append(messageInput,messageFile,send);thread.append(threadTitle,messageList,sendForm);messageLayout.append(threads,thread);messages.append(messageLayout);
+  const inboxTools=el("div","inbox-tools"),threadSearch=el("input","thread-search");threadSearch.placeholder="جست‌وجوی گفت‌وگو...";threadSearch.setAttribute("aria-label","جست‌وجوی گفت‌وگوها");
+  const unreadOnlyButton=el("button","message-tool","خوانده‌نشده‌ها");unreadOnlyButton.type="button";unreadOnlyButton.setAttribute("aria-pressed","false");
+  inboxTools.append(threadSearch,unreadOnlyButton);
+  const threadHeading=el("div","message-thread-heading"),threadTitle=el("strong","","یک گفت‌وگو انتخاب کن"),threadSubtitle=el("small","muted","پیام‌های خصوصی و گروهی");threadHeading.append(threadTitle,threadSubtitle);
+  const messageList=el("div","message-list"),sendForm=el("form","message-send"),messageInput=el("input","message-composer-input");messageInput.placeholder="پیامت را بنویس...";messageInput.maxLength=4000;messageInput.autocomplete="off";
+  const composerTools=el("div","message-composer-tools"),emojiTools=el("div","message-emoji-tools");
+  ["😊","❤️","😂","👍","🎉","🙏"].forEach(emoji=>{const b=el("button","message-tool message-emoji",emoji);b.type="button";b.setAttribute("aria-label","افزودن "+emoji);b.onclick=()=>{messageInput.value+=emoji;messageInput.focus();};emojiTools.append(b);});
+  const messageFile=el("input","message-image-input");messageFile.type="file";messageFile.accept="image/jpeg,image/png,image/webp";messageFile.setAttribute("aria-label","افزودن تصویر به پیام");
+  const attach=el("label","message-attach","＋ تصویر");attach.append(messageFile);
+  const send=el("button","primary-button message-send-button","ارسال");send.type="submit";composerTools.append(emojiTools,attach,send);
+  const replyBanner=el("div","message-reply-banner");replyBanner.hidden=true;
+  const cancelReply=el("button","message-tool","لغو");cancelReply.type="button";cancelReply.onclick=()=>{delete messageInput.dataset.replyTo;replyBanner.hidden=true;messageInput.placeholder="پیامت را بنویس...";};
+  const replyLabel=el("span","","در حال پاسخ به پیام");replyBanner.append(replyLabel,cancelReply);
+  const imagePreview=el("div","message-image-preview");imagePreview.hidden=true;
+  sendForm.append(replyBanner,messageInput,imagePreview,composerTools);
+  thread.append(threadHeading,messageList,sendForm);messageLayout.append(threads,thread);messages.append(messageLayout);
   const notifications=modal("notificationsDialog","اعلان‌ها","فعالیت‌های جدید حساب تو.");
   const notificationList=el("div","social-results");notifications.append(notificationList);
   const requests=modal("requestsDialog","درخواست‌های دنبال‌کردن","درخواست‌های منتظر تأیید.");
@@ -121,79 +135,71 @@
       if(posts.length)renderExplorePosts(posts,"پست‌های عمومی");
     }catch(e){people.append(el("p","muted",e.message));}
   }
-  async function loadConversations(){
-    threads.replaceChildren();
-    const createGroup=el("button","outline-button","＋ ساخت گروه");
-    createGroup.type="button";
-    createGroup.addEventListener("click",async()=>{
-      const raw=prompt("نام کاربری اعضای گروه را با ویرگول جدا کن (حداکثر ۲۰ نفر):");
-      if(raw===null)return;
-      const usernames=raw.split(",").map(x=>x.trim().replace(/^@/,"")).filter(Boolean);
-      if(!usernames.length)return toast("نام کاربری اعضا را وارد کن.");
-      const title=prompt("نام گروه را وارد کن:","گروه جدید")||"گروه جدید";
-      try{
-        const result=await request("/api/conversations",{method:"POST",body:JSON.stringify({usernames,title})});
-        await loadConversations();
-        await loadMessages(result.conversationId,title);
-        toast("گروه ساخته شد.");
-      }catch(e){toast(e.message);}
+  let conversationCache=[],showUnreadOnly=false,imagePreviewUrl=null;
+  function renderConversationList(){
+    const list=el("div","message-thread-list"),q=threadSearch.value.trim().toLocaleLowerCase();
+    const filtered=conversationCache.filter(c=>(c.conversation_name||c.title||"").toLocaleLowerCase().includes(q)||(c.last_message||"").toLocaleLowerCase().includes(q)).filter(c=>!showUnreadOnly||Number(c.unread_count)>0);
+    if(!filtered.length)list.append(el("p","muted message-empty",showUnreadOnly?"گفت‌وگوی خوانده‌نشده‌ای نداری.":"گفت‌وگویی مطابق جست‌وجو پیدا نشد."));
+    filtered.forEach(c=>{
+      const label=c.conversation_name||c.title||"گفت‌وگو",b=el("button","thread-choice"+(c.unread_count>0?" has-unread":"")+(activeConversation===c.id?" active":""));b.type="button";
+      const avatar=el("span","thread-avatar",(label.trim()[0]||"گ").toUpperCase()),content=el("span","thread-choice-content");
+      content.append(el("span","thread-choice-title",label),el("small","thread-choice-preview",c.last_message||"هنوز پیامی ارسال نشده است."),el("small","thread-choice-meta",c.last_message_at?new Date(c.last_message_at).toLocaleString("fa-IR",{dateStyle:"short",timeStyle:"short"}):(c.member_count>2?c.member_count+" عضو":"گفت‌وگوی خصوصی")));
+      b.append(avatar,content);if(c.unread_count>0)b.append(el("span","thread-unread-count",String(c.unread_count)));
+      b.onclick=async()=>{await loadMessages(c.id,label);await loadConversations();};list.append(b);
     });
-    threads.append(createGroup);
-    try{
-      const data=await request("/api/conversations");
-      if(!data.conversations?.length){threads.append(el("p","muted","هنوز گفت‌وگویی نداری."));return;}
-      data.conversations.forEach(c=>{
-        const label=c.conversation_name||c.title||"گفت‌وگو";
-        const b=el("button","thread-choice"+(c.unread_count>0?" has-unread":"")+(activeConversation===c.id?" active":""));
-        b.type="button";
-        const heading=el("span","thread-choice-title",label);
-        const preview=el("small","thread-choice-preview",c.last_message||"هنوز پیامی ارسال نشده است.");
-        const meta=el("small","thread-choice-meta",c.last_message_at?new Date(c.last_message_at).toLocaleString("fa-IR",{dateStyle:"short",timeStyle:"short"}):(c.member_count>2?c.member_count+" عضو":"گفت‌وگوی خصوصی"));
-        if(c.unread_count>0)meta.textContent+=" · "+c.unread_count+" خوانده‌نشده";
-        b.append(heading,preview,meta);
-        b.onclick=async()=>{await loadMessages(c.id,label);await loadConversations();};
-        threads.append(b);
-      });
-    }catch(e){threads.append(el("p","muted",e.message));}
+    threads.querySelector(".message-thread-list")?.remove();threads.append(list);
   }
+  async function loadConversations(){
+    const createGroup=el("button","outline-button full","＋ ساخت گفت‌وگوی گروهی");createGroup.type="button";
+    createGroup.onclick=async()=>{const raw=prompt("نام کاربری اعضای گروه را با ویرگول جدا کن (حداکثر ۲۰ نفر):");if(raw===null)return;const usernames=raw.split(",").map(x=>x.trim().replace(/^@/,"")).filter(Boolean);if(!usernames.length)return toast("نام کاربری اعضا را وارد کن.");const title=prompt("نام گروه را وارد کن:","گروه جدید")||"گروه جدید";try{const result=await request("/api/conversations",{method:"POST",body:JSON.stringify({usernames,title})});await loadConversations();await loadMessages(result.conversationId,title);toast("گروه ساخته شد.");}catch(e){toast(e.message);}};
+    if(!threads.contains(inboxTools))threads.prepend(inboxTools);
+    threads.querySelector(".full")?.remove();threads.insertBefore(createGroup,threads.querySelector(".message-thread-list")||null);
+    try{const data=await request("/api/conversations");conversationCache=data.conversations||[];renderConversationList();if(activeConversation&&!conversationCache.some(c=>c.id===activeConversation)){activeConversation=null;threadTitle.textContent="یک گفت‌وگو انتخاب کن";messageList.replaceChildren(el("p","muted","این گفت‌وگو دیگر در دسترس نیست."));}}
+    catch(e){threads.querySelector(".message-thread-list")?.remove();threads.append(el("p","muted",e.message));}
+  }
+  threadSearch.addEventListener("input",renderConversationList);
+  unreadOnlyButton.onclick=()=>{showUnreadOnly=!showUnreadOnly;unreadOnlyButton.classList.toggle("active",showUnreadOnly);unreadOnlyButton.setAttribute("aria-pressed",String(showUnreadOnly));renderConversationList();};
   async function loadMessages(id,name){
-    activeConversation=id;threadTitle.textContent=name;messageList.replaceChildren();
+    activeConversation=id;threadTitle.textContent=name;threadSubtitle.textContent="گفت‌وگوی امن یسناگرام";messageList.replaceChildren();
     try{
       const data=await request("/api/conversations/"+encodeURIComponent(id)+"/messages");
+      if(!data.messages?.length){messageList.append(el("p","muted message-empty","گفت‌وگو را شروع کن؛ اولین پیام را بفرست."));return;}
       data.messages.forEach(m=>{
         const mine=String(m.sender_id)===String(window.__yasnagramUserId),item=el("article",mine?"message-bubble mine":"message-bubble");
+        if(!mine)item.append(el("small","message-sender-name",m.display_name||m.username||"عضو گفت‌وگو"));
         if(m.reply_to_id)item.append(el("small","message-reply-preview","پاسخ به: "+(m.reply_body||"پیام حذف‌شده")));
-        if(m.deleted_at)item.append(el("p","message-deleted","این پیام حذف شده است."));
-        else if(m.body)item.append(el("p","message-body",m.body));
+        if(m.deleted_at)item.append(el("p","message-deleted","این پیام حذف شده است."));else if(m.body)item.append(el("p","message-body",m.body));
         if(m.media_type&&!m.deleted_at){const image=el("img","message-media");image.src="/api/conversations/"+encodeURIComponent(id)+"/messages/"+encodeURIComponent(m.id)+"/media";image.alt="تصویر پیام";image.loading="lazy";item.append(image);}
-        const footer=el("div","message-footer"),timeLabel=new Date(m.created_at).toLocaleTimeString("fa-IR",{hour:"2-digit",minute:"2-digit"})+(m.edited_at?" · ویرایش‌شده":"");
-        footer.append(el("small","message-time",timeLabel));if(mine&&!m.deleted_at)footer.append(el("small","message-read-state",m.read_by_other?"✓✓ خوانده‌شده":"✓ ارسال‌شده"));item.append(footer);
+        const footer=el("div","message-footer");footer.append(el("small","message-time",new Date(m.created_at).toLocaleTimeString("fa-IR",{hour:"2-digit",minute:"2-digit"})+(m.edited_at?" · ویرایش‌شده":"")));if(mine&&!m.deleted_at)footer.append(el("small","message-read-state",m.read_by_other?"✓✓ خوانده‌شده":"✓ ارسال‌شده"));item.append(footer);
         if(!m.deleted_at){
-          const actions=el("div","message-actions"),reply=el("button","message-tool","پاسخ"),react=el("button","message-tool","واکنش");reply.type=react.type="button";
-          reply.onclick=()=>{messageInput.value="";messageInput.dataset.replyTo=m.id;messageInput.placeholder="در حال پاسخ به پیام؛ متن را بنویس...";messageInput.focus();};
-          react.onclick=async()=>{const value=prompt("واکنش را انتخاب کن: 👍 ❤️ 😂 😮 😢 👏","❤️");if(!["👍","❤️","😂","😮","😢","👏"].includes(value))return;try{await request("/api/conversations/"+encodeURIComponent(id)+"/messages/"+encodeURIComponent(m.id)+"/reactions",{method:"POST",body:JSON.stringify({reaction:value})});await loadMessages(id,name);}catch(e){toast(e.message);}};
-          actions.append(reply,react);
+          const actions=el("div","message-actions"),reply=el("button","message-tool","پاسخ"),react=el("button","message-tool","واکنش"),copy=el("button","message-tool","کپی");reply.type=react.type=copy.type="button";
+          reply.onclick=()=>{messageInput.dataset.replyTo=m.id;replyLabel.textContent="پاسخ به: "+(m.body||"تصویر");replyBanner.hidden=false;messageInput.focus();};
+          react.onclick=()=>{const picker=el("div","message-reaction-picker");["👍","❤️","😂","😮","😢","👏"].forEach(value=>{const b=el("button","message-tool",value);b.type="button";b.onclick=async()=>{try{await request("/api/conversations/"+encodeURIComponent(id)+"/messages/"+encodeURIComponent(m.id)+"/reactions",{method:"POST",body:JSON.stringify({reaction:value})});await loadMessages(id,name);}catch(e){toast(e.message);}};picker.append(b);});actions.after(picker);react.disabled=true;};
+          copy.onclick=async()=>{try{await navigator.clipboard.writeText(m.body||"");toast("متن پیام کپی شد.");}catch(e){toast("کپی پیام در این مرورگر در دسترس نیست.");}};
+          actions.append(reply,react,copy);
           if(mine){const edit=el("button","message-tool","ویرایش"),remove=el("button","message-tool","حذف");edit.type=remove.type="button";edit.onclick=async()=>{const body=prompt("متن جدید پیام:",m.body||"");if(body===null)return;try{await request("/api/conversations/"+encodeURIComponent(id)+"/messages/"+encodeURIComponent(m.id),{method:"PATCH",body:JSON.stringify({body})});await loadMessages(id,name);}catch(e){toast(e.message);}};remove.onclick=async()=>{if(!confirm("این پیام برای همه اعضای گفت‌وگو حذف شود؟"))return;try{await request("/api/conversations/"+encodeURIComponent(id)+"/messages/"+encodeURIComponent(m.id),{method:"DELETE"});await loadMessages(id,name);await loadConversations();}catch(e){toast(e.message);}};actions.append(edit,remove);}
           item.append(actions);
         }
         if(Array.isArray(m.reactions)&&m.reactions.length){const badges=el("div","message-reactions");m.reactions.forEach(r=>badges.append(el("span","message-reaction",r.reaction+" "+r.count+(r.mine?" · تو":""))));item.append(badges);}
         messageList.append(item);
-      });
-      messageList.scrollTop=messageList.scrollHeight;
+      });messageList.scrollTop=messageList.scrollHeight;
     }catch(e){toast(e.message);}
   }
-  setInterval(()=>{
-    if(messages.open&&signedIn()){
-      loadConversations();
-      if(activeConversation)loadMessages(activeConversation,threadTitle.textContent);
-    }
-  },10000);
+  messageFile.addEventListener("change",()=>{
+    if(imagePreviewUrl)URL.revokeObjectURL(imagePreviewUrl);imagePreviewUrl=null;imagePreview.replaceChildren();const file=messageFile.files?.[0];if(!file){imagePreview.hidden=true;return;}
+    if(!["image/jpeg","image/png","image/webp"].includes(file.type)||file.size>5*1024*1024){messageFile.value="";imagePreview.hidden=true;toast("تصویر باید JPG، PNG یا WebP و حداکثر ۵ مگابایت باشد.");return;}
+    imagePreviewUrl=URL.createObjectURL(file);const img=el("img","message-preview-thumb");img.src=imagePreviewUrl;img.alt="پیش‌نمایش تصویر پیوست‌شده";const remove=el("button","message-tool","حذف تصویر");remove.type="button";remove.onclick=()=>{messageFile.value="";imagePreview.hidden=true;imagePreview.replaceChildren();if(imagePreviewUrl)URL.revokeObjectURL(imagePreviewUrl);imagePreviewUrl=null;};imagePreview.append(img,remove);imagePreview.hidden=false;
+  });
+  setInterval(()=>{if(messages.open&&signedIn()){loadConversations();if(activeConversation)loadMessages(activeConversation,threadTitle.textContent);}},10000);
   sendForm.addEventListener("submit",async e=>{
     e.preventDefault();const body=messageInput.value.trim(),file=messageFile.files?.[0];if((!body&&!file)||!activeConversation)return;
     if(file&&(!["image/jpeg","image/png","image/webp"].includes(file.type)||file.size>5*1024*1024)){toast("تصویر پیام باید JPG، PNG یا WebP و حداکثر ۵ مگابایت باشد.");return;}
-    send.disabled=true;
-    try{let mediaBase64="";if(file)mediaBase64=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(String(reader.result).split(",")[1]||"");reader.onerror=reject;reader.readAsDataURL(file)});await request("/api/conversations/"+encodeURIComponent(activeConversation)+"/messages",{method:"POST",body:JSON.stringify({body,mediaType:file?.type||"",mediaBase64,replyToId:messageInput.dataset.replyTo||null})});messageInput.value="";delete messageInput.dataset.replyTo;messageInput.placeholder="پیامت را بنویس...";messageFile.value="";await loadMessages(activeConversation,threadTitle.textContent);await loadConversations();}
-    catch(err){toast(err.message);}finally{send.disabled=false;}
+    send.disabled=true;send.textContent="در حال ارسال...";
+    try{let mediaBase64="";if(file)mediaBase64=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(String(reader.result).split(",")[1]||"");reader.onerror=reject;reader.readAsDataURL(file)});
+      await request("/api/conversations/"+encodeURIComponent(activeConversation)+"/messages",{method:"POST",body:JSON.stringify({body,mediaType:file?.type||"",mediaBase64,replyToId:messageInput.dataset.replyTo||null})});
+      messageInput.value="";delete messageInput.dataset.replyTo;replyBanner.hidden=true;messageInput.placeholder="پیامت را بنویس...";messageFile.value="";imagePreview.hidden=true;imagePreview.replaceChildren();if(imagePreviewUrl)URL.revokeObjectURL(imagePreviewUrl);imagePreviewUrl=null;
+      await loadMessages(activeConversation,threadTitle.textContent);await loadConversations();
+    }catch(err){toast(err.message);}finally{send.disabled=false;send.textContent="ارسال";}
   });
   async function loadNotifications(){
     notificationList.replaceChildren();
