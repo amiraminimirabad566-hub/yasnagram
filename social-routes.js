@@ -36,6 +36,7 @@ export async function installSocialFeatures(app, pool, requireUser) {
 
 
   await pool.query(`
+    ALTER TABLE users ADD COLUMN IF NOT EXISTS is_verified BOOLEAN NOT NULL DEFAULT false;
     CREATE TABLE IF NOT EXISTS hashtags(tag VARCHAR(40) PRIMARY KEY,created_at TIMESTAMPTZ NOT NULL DEFAULT now());
     CREATE TABLE IF NOT EXISTS post_hashtags(post_id TEXT NOT NULL REFERENCES posts(id) ON DELETE CASCADE,tag VARCHAR(40) NOT NULL REFERENCES hashtags(tag) ON DELETE CASCADE,created_at TIMESTAMPTZ NOT NULL DEFAULT now(),PRIMARY KEY(post_id,tag));
     CREATE INDEX IF NOT EXISTS post_hashtags_tag_idx ON post_hashtags(tag,created_at DESC);
@@ -104,6 +105,18 @@ export async function installSocialFeatures(app, pool, requireUser) {
     WHERE p.status='published' ON CONFLICT(post_id,tag) DO NOTHING;
   `);
 
+
+  app.put("/api/admin/users/:id/verification", requireUser, async (req,res,next) => {
+    try {
+      if(!validOrigin(req)) return fail(res,403,"درخواست نامعتبر است.");
+      if(!req.user.is_admin) return fail(res,403,"فقط مدیر می‌تواند نشان تأیید را تغییر دهد.");
+      if(typeof req.body?.verified!=="boolean") return fail(res,400,"وضعیت تأیید معتبر نیست.");
+      const {rows}=await pool.query("UPDATE users SET is_verified=$1 WHERE id=$2 AND is_active=true RETURNING id,username,is_verified",[req.body.verified,req.params.id]);
+      if(!rows.length) return fail(res,404,"کاربر پیدا نشد.");
+      res.json({ok:true,user:rows[0]});
+    } catch(e) { next(e); }
+  });
+
   app.get("/api/users/:id", async (req, res, next) => {
     try {
       const me = await pool.query("SELECT id FROM users WHERE id=$1 AND is_active=true", [req.params.id]);
@@ -115,7 +128,7 @@ export async function installSocialFeatures(app, pool, requireUser) {
         return rows[0]?.user_id || null;
       })() : null;
       const { rows } = await pool.query(`
-        SELECT u.id,u.username,p.display_name,p.bio,p.avatar_url,p.website,p.is_private,
+        SELECT u.id,u.username,u.is_verified,p.display_name,p.bio,p.avatar_url,p.website,p.is_private,
           (SELECT count(*)::int FROM posts WHERE user_id=u.id AND status='published') posts_count,
           (SELECT count(*)::int FROM follows WHERE followed_id=u.id AND status='accepted') followers_count,
           (SELECT count(*)::int FROM follows WHERE follower_id=u.id AND status='accepted') following_count,
