@@ -170,9 +170,10 @@ app.post("/api/auth/register",async(req,res,next)=>{try{
  if(!/^[a-z0-9_]{3,24}$/.test(username))return jsonError(res,400,"نام کاربری باید ۳ تا ۲۴ نویسه انگلیسی، عدد یا _ باشد.");
  if(email && (email.length>254||!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)))return jsonError(res,400,"ایمیل معتبر نیست.");
  if(password.length<10||password.length>128)return jsonError(res,400,"رمز عبور باید حداقل ۱۰ نویسه باشد.");
+ if(await findAccountSlot(req,null)===null)return jsonError(res,409,"حداکثر ۵ حساب می‌توانی هم‌زمان وارد نگه داری.");
  const id=crypto.randomUUID(),salt=crypto.randomBytes(16),derived=crypto.pbkdf2Sync(password,salt,310000,32,"sha256").toString("hex"),passwordHash=`pbkdf2-sha256$${salt.toString("hex")}$${derived}`;
  const client=await pool.connect();try{await client.query("BEGIN");await client.query("INSERT INTO users(id,username,email,password_hash) VALUES($1,$2,$3,$4)",[id,username,email||null,passwordHash]);await client.query("INSERT INTO profiles(user_id,display_name) VALUES($1,$2)",[id,username]);await client.query("COMMIT")}catch(e){await client.query("ROLLBACK");if(e.code==="23505")return jsonError(res,409,"این نام کاربری یا ایمیل قبلاً ثبت شده است.");throw e}finally{client.release()}
- if(await findAccountSlot(req,id)===null)return jsonError(res,409,"حداکثر ۵ حساب می‌توانی هم‌زمان وارد نگه داری.");const token=random();await pool.query("INSERT INTO sessions(id,user_id,token_hash,expires_at) VALUES($1,$2,$3,now()+interval '7 days')",[crypto.randomUUID(),id,hash(token)]);await saveAccountSession(req,res,id,token);const {rows}=await pool.query("SELECT u.*,p.display_name,p.bio,p.avatar_url,p.website FROM users u JOIN profiles p ON p.user_id=u.id WHERE u.id=$1",[id]);res.status(201).json({ok:true,user:publicUser(rows[0])});
+ const token=random();await pool.query("INSERT INTO sessions(id,user_id,token_hash,expires_at) VALUES($1,$2,$3,now()+interval '7 days')",[crypto.randomUUID(),id,hash(token)]);await saveAccountSession(req,res,id,token);const {rows}=await pool.query("SELECT u.*,p.display_name,p.bio,p.avatar_url,p.website FROM users u JOIN profiles p ON p.user_id=u.id WHERE u.id=$1",[id]);res.status(201).json({ok:true,user:publicUser(rows[0])});
  }catch(e){next(e)}});
 app.post("/api/auth/login",async(req,res,next)=>{try{
  if(!originOk(req))return jsonError(res,403,"درخواست نامعتبر است.");
@@ -184,7 +185,14 @@ app.post("/api/auth/login",async(req,res,next)=>{try{
  if(!ok)return jsonError(res,401,"نام کاربری یا رمز عبور اشتباه است.");
  await pool.query("DELETE FROM auth_attempts WHERE login_hash=$1",[loginHash]);if(await findAccountSlot(req,u.id)===null)return jsonError(res,409,"حداکثر ۵ حساب می‌توانی هم‌زمان وارد نگه داری.");const token=random();await pool.query("INSERT INTO sessions(id,user_id,token_hash,expires_at) VALUES($1,$2,$3,now()+interval '7 days')",[crypto.randomUUID(),u.id,hash(token)]);await saveAccountSession(req,res,u.id,token);res.json({ok:true,user:publicUser(u)});
  }catch(e){next(e)}});
-app.get("/api/auth/me",async(req,res,next)=>{try{const u=await currentUser(req);res.json(u?{authenticated:true,user:publicUser(u)}:{authenticated:false})}catch(e){next(e)}});
+app.get("/api/auth/me",async(req,res,next)=>{try{
+ const u=await currentUser(req);
+ if(u&&accountSlot(req)===null){
+  const legacy=readCookie(req,"yasnagram_session");
+  if(legacy){res.cookie("yasnagram_session_0",legacy,cookieOptions);res.cookie("yasnagram_active_slot","0",cookieOptions);res.clearCookie("yasnagram_session",{...cookieOptions,maxAge:0});}
+ }
+ res.json(u?{authenticated:true,user:publicUser(u)}:{authenticated:false});
+}catch(e){next(e)}});
 app.get("/api/auth/accounts",async(req,res,next)=>{try{
  const active=accountSlot(req),accounts=[];
  for(let slot=0;slot<5;slot++){
