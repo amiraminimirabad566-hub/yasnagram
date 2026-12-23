@@ -396,6 +396,20 @@ app.post("/api/stories/:id/view",requireUser,async(req,res,next)=>{try{
  await pool.query("INSERT INTO story_views(story_id,user_id) VALUES($1,$2) ON CONFLICT(story_id,user_id) DO UPDATE SET viewed_at=now()",[req.params.id,req.user.id]);
  const {rows:count}=await pool.query("SELECT count(*)::int total FROM story_views WHERE story_id=$1",[req.params.id]);res.json({ok:true,views:count[0].total});
 }catch(e){next(e)}});
+app.get("/api/stories/:id/viewers",requireUser,async(req,res,next)=>{try{
+ const {rows:story}=await pool.query("SELECT user_id FROM stories WHERE id=$1 AND expires_at>now()",[req.params.id]);
+ if(!story.length)return jsonError(res,404,"استوری پیدا نشد یا منقضی شده است.");
+ if(story[0].user_id!==req.user.id)return jsonError(res,403,"فهرست بینندگان فقط برای صاحب استوری قابل مشاهده است.");
+ const {rows}=await pool.query(`
+  SELECT u.id,u.username,p.display_name,v.viewed_at,r.reaction
+  FROM story_views v JOIN users u ON u.id=v.user_id
+  LEFT JOIN profiles p ON p.user_id=u.id
+  LEFT JOIN story_reactions r ON r.story_id=v.story_id AND r.user_id=v.user_id
+  WHERE v.story_id=$1 AND v.user_id<>$2
+  ORDER BY v.viewed_at DESC LIMIT 500
+ `,[req.params.id,req.user.id]);
+ res.json({ok:true,viewers:rows});
+}catch(e){next(e)}});
 app.post("/api/stories/:id/reaction",requireUser,async(req,res,next)=>{try{
  if(!originOk(req))return jsonError(res,403,"درخواست نامعتبر است.");const reaction=String(req.body.reaction||"like");if(!["like","love","wow"].includes(reaction))return jsonError(res,400,"واکنش معتبر نیست.");
  const story=await pool.query("SELECT user_id FROM stories WHERE id=$1 AND expires_at>now()",[req.params.id]);if(!story.rowCount)return jsonError(res,404,"استوری پیدا نشد.");
