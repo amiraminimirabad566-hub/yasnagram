@@ -116,7 +116,7 @@ export async function installReelFeatures(app, pool, requireUser) {
     try {
       const me=await getViewer(req,pool);
       const {rows}=await pool.query(`
-        SELECT r.id,r.caption,r.mime_type,r.created_at,u.username,p.display_name,p.avatar_url,
+        SELECT r.id,r.user_id,r.caption,r.mime_type,r.created_at,u.username,p.display_name,p.avatar_url,
           (SELECT count(*)::int FROM reel_views v WHERE v.reel_id=r.id) views_count,
           (SELECT count(*)::int FROM reel_likes l WHERE l.reel_id=r.id) likes_count,
           (SELECT count(*)::int FROM reel_comments c WHERE c.reel_id=r.id AND c.status='published') comments_count,
