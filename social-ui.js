@@ -160,7 +160,25 @@
     activeConversation=id;threadTitle.textContent=name;messageList.replaceChildren();
     try{
       const data=await request("/api/conversations/"+encodeURIComponent(id)+"/messages");
-      data.messages.forEach(m=>{const item=el("div",m.sender_id===window.__yasnagramUserId?"message-bubble mine":"message-bubble");if(m.body)item.append(el("p","",m.body));if(m.media_type){const image=el("img","message-media");image.src="/api/conversations/"+encodeURIComponent(id)+"/messages/"+encodeURIComponent(m.id)+"/media";image.alt="تصویر پیام";image.loading="lazy";item.append(image);}item.append(el("small","message-time",new Date(m.created_at).toLocaleTimeString("fa-IR",{hour:"2-digit",minute:"2-digit"})));messageList.append(item);});
+      data.messages.forEach(m=>{
+        const mine=String(m.sender_id)===String(window.__yasnagramUserId),item=el("article",mine?"message-bubble mine":"message-bubble");
+        if(m.reply_to_id)item.append(el("small","message-reply-preview","پاسخ به: "+(m.reply_body||"پیام حذف‌شده")));
+        if(m.deleted_at)item.append(el("p","message-deleted","این پیام حذف شده است."));
+        else if(m.body)item.append(el("p","message-body",m.body));
+        if(m.media_type&&!m.deleted_at){const image=el("img","message-media");image.src="/api/conversations/"+encodeURIComponent(id)+"/messages/"+encodeURIComponent(m.id)+"/media";image.alt="تصویر پیام";image.loading="lazy";item.append(image);}
+        const footer=el("div","message-footer"),timeLabel=new Date(m.created_at).toLocaleTimeString("fa-IR",{hour:"2-digit",minute:"2-digit"})+(m.edited_at?" · ویرایش‌شده":"");
+        footer.append(el("small","message-time",timeLabel));if(mine&&!m.deleted_at)footer.append(el("small","message-read-state",m.read_by_other?"✓✓ خوانده‌شده":"✓ ارسال‌شده"));item.append(footer);
+        if(!m.deleted_at){
+          const actions=el("div","message-actions"),reply=el("button","message-tool","پاسخ"),react=el("button","message-tool","واکنش");reply.type=react.type="button";
+          reply.onclick=()=>{messageInput.value="";messageInput.dataset.replyTo=m.id;messageInput.placeholder="در حال پاسخ به پیام؛ متن را بنویس...";messageInput.focus();};
+          react.onclick=async()=>{const value=prompt("واکنش را انتخاب کن: 👍 ❤️ 😂 😮 😢 👏","❤️");if(!["👍","❤️","😂","😮","😢","👏"].includes(value))return;try{await request("/api/conversations/"+encodeURIComponent(id)+"/messages/"+encodeURIComponent(m.id)+"/reactions",{method:"POST",body:JSON.stringify({reaction:value})});await loadMessages(id,name);}catch(e){toast(e.message);}};
+          actions.append(reply,react);
+          if(mine){const edit=el("button","message-tool","ویرایش"),remove=el("button","message-tool","حذف");edit.type=remove.type="button";edit.onclick=async()=>{const body=prompt("متن جدید پیام:",m.body||"");if(body===null)return;try{await request("/api/conversations/"+encodeURIComponent(id)+"/messages/"+encodeURIComponent(m.id),{method:"PATCH",body:JSON.stringify({body})});await loadMessages(id,name);}catch(e){toast(e.message);}};remove.onclick=async()=>{if(!confirm("این پیام برای همه اعضای گفت‌وگو حذف شود؟"))return;try{await request("/api/conversations/"+encodeURIComponent(id)+"/messages/"+encodeURIComponent(m.id),{method:"DELETE"});await loadMessages(id,name);await loadConversations();}catch(e){toast(e.message);}};actions.append(edit,remove);}
+          item.append(actions);
+        }
+        if(Array.isArray(m.reactions)&&m.reactions.length){const badges=el("div","message-reactions");m.reactions.forEach(r=>badges.append(el("span","message-reaction",r.reaction+" "+r.count+(r.mine?" · تو":""))));item.append(badges);}
+        messageList.append(item);
+      });
       messageList.scrollTop=messageList.scrollHeight;
     }catch(e){toast(e.message);}
   }
@@ -174,7 +192,7 @@
     e.preventDefault();const body=messageInput.value.trim(),file=messageFile.files?.[0];if((!body&&!file)||!activeConversation)return;
     if(file&&(!["image/jpeg","image/png","image/webp"].includes(file.type)||file.size>5*1024*1024)){toast("تصویر پیام باید JPG، PNG یا WebP و حداکثر ۵ مگابایت باشد.");return;}
     send.disabled=true;
-    try{let mediaBase64="";if(file)mediaBase64=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(String(reader.result).split(",")[1]||"");reader.onerror=reject;reader.readAsDataURL(file)});await request("/api/conversations/"+encodeURIComponent(activeConversation)+"/messages",{method:"POST",body:JSON.stringify({body,mediaType:file?.type||"",mediaBase64})});messageInput.value="";messageFile.value="";await loadMessages(activeConversation,threadTitle.textContent);await loadConversations();}
+    try{let mediaBase64="";if(file)mediaBase64=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(String(reader.result).split(",")[1]||"");reader.onerror=reject;reader.readAsDataURL(file)});await request("/api/conversations/"+encodeURIComponent(activeConversation)+"/messages",{method:"POST",body:JSON.stringify({body,mediaType:file?.type||"",mediaBase64,replyToId:messageInput.dataset.replyTo||null})});messageInput.value="";delete messageInput.dataset.replyTo;messageInput.placeholder="پیامت را بنویس...";messageFile.value="";await loadMessages(activeConversation,threadTitle.textContent);await loadConversations();}
     catch(err){toast(err.message);}finally{send.disabled=false;}
   });
   async function loadNotifications(){
