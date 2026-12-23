@@ -512,6 +512,14 @@ app.get("/api/stories/:id/media",async(req,res,next)=>{try{
  if(!rows.length)return res.status(404).end();
  res.set("Content-Type",rows[0].media_type);res.set("Cache-Control","private, max-age=300");res.send(rows[0].media_data);
  }catch(e){next(e)}});
+app.get("/api/stories/:id/audio",async(req,res,next)=>{try{
+ const me=await currentUser(req);
+ const {rows}=await pool.query(`SELECT s.music_type,s.music_data FROM stories s JOIN profiles p ON p.user_id=s.user_id
+ WHERE s.id=$1 AND s.music_data IS NOT NULL AND (s.user_id=$2 OR ((s.expires_at>now() OR EXISTS(SELECT 1 FROM story_highlight_items hi JOIN story_highlights h ON h.id=hi.highlight_id WHERE hi.story_id=s.id)) AND ((s.audience='public' AND (p.is_private=false OR EXISTS(SELECT 1 FROM follows f WHERE f.follower_id=$2 AND f.followed_id=s.user_id AND f.status='accepted'))) OR (s.audience='close_friends' AND EXISTS(SELECT 1 FROM close_friends cf WHERE cf.owner_id=s.user_id AND cf.friend_id=$2)))))
+ AND NOT EXISTS(SELECT 1 FROM blocks b WHERE (b.blocker_id=$2 AND b.blocked_id=s.user_id) OR (b.blocker_id=s.user_id AND b.blocked_id=$2))`,[req.params.id,me?.id||null]);
+ if(!rows.length)return res.status(404).end();
+ res.set("Content-Type",rows[0].music_type);res.set("Cache-Control","private, max-age=300");res.send(rows[0].music_data);
+ }catch(e){next(e)}});
 app.post("/api/users/:id/follow",requireUser,async(req,res,next)=>{try{if(!originOk(req))return jsonError(res,403,"درخواست نامعتبر است.");if(req.params.id===req.user.id)return jsonError(res,400,"نمی‌توانی خودت را دنبال کنی.");const {rows}=await pool.query("SELECT is_private FROM profiles WHERE user_id=$1",[req.params.id]);if(!rows.length)return jsonError(res,404,"کاربر پیدا نشد.");const status=rows[0].is_private?"pending":"accepted";const inserted=await pool.query("INSERT INTO follows(follower_id,followed_id,status) VALUES($1,$2,$3) ON CONFLICT(follower_id,followed_id) DO NOTHING RETURNING follower_id",[req.user.id,req.params.id,status]);if(inserted.rowCount)await pool.query("INSERT INTO notifications(id,user_id,actor_id,kind,target_id) VALUES($1,$2,$3,$4,$5)",[crypto.randomUUID(),req.params.id,req.user.id,status==="pending"?"follow_request":"follow",req.user.id]);res.json({ok:true,status})}catch(e){next(e)}});
 app.get("/api/suggestions",async(req,res,next)=>{try{
  const me=await currentUser(req);
