@@ -22,6 +22,13 @@ export async function installReelFeatures(app, pool, requireUser) {
       created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
       PRIMARY KEY(reel_id,user_id)
     );
+    CREATE TABLE IF NOT EXISTS reel_views (
+      reel_id TEXT NOT NULL REFERENCES reels(id) ON DELETE CASCADE,
+      user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      viewed_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+      PRIMARY KEY(reel_id,user_id)
+    );
+    CREATE INDEX IF NOT EXISTS reel_views_user_idx ON reel_views(user_id,viewed_at DESC);
     CREATE TABLE IF NOT EXISTS reel_likes (
       reel_id TEXT NOT NULL REFERENCES reels(id) ON DELETE CASCADE,
       user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
@@ -83,6 +90,7 @@ export async function installReelFeatures(app, pool, requireUser) {
       const me=await getViewer(req,pool);
       const {rows}=await pool.query(`
         SELECT r.id,r.caption,r.mime_type,r.created_at,u.username,p.display_name,p.avatar_url,
+          (SELECT count(*)::int FROM reel_views v WHERE v.reel_id=r.id) views_count,
           (SELECT count(*)::int FROM reel_likes l WHERE l.reel_id=r.id) likes_count,
           (SELECT count(*)::int FROM reel_comments c WHERE c.reel_id=r.id AND c.status='published') comments_count,
           EXISTS(SELECT 1 FROM reel_likes l WHERE l.reel_id=r.id AND l.user_id=$1) liked,
@@ -100,6 +108,44 @@ export async function installReelFeatures(app, pool, requireUser) {
         ORDER BY r.created_at DESC LIMIT 50
       `,[me?.id||null]);
       res.json({reels:rows});
+    } catch(e) { next(e); }
+  });
+
+  app.post("/api/reels/:id/views", requireUser, async (req,res,next) => {
+    try {
+      if(!sameOrigin(req)) return res.status(403).json({error:"درخواست نامعتبر است."});
+      if(!await canViewReel(req,req.params.id)) return res.status(404).json({error:"ریلز پیدا نشد."});
+      const owner=await pool.query("SELECT user_id FROM reels WHERE id=$1 AND status='published'",[req.params.id]);
+      if(!owner.rowCount) return res.status(404).json({error:"ریلز پیدا نشد."});
+      let counted=false;
+      if(owner.rows[0].user_id!==req.user.id){
+        const inserted=await pool.query("INSERT INTO reel_views(reel_id,user_id) VALUES($1,$2) ON CONFLICT DO NOTHING RETURNING reel_id",[req.params.id,req.user.id]);
+        counted=inserted.rowCount>0;
+      }
+      const {rows}=await pool.query("SELECT count(*)::int total FROM reel_views WHERE reel_id=$1",[req.params.id]);
+      res.json({ok:true,counted,views:rows[0].total});
+    } catch(e) { next(e); }
+  });
+
+  app.get("/api/creator/analytics", requireUser, async (req,res,next) => {
+    try {
+      const {rows}=await pool.query(`
+        SELECT
+          (SELECT count(*)::int FROM reels WHERE user_id=$1 AND status='published') reels_count,
+          (SELECT count(*)::int FROM reel_views v JOIN reels r ON r.id=v.reel_id WHERE r.user_id=$1 AND r.status='published') views_count,
+          (SELECT count(*)::int FROM reel_likes l JOIN reels r ON r.id=l.reel_id WHERE r.user_id=$1 AND r.status='published') likes_count,
+          (SELECT count(*)::int FROM reel_comments c JOIN reels r ON r.id=c.reel_id WHERE r.user_id=$1 AND r.status='published' AND c.status='published') comments_count,
+          (SELECT count(*)::int FROM follows WHERE followed_id=$1 AND status='accepted') followers_count,
+          (SELECT count(*)::int FROM follows WHERE follower_id=$1 AND status='accepted') following_count
+      `,[req.user.id]);
+      const {rows:daily}=await pool.query(`
+        SELECT to_char(date_trunc('day',v.viewed_at),'YYYY-MM-DD') day,count(*)::int views
+        FROM reel_views v JOIN reels r ON r.id=v.reel_id
+        WHERE r.user_id=$1 AND r.status='published' AND v.viewed_at>=now()-interval '30 days'
+        GROUP BY date_trunc('day',v.viewed_at)
+        ORDER BY date_trunc('day',v.viewed_at)
+      `,[req.user.id]);
+      res.json({ok:true,period_days:30,summary:rows[0],daily_views:daily});
     } catch(e) { next(e); }
   });
 

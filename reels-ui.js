@@ -15,6 +15,7 @@
     .reel-info{min-width:0;display:grid;grid-template-columns:34px minmax(0,1fr);align-items:center;column-gap:8px}.reel-info strong{font-size:14px}.reel-info p{grid-column:1/-1}.reel-avatar{width:34px;height:34px;border-radius:50%;object-fit:cover;border:1px solid #ffffff88}.reel-info p{font-size:13px;margin:5px 0 0;white-space:pre-wrap;overflow-wrap:anywhere}
     .reel-actions{display:grid;gap:9px;pointer-events:auto}.reel-actions button{min-width:76px}.reel-actions button.saved{color:#f6d36b}.reel-actions button{border:1px solid #ffffff55;border-radius:20px;background:#1119;color:white;padding:9px 11px;font-size:12px}
     .reel-actions button.liked{color:#ff789b}.reel-empty{color:white;text-align:center;padding:35px 20px}
+    .reel-view-count{color:#fff;font-size:12px;font-weight:700;text-shadow:0 2px 8px #000;white-space:nowrap;align-self:center;padding:6px 8px}
     .reel-upload{flex:0 0 auto;max-height:38vh;overflow:auto;padding:14px;background:#181818;color:#fff;border-bottom:1px solid #ffffff22;display:grid;gap:9px}
     .reel-upload input,.reel-upload textarea{width:100%;padding:10px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--text);font:inherit}
     .reel-upload small{font-size:11px;color:var(--muted)}
@@ -59,6 +60,7 @@
   if(mobile){const existing=mobile.querySelector("[data-reels-open], [data-open-social=\"reels\"]");if(existing){existing.classList.add("reel-nav-button");existing.addEventListener("click",openReels);}else{const b=el("button","reel-nav-button","▶ ریلز");b.type="button";b.addEventListener("click",openReels);mobile.prepend(b);}}
 
   let isAdmin=false, signedIn=false, feed=[];
+  const viewedReels=new Set();
   async function json(url,options={}) {
     const res=await fetch(url,{credentials:"same-origin",...options});
     const data=await res.json().catch(()=>({}));
@@ -87,6 +89,7 @@
       if(!feed.length){const empty=el("div","reel-empty","هنوز ریلزی منتشر نشده است. اولین ریلز را ارسال کن!");root.append(empty);return;}
       feed.forEach(reel=>{
         const card=el("article","reel-card"),video=el("video");
+        card.dataset.reelId=String(reel.id);
         video.src="/api/reels/"+encodeURIComponent(reel.id)+"/video";video.controls=false;video.playsInline=true;video.setAttribute("aria-label","ویدئوی ریلز");video.loop=true;video.muted=true;video.preload="metadata";video.addEventListener("click",()=>{if(video.paused)video.play().catch(()=>{});else video.pause();});
         const overlay=el("div","reel-overlay"),info=el("div","reel-info");
         info.append(el("strong","", "@"+reel.username+" · "+(reel.display_name||reel.username)));
@@ -101,11 +104,27 @@
         const comment=el("button","","◯ "+reel.comments_count+" دیدگاه");comment.addEventListener("click",()=>showComments(card,reel));
         const save=el("button","",reel.saved?"🔖 ذخیره‌شده":"🔖 ذخیره");if(reel.saved)save.classList.add("saved");
         save.addEventListener("click",async()=>{if(!signedIn){toast("برای ذخیره کردن وارد حساب شو.");return;}try{const d=await json("/api/reels/"+reel.id+"/saves",{method:reel.saved?"DELETE":"POST"});reel.saved=d.saved;save.textContent=reel.saved?"🔖 ذخیره‌شده":"🔖 ذخیره";save.classList.toggle("saved",reel.saved);}catch(e){toast(e.message);}});
+        const viewCount=el("span","reel-view-count","◉ "+(reel.views_count||0)+" بازدید");
         const sound=el("button","","🔇 صدا");sound.title="روشن یا خاموش کردن صدا";sound.addEventListener("click",()=>{video.muted=!video.muted;sound.textContent=video.muted?"🔇 صدا":"🔊 صدا";});
         const share=el("button","","↗ اشتراک");share.addEventListener("click",async()=>{const shareUrl=location.origin+"/?reel="+encodeURIComponent(reel.id);try{if(navigator.share)await navigator.share({title:"ریلز یسناگرام",text:reel.caption||("ریلز از @"+reel.username),url:shareUrl});else if(navigator.clipboard?.writeText){await navigator.clipboard.writeText(shareUrl);toast("پیوند ریلز کپی شد.");}else{toast("اشتراک‌گذاری در این مرورگر پشتیبانی نمی‌شود.");}}catch(e){if(e.name!=="AbortError")toast("اشتراک‌گذاری انجام نشد.");}});
-        actions.append(like,comment,save,share,sound);overlay.append(info,actions);card.append(video,overlay);root.append(card);
+        actions.append(like,comment,save,share,sound);overlay.append(info,actions,viewCount);card.append(video,overlay);root.append(card);
       });
-      const observer=new IntersectionObserver(entries=>entries.forEach(entry=>{const v=$("video",entry.target);if(entry.isIntersecting){v?.play().catch(()=>{});}else v?.pause();}),{root,threshold:.65});
+      const observer=new IntersectionObserver(entries=>entries.forEach(entry=>{
+        const v=$("video",entry.target);
+        if(entry.isIntersecting){
+          v?.play().catch(()=>{});
+          const reelId=entry.target.dataset.reelId;
+          if(signedIn && reelId && !viewedReels.has(reelId)){
+            viewedReels.add(reelId);
+            const reel=feed.find(item=>String(item.id)===reelId);
+            const countNode=$(".reel-view-count",entry.target);
+            json("/api/reels/"+encodeURIComponent(reelId)+"/views",{method:"POST"}).then(data=>{
+              if(reel)reel.views_count=data.views;
+              if(countNode)countNode.textContent="◉ "+data.views+" بازدید";
+            }).catch(()=>viewedReels.delete(reelId));
+          }
+        }else v?.pause();
+      }),{root,threshold:.65});
       root.querySelectorAll(".reel-card").forEach(card=>observer.observe(card));
     }catch(e){root.append(el("div","reel-empty",e.message));}
   }
