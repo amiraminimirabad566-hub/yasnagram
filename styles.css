@@ -2020,3 +2020,7 @@ body {
   .action-button { min-height: 36px; padding: 7px 9px; font-size: 10px; }
   .post-media { max-height: 72vh; }
 }
+
+
+.post-author-handle { direction: ltr; text-align: right; }
+.post-author-date { direction: rtl; text-align: right; font-size: 9px !important; opacity: .82; }
