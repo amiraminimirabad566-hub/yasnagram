@@ -381,6 +381,10 @@ app.delete("/api/comments/:id",requireUser,async(req,res,next)=>{try{
  await pool.query("UPDATE comments SET status='removed' WHERE id=$1",[req.params.id]);
  res.json({ok:true});
 }catch(e){next(e)}});
+app.get("/api/stories/archive",requireUser,async(req,res,next)=>{try{
+ const {rows}=await pool.query("SELECT id,text,media_type,created_at,expires_at,(media_data IS NOT NULL) has_media FROM stories WHERE user_id=$1 ORDER BY created_at DESC LIMIT 100",[req.user.id]);
+ res.json({stories:rows});
+}catch(e){next(e)}});
 app.get("/api/stories",async(req,res,next)=>{try{const me=await currentUser(req);const {rows}=await pool.query("SELECT s.id,s.user_id,s.text,s.media_type,s.created_at,s.expires_at,u.username,p.display_name FROM stories s JOIN users u ON u.id=s.user_id JOIN profiles p ON p.user_id=u.id WHERE s.expires_at>now() AND u.is_active=true AND (p.is_private=false OR s.user_id=$1 OR EXISTS(SELECT 1 FROM follows f WHERE f.follower_id=$1 AND f.followed_id=u.id AND f.status='accepted')) AND NOT EXISTS(SELECT 1 FROM blocks b WHERE (b.blocker_id=$1 AND b.blocked_id=u.id) OR (b.blocker_id=u.id AND b.blocked_id=$1)) ORDER BY s.created_at DESC LIMIT 100",[me?.id||null]);res.json({stories:rows})}catch(e){next(e)}});
 app.post("/api/stories",requireUser,async(req,res,next)=>{try{if(!originOk(req))return jsonError(res,403,"درخواست نامعتبر است.");const text=String(req.body.text||"").trim(),mediaType=String(req.body.mediaType||""),encoded=String(req.body.mediaBase64||"");if(text.length>160||(!text&&!encoded))return jsonError(res,400,"متن یا تصویر استوری را وارد کن.");if(encoded&&(!["image/jpeg","image/png","image/webp"].includes(mediaType)||!/^[A-Za-z0-9+/]+={0,2}$/.test(encoded)))return jsonError(res,400,"فرمت تصویر استوری معتبر نیست.");const media=encoded?Buffer.from(encoded,"base64"):null;if(media&&(!media.length||media.length>5*1024*1024))return jsonError(res,413,"تصویر استوری باید حداکثر ۵ مگابایت باشد.");if(needsReview(text))return res.status(202).json({ok:true,status:"pending",message:"این متن با قوانین ایمنی سازگار نیست."});const storyId=crypto.randomUUID();const {rows}=await pool.query("INSERT INTO stories(id,user_id,text,expires_at,media_type,media_data) VALUES($1,$2,$3,now()+interval '24 hours',$4,$5) RETURNING id,text,media_type,created_at,expires_at",[storyId,req.user.id,text,media?mediaType:null,media]);res.status(201).json({ok:true,story:{...rows[0],username:req.user.username,display_name:req.user.display_name}})}catch(e){next(e)}});
 app.delete("/api/stories/:id",requireUser,async(req,res,next)=>{try{
@@ -416,7 +420,15 @@ app.post("/api/stories/:id/reaction",requireUser,async(req,res,next)=>{try{
  await pool.query("INSERT INTO story_reactions(story_id,user_id,reaction) VALUES($1,$2,$3) ON CONFLICT(story_id,user_id) DO UPDATE SET reaction=EXCLUDED.reaction,created_at=now()",[req.params.id,req.user.id,reaction]);if(story.rows[0].user_id!==req.user.id)await pool.query("INSERT INTO notifications(id,user_id,actor_id,kind,target_id) VALUES($1,$2,$3,'story_reaction',$4)",[crypto.randomUUID(),story.rows[0].user_id,req.user.id,req.params.id]);
  res.json({ok:true,reaction});
 }catch(e){next(e)}});
-app.get("/api/stories/:id/media",async(req,res,next)=>{try{const {rows}=await pool.query("SELECT media_type,media_data FROM stories WHERE id=$1 AND expires_at>now() AND media_data IS NOT NULL",[req.params.id]);if(!rows.length)return res.status(404).end();res.set("Content-Type",rows[0].media_type);res.set("Cache-Control","private, max-age=300");res.send(rows[0].media_data)}catch(e){next(e)}});
+app.get("/api/stories/:id/media",async(req,res,next)=>{try{
+ const me=await currentUser(req);
+ const {rows}=await pool.query(`SELECT s.media_type,s.media_data FROM stories s JOIN profiles p ON p.user_id=s.user_id
+ WHERE s.id=$1 AND s.media_data IS NOT NULL
+ AND (s.user_id=$2 OR (s.expires_at>now() AND (p.is_private=false OR EXISTS(SELECT 1 FROM follows f WHERE f.follower_id=$2 AND f.followed_id=s.user_id AND f.status='accepted'))))
+ AND NOT EXISTS(SELECT 1 FROM blocks b WHERE (b.blocker_id=$2 AND b.blocked_id=s.user_id) OR (b.blocker_id=s.user_id AND b.blocked_id=$2))`,[req.params.id,me?.id||null]);
+ if(!rows.length)return res.status(404).end();
+ res.set("Content-Type",rows[0].media_type);res.set("Cache-Control","private, max-age=300");res.send(rows[0].media_data);
+ }catch(e){next(e)}});
 app.post("/api/users/:id/follow",requireUser,async(req,res,next)=>{try{if(!originOk(req))return jsonError(res,403,"درخواست نامعتبر است.");if(req.params.id===req.user.id)return jsonError(res,400,"نمی‌توانی خودت را دنبال کنی.");const {rows}=await pool.query("SELECT is_private FROM profiles WHERE user_id=$1",[req.params.id]);if(!rows.length)return jsonError(res,404,"کاربر پیدا نشد.");const status=rows[0].is_private?"pending":"accepted";const inserted=await pool.query("INSERT INTO follows(follower_id,followed_id,status) VALUES($1,$2,$3) ON CONFLICT(follower_id,followed_id) DO NOTHING RETURNING follower_id",[req.user.id,req.params.id,status]);if(inserted.rowCount)await pool.query("INSERT INTO notifications(id,user_id,actor_id,kind,target_id) VALUES($1,$2,$3,$4,$5)",[crypto.randomUUID(),req.params.id,req.user.id,status==="pending"?"follow_request":"follow",req.user.id]);res.json({ok:true,status})}catch(e){next(e)}});
 app.get("/api/suggestions",async(req,res,next)=>{try{
  const me=await currentUser(req);
