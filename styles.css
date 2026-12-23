@@ -2171,3 +2171,11 @@ body {
 .yasna-highlight-story{padding:10px;border:1px solid var(--line);border-radius:14px}
 .yasna-highlight-story p{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.8}
 .yasna-highlight-story img{display:block;width:100%;max-height:55vh;object-fit:contain;border-radius:12px;margin-top:8px}
+
+/* Profile pinned posts */
+.yasna-profile-post-top{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px}
+.yasna-pinned-label{display:inline-flex;align-items:center;gap:5px;width:max-content;padding:4px 8px;border-radius:999px;background:var(--soft);color:var(--primary);font-size:11px;font-weight:700}
+.yasna-pin-post{border:1px solid var(--line);border-radius:999px;background:var(--surface);color:var(--text);padding:6px 10px;font:inherit;font-size:11px;cursor:pointer}
+.yasna-pin-post:hover{border-color:var(--primary);color:var(--primary)}
+.yasna-pin-post:disabled{opacity:.55;cursor:wait}
+.yasna-profile-post:has(.yasna-pinned-label){border-color:color-mix(in srgb,var(--primary) 36%,var(--line))}
