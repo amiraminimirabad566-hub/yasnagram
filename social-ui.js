@@ -284,8 +284,8 @@
   window.YasnaGramOpenProfile=loadOwnProfile;
   const publicProfileDialog=modal("yasnaPublicProfileDialog","نمایه کاربر","اطلاعات و نوشته‌های عمومی این حساب.");
   publicProfileDialog.classList.add("yasnaPublicProfileDialog");
-  const publicProfileHero=el("section","yasna-profile-hero"),publicProfileAvatar=el("img","yasna-profile-avatar"),publicProfileIdentity=el("div","yasna-profile-identity"),publicProfileStats=el("div","yasna-profile-stats"),publicProfileBio=el("p","yasna-profile-bio",""),publicProfilePosts=el("div","yasna-profile-posts"),publicFollow=el("button","primary-button","دنبال‌کردن");
-  publicFollow.type="button";publicProfileAvatar.alt="تصویر نمایه";publicProfileHero.append(publicProfileAvatar,publicProfileIdentity,publicFollow);
+  const publicProfileHero=el("section","yasna-profile-hero"),publicProfileAvatar=el("img","yasna-profile-avatar"),publicProfileIdentity=el("div","yasna-profile-identity"),publicProfileStats=el("div","yasna-profile-stats"),publicProfileBio=el("p","yasna-profile-bio",""),publicProfilePosts=el("div","yasna-profile-posts"),publicFollow=el("button","primary-button","دنبال‌کردن"),publicVerify=el("button","outline-button","تأیید حساب");
+  publicFollow.type=publicVerify.type="button";publicProfileAvatar.alt="تصویر نمایه";publicProfileHero.append(publicProfileAvatar,publicProfileIdentity,publicFollow,publicVerify);
   publicProfileDialog.append(publicProfileHero,publicProfileStats,publicProfileBio,el("h3","yasna-profile-section-title","نوشته‌های عمومی"),publicProfilePosts);
   let publicProfileUser=null;
   async function loadPublicProfile(userId){
@@ -293,7 +293,7 @@
     try{
       const [data,me]=await Promise.all([request("/api/users/"+encodeURIComponent(userId)),signedIn()?request("/api/auth/me"):Promise.resolve({user:null})]),u=data.user||{};publicProfileUser=u;
       publicProfileAvatar.src="/api/users/"+encodeURIComponent(u.id)+"/avatar?v="+Date.now();publicProfileAvatar.onerror=()=>{publicProfileAvatar.removeAttribute("src");publicProfileAvatar.alt=(u.display_name||u.username||"ی").slice(0,1);};
-      publicProfileIdentity.replaceChildren(el("h2","",u.display_name||u.username),el("p","muted","@"+u.username));
+      const publicName=el("h2","",u.display_name||u.username);if(u.is_verified){const verified=el("span","verified-badge","✓");verified.title="حساب تأییدشده";publicName.append(verified);}publicProfileIdentity.replaceChildren(publicName,el("p","muted","@"+u.username));
       publicProfileBio.textContent=data.private?"این حساب خصوصی است. برای دیدن نوشته‌ها درخواست دنبال‌کردن بفرست.":(u.bio||"هنوز معرفی‌ای ثبت نشده است.");
       publicProfileStats.replaceChildren();
       [[u.posts_count||0,"نوشته",null],[u.followers_count||0,"دنبال‌کننده","followers"],[u.following_count||0,"دنبال‌شونده","following"]].forEach(([n,l,kind])=>{
@@ -301,6 +301,9 @@
         if(kind){cell.type="button";cell.addEventListener("click",()=>openFollowList(u.id,kind));}
         cell.append(el("strong","",String(n)),el("span","",l));publicProfileStats.append(cell);
       });
+      publicVerify.hidden=!me.user?.isAdmin;
+      publicVerify.textContent=u.is_verified?"لغو نشان تأیید":"تأیید حساب";
+      publicVerify.onclick=async()=>{try{const result=await request("/api/admin/users/"+encodeURIComponent(u.id)+"/verification",{method:"PUT",body:JSON.stringify({verified:!u.is_verified})});toast(result.user.is_verified?"نشان تأیید فعال شد.":"نشان تأیید برداشته شد.");await loadPublicProfile(u.id);}catch(e){toast(e.message);}};
       publicFollow.hidden=!signedIn()||!u.id||String(me.user?.id)===String(u.id);
       let followStatus=u.follow_status||"none";
       const updateFollowButton=()=>{
