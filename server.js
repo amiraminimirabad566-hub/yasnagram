@@ -132,6 +132,7 @@ async function initDb(){
  CREATE TABLE IF NOT EXISTS sessions(id TEXT PRIMARY KEY,user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,token_hash TEXT UNIQUE NOT NULL,expires_at TIMESTAMPTZ NOT NULL,created_at TIMESTAMPTZ NOT NULL DEFAULT now());
  CREATE INDEX IF NOT EXISTS sessions_token_idx ON sessions(token_hash);
  CREATE TABLE IF NOT EXISTS posts(id TEXT PRIMARY KEY,user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,body VARCHAR(1200) NOT NULL,visibility VARCHAR(16) NOT NULL DEFAULT 'public',status VARCHAR(16) NOT NULL DEFAULT 'published',created_at TIMESTAMPTZ NOT NULL DEFAULT now(),updated_at TIMESTAMPTZ NOT NULL DEFAULT now());
+ ALTER TABLE posts ADD COLUMN IF NOT EXISTS location_label VARCHAR(120);
  CREATE TABLE IF NOT EXISTS post_media(post_id TEXT NOT NULL REFERENCES posts(id) ON DELETE CASCADE,position SMALLINT NOT NULL CHECK(position BETWEEN 0 AND 3),media_type VARCHAR(40) NOT NULL,media_data BYTEA NOT NULL,created_at TIMESTAMPTZ NOT NULL DEFAULT now(),PRIMARY KEY(post_id,position));
  ALTER TABLE posts ADD COLUMN IF NOT EXISTS media_type VARCHAR(40);
  ALTER TABLE posts ADD COLUMN IF NOT EXISTS media_data BYTEA;
@@ -325,7 +326,7 @@ app.get("/api/posts",async(req,res,next)=>{try{
  let cursorClause="";
  if(hasCursor){params.push(cursorAt,cursorId);cursorClause=" AND (p.created_at,p.id)<($2::timestamptz,$3::text)";}
  params.push(limit+1);
- const {rows}=await pool.query(`SELECT p.id,p.user_id,p.body,p.media_type,p.created_at,p.pinned_at,u.username,u.is_verified,pr.display_name,
+ const {rows}=await pool.query(`SELECT p.id,p.user_id,p.body,p.media_type,p.location_label,p.created_at,p.pinned_at,u.username,u.is_verified,pr.display_name,
  (SELECT count(*)::int FROM likes l WHERE l.post_id=p.id) likes_count,
  (SELECT count(*)::int FROM comments c WHERE c.post_id=p.id AND c.status='published') comments_count,
  (SELECT count(*)::int FROM post_media pm WHERE pm.post_id=p.id) media_count,
@@ -341,7 +342,7 @@ app.get("/api/posts",async(req,res,next)=>{try{
  res.json({posts,hasMore,nextCursor:last?{created_at:last.created_at,id:last.id}:null});
  }catch(e){next(e)}});app.post("/api/posts",requireUser,async(req,res,next)=>{const client=await pool.connect();try{
  if(!originOk(req))return jsonError(res,403,"درخواست نامعتبر است.");
- const body=String(req.body.body||"").trim(),incoming=Array.isArray(req.body.mediaItems)?req.body.mediaItems:(req.body.mediaBase64?[{mediaType:req.body.mediaType,mediaBase64:req.body.mediaBase64}]:[]);
+ const body=String(req.body.body||"").trim(),location=String(req.body.location||"").trim().slice(0,120),incoming=Array.isArray(req.body.mediaItems)?req.body.mediaItems:(req.body.mediaBase64?[{mediaType:req.body.mediaType,mediaBase64:req.body.mediaBase64}]:[]);
  if(body.length>1200||(!body&&!incoming.length))return jsonError(res,400,"متن یا تصویر پست را وارد کن.");
  if(incoming.length>4)return jsonError(res,400,"در هر پست حداکثر ۴ عکس می‌توانی قرار بدهی.");
  const allowed=["image/jpeg","image/png","image/webp"],mediaItems=[];let totalBytes=0;
@@ -349,7 +350,7 @@ app.get("/api/posts",async(req,res,next)=>{try{
  if(totalBytes>8*1024*1024)return jsonError(res,413,"مجموع حجم عکس‌ها نباید بیشتر از ۸ مگابایت باشد.");
  const {rows}=await pool.query("SELECT count(*)::int total FROM posts WHERE user_id=$1 AND created_at>now()-interval '10 minutes'",[req.user.id]);if(rows[0].total>=5)return jsonError(res,429,"برای جلوگیری از هرزنامه کمی بعد دوباره تلاش کن.");
  const flagged=needsReview(body),id=crypto.randomUUID(),first=mediaItems[0]||null;await client.query("BEGIN");
- const {rows:post}=await client.query("INSERT INTO posts(id,user_id,body,status,media_type,media_data) VALUES($1,$2,$3,$4,$5,$6) RETURNING id,body,media_type,created_at",[id,req.user.id,body,flagged?"pending":"published",first?.type||null,first?.data||null]);
+ const {rows:post}=await client.query("INSERT INTO posts(id,user_id,body,status,media_type,media_data,location_label) VALUES($1,$2,$3,$4,$5,$6,$7) RETURNING id,body,media_type,location_label,created_at",[id,req.user.id,body,flagged?"pending":"published",first?.type||null,first?.data||null,location||null]);
  for(let i=0;i<mediaItems.length;i++)await client.query("INSERT INTO post_media(post_id,position,media_type,media_data) VALUES($1,$2,$3,$4)",[id,i,mediaItems[i].type,mediaItems[i].data]);
  await client.query("COMMIT");if(flagged)return res.status(202).json({ok:true,status:"pending",message:"پست برای بررسی ایمنی نگه داشته شد و فعلاً عمومی نیست."});
  res.status(201).json({ok:true,status:"published",post:{...post[0],media_count:mediaItems.length,username:req.user.username,display_name:req.user.display_name}});
