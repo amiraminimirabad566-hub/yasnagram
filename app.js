@@ -35,7 +35,7 @@ const form=node("form","comment-form"),input=node("input"),send=node("button","s
 });p.commentsCount=(data.comments||[]).length;commentCount.textContent=fa(p.commentsCount)}catch(err){toast(err.message)}}if(p.remote&&state.user&&String(p.userId)!==String(state.user.id)){
  const recordView=()=>fetch("/api/posts/"+encodeURIComponent(p.id)+"/views",{method:"POST",credentials:"same-origin"}).catch(()=>{});
  if("IntersectionObserver" in window){
-  const observer=new IntersectionObserver(entries=>{if(entries.some(entry=>entry.isIntersecting)){recordView();observer.disconnect();}},{threshold:0.6});
+  const observer=new IntersectionObserver(entries=>{if(entries.some(entry=>entry.isIntersecting)){recordView();observer.disconnect();}},{threshold:0.15});
   observer.observe(a);
  }else recordView();
  }
