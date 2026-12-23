@@ -91,10 +91,41 @@
     <div class="modal-icon">◉</div><h2>نمایه تو</h2><p class="muted">نام و معرفی کوتاهت رو وارد کن.</p>
     <form id="profileForm" class="modal-form"><label>نام نمایشی<input id="nameInput" maxlength="32" placeholder="مثلاً یسنا" required></label><label>درباره من<textarea id="bioInput" maxlength="120" placeholder="چند کلمه درباره خودت..."></textarea></label><label>وب‌سایت یا لینک شخصی<input id="websiteInput" type="url" maxlength="200" placeholder="https://example.com" inputmode="url"></label><small class="muted">لینک باید با https:// یا http:// شروع شود.</small><label class="privacy-setting"><input id="privateProfileInput" type="checkbox"> خصوصی‌کردن حساب؛ فقط دنبال‌کننده‌های تأییدشده پست‌هایم را ببینند.</label><button class="primary-button full" type="submit">ذخیره تغییرات</button></form>
   </dialog>
-  <dialog id="storyDialog" class="modal">
+  <dialog id="storyDialog" class="modal story-editor-dialog">
     <form method="dialog" class="modal-close"><button aria-label="بستن" class="close-button">×</button></form>
-    <div class="modal-icon">✧</div><h2>لحظه امروزت</h2><p class="muted">یک جمله کوتاه برای ۲۴ ساعت آینده بنویس.</p>
-    <form id="storyForm" class="modal-form"><textarea id="storyInput" maxlength="160" placeholder="امروز حالم..."></textarea><label>افزودن تصویر (اختیاری)<input id="storyMediaInput" type="file" accept="image/jpeg,image/png,image/webp"></label><button class="primary-button full" type="submit">ثبت لحظه</button></form>
+    <div class="story-editor-shell">
+      <div class="story-editor-preview" id="storyEditorPreview">
+        <div class="story-editor-empty" id="storyEditorEmpty"><span>＋</span><strong>لحظه‌ات را بساز</strong><small>عکس انتخاب کن یا یک متن زیبا بنویس</small></div>
+        <img id="storyEditorImage" alt="پیش‌نمایش استوری" hidden>
+        <canvas id="storyDrawCanvas" hidden></canvas>
+        <div class="story-editor-overlay-text" id="storyOverlayText"></div>
+        <div class="story-editor-caption" id="storyOverlayCaption"></div>
+      </div>
+      <div class="story-editor-tools">
+        <div class="story-editor-heading"><span class="story-editor-mark">✦</span><div><h2>ساخت استوری</h2><p>لحظه‌ات را به سبک یسناگرام منتشر کن</p></div></div>
+        <label class="story-editor-file">▧ انتخاب عکس یا ویدئو<input id="storyMediaInput" type="file" accept="image/jpeg,image/png,image/webp,video/mp4,video/webm"></label>
+        <label class="story-editor-field">متن روی استوری<textarea id="storyOverlayInput" maxlength="160" placeholder="یک جمله کوتاه و قشنگ..."></textarea></label>
+        <div class="story-tool-grid">
+          <button type="button" data-story-tool="text">Aa متن</button>
+          <button type="button" data-story-tool="sticker">☺ استیکر</button>
+          <button type="button" data-story-tool="draw">✎ نقاشی</button>
+          <button type="button" data-story-tool="filter">◐ افکت</button>
+        </div>
+        <div class="story-editor-extra">
+          <label>موسیقی استوری<input id="storyMusicInput" type="file" accept="audio/mpeg,audio/mp4,audio/ogg,audio/wav"></label>
+          <label>متن استوری<textarea id="storyInput" maxlength="160" placeholder="توضیح کوتاه (اختیاری)"></textarea></label>
+          <label>مخاطبان<select id="storyAudience"><option value="public">استوری من</option><option value="close_friends">دوستان نزدیک</option></select></label>
+          <div class="story-close-friends-manage"><input id="closeFriendUsername" maxlength="24" placeholder="نام کاربری دوست نزدیک"><button type="button" id="addCloseFriend">افزودن</button></div>
+          <small id="closeFriendsStatus" class="muted">برای انتشار مخصوص دوستان نزدیک، ابتدا آن‌ها را اضافه کن.</small>
+        </div>
+        <div class="story-editor-share">
+          <button type="button" class="story-share-target" data-story-audience="public">◉ استوری تو</button>
+          <button type="button" class="story-share-target" data-story-audience="close_friends">✳ دوستان نزدیک</button>
+          <button type="submit" class="story-share-send" id="storyPublishButton" form="storyForm">➜</button>
+        </div>
+        <form id="storyForm" class="story-editor-submit"><button class="primary-button full" type="submit">انتشار استوری</button></form>
+      </div>
+    </div>
   </dialog>
   <dialog id="storyViewer" class="modal story-viewer">
     <form method="dialog" class="modal-close"><button aria-label="بستن" class="close-button">×</button></form>
