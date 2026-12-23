@@ -34,6 +34,54 @@ export async function installSocialFeatures(app, pool, requireUser) {
     CREATE INDEX IF NOT EXISTS message_reads_user_idx ON message_reads(user_id,read_at DESC);
   `);
 
+
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS hashtags(tag VARCHAR(40) PRIMARY KEY,created_at TIMESTAMPTZ NOT NULL DEFAULT now());
+    CREATE TABLE IF NOT EXISTS post_hashtags(post_id TEXT NOT NULL REFERENCES posts(id) ON DELETE CASCADE,tag VARCHAR(40) NOT NULL REFERENCES hashtags(tag) ON DELETE CASCADE,created_at TIMESTAMPTZ NOT NULL DEFAULT now(),PRIMARY KEY(post_id,tag));
+    CREATE INDEX IF NOT EXISTS post_hashtags_tag_idx ON post_hashtags(tag,created_at DESC);
+    CREATE OR REPLACE FUNCTION yasna_sync_post_hashtags() RETURNS trigger AS $$
+    BEGIN
+      DELETE FROM post_hashtags WHERE post_id=NEW.id;
+      INSERT INTO hashtags(tag)
+      SELECT DISTINCT lower((matches)[1]) FROM regexp_matches(COALESCE(NEW.body,''), '#([[:alnum:]_آ-ی]{2,40})', 'g') AS matches
+      ON CONFLICT(tag) DO NOTHING;
+      INSERT INTO post_hashtags(post_id,tag)
+      SELECT NEW.id,lower((matches)[1]) FROM regexp_matches(COALESCE(NEW.body,''), '#([[:alnum:]_آ-ی]{2,40})', 'g') AS matches
+      ON CONFLICT(post_id,tag) DO NOTHING;
+      RETURN NEW;
+    END;
+    $$ LANGUAGE plpgsql;
+    DROP TRIGGER IF EXISTS yasna_posts_hashtags_sync ON posts;
+    CREATE TRIGGER yasna_posts_hashtags_sync AFTER INSERT OR UPDATE OF body ON posts FOR EACH ROW EXECUTE FUNCTION yasna_sync_post_hashtags();
+    CREATE OR REPLACE FUNCTION yasna_notify_mentions() RETURNS trigger AS $$
+    DECLARE mention_username TEXT; mentioned_id TEXT; notification_kind TEXT;
+    BEGIN
+      IF NEW.status IS DISTINCT FROM 'published' THEN RETURN NEW; END IF;
+      notification_kind := CASE WHEN TG_TABLE_NAME='posts' THEN 'mention_post' ELSE 'mention_comment' END;
+      FOR mention_username IN
+        SELECT DISTINCT lower((matches)[1]) FROM regexp_matches(COALESCE(NEW.body,''), '@([a-zA-Z0-9_]{3,24})', 'g') AS matches
+      LOOP
+        SELECT id INTO mentioned_id FROM users WHERE username=mention_username AND is_active=true;
+        IF mentioned_id IS NOT NULL AND mentioned_id<>NEW.user_id THEN
+          INSERT INTO notifications(id,user_id,actor_id,kind,target_id) VALUES(gen_random_uuid()::text,mentioned_id,NEW.user_id,notification_kind,NEW.id);
+        END IF;
+        mentioned_id := NULL;
+      END LOOP;
+      RETURN NEW;
+    END;
+    $$ LANGUAGE plpgsql;
+    DROP TRIGGER IF EXISTS yasna_posts_mentions_notify ON posts;
+    CREATE TRIGGER yasna_posts_mentions_notify AFTER INSERT OR UPDATE OF body,status ON posts FOR EACH ROW EXECUTE FUNCTION yasna_notify_mentions();
+    DROP TRIGGER IF EXISTS yasna_comments_mentions_notify ON comments;
+    CREATE TRIGGER yasna_comments_mentions_notify AFTER INSERT ON comments FOR EACH ROW EXECUTE FUNCTION yasna_notify_mentions();
+    INSERT INTO hashtags(tag)
+    SELECT DISTINCT lower((matches)[1]) FROM posts p,regexp_matches(COALESCE(p.body,''), '#([[:alnum:]_آ-ی]{2,40})', 'g') AS matches
+    WHERE p.status='published' ON CONFLICT(tag) DO NOTHING;
+    INSERT INTO post_hashtags(post_id,tag)
+    SELECT DISTINCT p.id,lower((matches)[1]) FROM posts p,regexp_matches(COALESCE(p.body,''), '#([[:alnum:]_آ-ی]{2,40})', 'g') AS matches
+    WHERE p.status='published' ON CONFLICT(post_id,tag) DO NOTHING;
+  `);
+
   app.get("/api/users/:id", async (req, res, next) => {
     try {
       const me = await pool.query("SELECT id FROM users WHERE id=$1 AND is_active=true", [req.params.id]);
@@ -392,4 +440,39 @@ export async function installSocialFeatures(app, pool, requireUser) {
       res.json({ posts:rows });
     } catch(e) { next(e); }
   });
+
+  app.get("/api/hashtags/trending", async (req,res,next) => {
+    try {
+      const viewer=await readViewer(req);
+      const {rows}=await pool.query(`
+        SELECT h.tag,count(DISTINCT ph.post_id)::int posts_count,max(p.created_at) latest_post_at
+        FROM hashtags h JOIN post_hashtags ph ON ph.tag=h.tag
+        JOIN posts p ON p.id=ph.post_id JOIN users u ON u.id=p.user_id JOIN profiles pr ON pr.user_id=u.id
+        WHERE p.status='published' AND p.visibility='public' AND pr.is_private=false AND u.is_active=true
+          AND NOT EXISTS(SELECT 1 FROM blocks b WHERE $1::text IS NOT NULL AND ((b.blocker_id=$1 AND b.blocked_id=u.id) OR (b.blocker_id=u.id AND b.blocked_id=$1)))
+        GROUP BY h.tag ORDER BY posts_count DESC,latest_post_at DESC LIMIT 20
+      `,[viewer]);
+      res.json({hashtags:rows});
+    } catch(e) { next(e); }
+  });
+
+  app.get("/api/hashtags/:tag", async (req,res,next) => {
+    try {
+      const tag=clean(req.params.tag,40).replace(/^#/,"").toLocaleLowerCase();
+      if(!/^[\\p{L}\\p{N}_]{2,40}$/u.test(tag)) return fail(res,400,"هشتگ معتبر نیست.");
+      const viewer=await readViewer(req);
+      const {rows}=await pool.query(`
+        SELECT p.id,p.user_id,p.body,p.created_at,u.username,pr.display_name,
+          (SELECT count(*)::int FROM likes l WHERE l.post_id=p.id) likes_count,
+          (SELECT count(*)::int FROM comments c WHERE c.post_id=p.id AND c.status='published') comments_count
+        FROM post_hashtags ph JOIN posts p ON p.id=ph.post_id
+        JOIN users u ON u.id=p.user_id JOIN profiles pr ON pr.user_id=u.id
+        WHERE ph.tag=$1 AND p.status='published' AND p.visibility='public' AND pr.is_private=false AND u.is_active=true
+          AND NOT EXISTS(SELECT 1 FROM blocks b WHERE $2::text IS NOT NULL AND ((b.blocker_id=$2 AND b.blocked_id=u.id) OR (b.blocker_id=u.id AND b.blocked_id=$2)))
+        ORDER BY p.created_at DESC LIMIT 50
+      `,[tag,viewer]);
+      res.json({hashtag:tag,posts:rows,posts_count:rows.length});
+    } catch(e) { next(e); }
+  });
+
 }
