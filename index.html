@@ -100,6 +100,14 @@
         <canvas id="storyDrawCanvas" hidden></canvas>
         <div class="story-editor-overlay-text" id="storyOverlayText"></div>
         <div class="story-editor-caption" id="storyOverlayCaption"></div>
+        <div class="story-editor-quick-tools" aria-label="ابزارهای استوری">
+          <button type="button" class="story-quick-upload" id="storyQuickUpload" aria-label="انتخاب عکس یا ویدئو">‹</button>
+          <button type="button" data-story-tool="music" aria-label="افزودن موسیقی">♫</button>
+          <button type="button" data-story-tool="filter" aria-label="افکت و فیلتر">✦</button>
+          <button type="button" data-story-tool="sticker" aria-label="افزودن استیکر">☻</button>
+          <button type="button" data-story-tool="text" aria-label="افزودن متن">Aa</button>
+          <span class="story-music-status" id="storyMusicStatus" hidden></span>
+        </div>
       </div>
       <div class="story-editor-tools">
         <div class="story-editor-heading"><span class="story-editor-mark">✦</span><div><h2>ساخت استوری</h2><p>لحظه‌ات را به سبک یسناگرام منتشر کن</p></div></div>
@@ -112,7 +120,7 @@
           <button type="button" data-story-tool="filter">◐ افکت</button>
         </div>
         <div class="story-editor-extra">
-          <label>موسیقی استوری<input id="storyMusicInput" type="file" accept="audio/mpeg,audio/mp4,audio/ogg,audio/wav"></label>
+          <label class="story-music-picker">موسیقی استوری<input id="storyMusicInput" type="file" accept="audio/mpeg,audio/mp4,audio/ogg,audio/wav"></label>
           <label>متن استوری<textarea id="storyInput" maxlength="160" placeholder="توضیح کوتاه (اختیاری)"></textarea></label>
           <label>مخاطبان<select id="storyAudience"><option value="public">استوری من</option><option value="close_friends">دوستان نزدیک</option></select></label>
           <div class="story-close-friends-manage"><input id="closeFriendUsername" maxlength="24" placeholder="نام کاربری دوست نزدیک"><button type="button" id="addCloseFriend">افزودن</button></div>
