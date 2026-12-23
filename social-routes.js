@@ -41,6 +41,26 @@ export async function installSocialFeatures(app, pool, requireUser) {
     CREATE INDEX IF NOT EXISTS post_hashtags_tag_idx ON post_hashtags(tag,created_at DESC);
     CREATE TABLE IF NOT EXISTS post_views(post_id TEXT NOT NULL REFERENCES posts(id) ON DELETE CASCADE,user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,viewed_at TIMESTAMPTZ NOT NULL DEFAULT now(),PRIMARY KEY(post_id,user_id));
     CREATE INDEX IF NOT EXISTS post_views_user_idx ON post_views(user_id,viewed_at DESC);
+    CREATE OR REPLACE FUNCTION yasna_notify_story_mentions() RETURNS trigger AS $
+    DECLARE mention_username TEXT; mentioned_id TEXT;
+    BEGIN
+      FOR mention_username IN
+        SELECT DISTINCT lower((match)[1])
+        FROM regexp_matches(COALESCE(NEW.text,''), '@([a-zA-Z0-9_]{3,24})', 'g') AS matches(match)
+      LOOP
+        SELECT id INTO mentioned_id FROM users WHERE username=mention_username AND is_active=true;
+        IF mentioned_id IS NOT NULL AND mentioned_id<>NEW.user_id THEN
+          INSERT INTO notifications(id,user_id,actor_id,kind,target_id)
+          VALUES(gen_random_uuid()::text,mentioned_id,NEW.user_id,'mention_story',NEW.id);
+        END IF;
+        mentioned_id := NULL;
+      END LOOP;
+      RETURN NEW;
+    END;
+    $ LANGUAGE plpgsql;
+    DROP TRIGGER IF EXISTS yasna_stories_mentions_notify ON stories;
+    CREATE TRIGGER yasna_stories_mentions_notify AFTER INSERT ON stories FOR EACH ROW EXECUTE FUNCTION yasna_notify_story_mentions();
+
     CREATE OR REPLACE FUNCTION yasna_sync_post_hashtags() RETURNS trigger AS $$
     BEGIN
       DELETE FROM post_hashtags WHERE post_id=NEW.id;
