@@ -56,11 +56,11 @@ const jsonError = (res,status,error) => res.status(status).json({error});
 const blockedTerms = ["porn","xxx","پورن","نود","سکس","برهنگی","برهنه","محتوای جنسی صریح","فیلم جنسی"];
 const needsReview = text => blockedTerms.some(term => text.toLocaleLowerCase("fa").includes(term));
 const validText = (v,max) => typeof v==="string" && v.trim().length>0 && v.trim().length<=max;
-const publicUser = u => ({id:u.id,username:u.username,email:u.email,displayName:u.display_name||u.username,bio:u.bio||"",website:u.website||"",avatarUrl:u.avatar_url||null,isAdmin:!!u.is_admin,emailVerified:!!u.email_verified_at});
+const publicUser = u => ({id:u.id,username:u.username,email:u.email,displayName:u.display_name||u.username,bio:u.bio||"",website:u.website||"",avatarUrl:u.avatar_url||null,isAdmin:!!u.is_admin,isVerified:!!u.is_verified,emailVerified:!!u.email_verified_at});
 async function currentUser(req) {
   const token=req.cookies?.yasnagram_session || req.headers.cookie?.split(";").map(x=>x.trim()).find(x=>x.startsWith("yasnagram_session="))?.slice(18);
   if(!token) return null;
-  const {rows}=await pool.query(`SELECT u.id,u.username,u.email,u.is_admin,u.email_verified_at,p.display_name,p.bio,p.avatar_url,p.website
+  const {rows}=await pool.query(`SELECT u.id,u.username,u.email,u.is_admin,u.is_verified,u.email_verified_at,p.display_name,p.bio,p.avatar_url,p.website
     FROM sessions s JOIN users u ON u.id=s.user_id LEFT JOIN profiles p ON p.user_id=u.id
     WHERE s.token_hash=$1 AND s.expires_at>now() AND u.is_active=true`,[hash(decodeURIComponent(token))]);
   return rows[0]||null;
@@ -251,7 +251,7 @@ app.get("/api/posts",async(req,res,next)=>{try{
  let cursorClause="";
  if(hasCursor){params.push(cursorAt,cursorId);cursorClause=" AND (p.created_at,p.id)<($2::timestamptz,$3::text)";}
  params.push(limit+1);
- const {rows}=await pool.query(`SELECT p.id,p.user_id,p.body,p.media_type,p.created_at,u.username,pr.display_name,
+ const {rows}=await pool.query(`SELECT p.id,p.user_id,p.body,p.media_type,p.created_at,u.username,u.is_verified,pr.display_name,
  (SELECT count(*)::int FROM likes l WHERE l.post_id=p.id) likes_count,
  (SELECT count(*)::int FROM comments c WHERE c.post_id=p.id AND c.status='published') comments_count,
  EXISTS(SELECT 1 FROM likes l WHERE l.post_id=p.id AND l.user_id=$1) liked
