@@ -105,8 +105,9 @@ export async function installReelFeatures(app, pool, requireUser) {
               (b.blocker_id=$1 AND b.blocked_id=r.user_id) OR
               (b.blocker_id=r.user_id AND b.blocked_id=$1)
           )
+          AND ($2::boolean=false OR EXISTS(SELECT 1 FROM follows ff WHERE ff.follower_id=$1 AND ff.followed_id=r.user_id AND ff.status='accepted'))
         ORDER BY r.created_at DESC LIMIT 50
-      `,[me?.id||null]);
+      `,[me?.id||null,req.query.following==="1"]);
       res.json({reels:rows});
     } catch(e) { next(e); }
   });
