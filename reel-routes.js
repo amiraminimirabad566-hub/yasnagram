@@ -93,16 +93,36 @@ export async function installReelFeatures(app, pool, requireUser) {
     } catch(e) { next(e); }
   });
 
+  app.post("/api/users/:id/follow", requireUser, async (req,res,next) => {
+    try {
+      if(!sameOrigin(req)) return res.status(403).json({error:"درخواست نامعتبر است."});
+      const targetId=String(req.params.id||"");
+      if(targetId===req.user.id) return res.status(400).json({error:"نمی‌توانی خودت را دنبال کنی."});
+      const target=await pool.query("SELECT u.id,p.is_private FROM users u JOIN profiles p ON p.user_id=u.id WHERE u.id=$1 AND u.is_active=true",[targetId]);
+      if(!target.rowCount) return res.status(404).json({error:"کاربر پیدا نشد."});
+      const blocked=await pool.query("SELECT 1 FROM blocks WHERE (blocker_id=$1 AND blocked_id=$2) OR (blocker_id=$2 AND blocked_id=$1)",[req.user.id,targetId]);
+      if(blocked.rowCount) return res.status(403).json({error:"امکان دنبال‌کردن این کاربر وجود ندارد."});
+      const status=target.rows[0].is_private?"pending":"accepted";
+      await pool.query("INSERT INTO follows(follower_id,followed_id,status) VALUES($1,$2,$3) ON CONFLICT(follower_id,followed_id) DO NOTHING",[req.user.id,targetId,status]);
+      const current=await pool.query("SELECT status FROM follows WHERE follower_id=$1 AND followed_id=$2",[req.user.id,targetId]);
+      if(current.rows[0]?.status==="accepted") {
+        await pool.query("INSERT INTO notifications(id,user_id,actor_id,kind,target_id) VALUES($1,$2,$3,'follow',$4) ON CONFLICT DO NOTHING",[crypto.randomUUID(),targetId,req.user.id,targetId]);
+      }
+      res.json({ok:true,status:current.rows[0]?.status||status});
+    } catch(e) { next(e); }
+  });
+
   app.get("/api/reels", async (req,res,next) => {
     try {
       const me=await getViewer(req,pool);
       const {rows}=await pool.query(`
-        SELECT r.id,r.caption,r.mime_type,r.created_at,u.username,p.display_name,p.avatar_url,
+        SELECT r.id,r.user_id,r.caption,r.mime_type,r.created_at,u.username,p.display_name,p.avatar_url,
           (SELECT count(*)::int FROM reel_views v WHERE v.reel_id=r.id) views_count,
           (SELECT count(*)::int FROM reel_likes l WHERE l.reel_id=r.id) likes_count,
           (SELECT count(*)::int FROM reel_comments c WHERE c.reel_id=r.id AND c.status='published') comments_count,
           EXISTS(SELECT 1 FROM reel_likes l WHERE l.reel_id=r.id AND l.user_id=$1) liked,
-          EXISTS(SELECT 1 FROM reel_saves s WHERE s.reel_id=r.id AND s.user_id=$1) saved
+          EXISTS(SELECT 1 FROM reel_saves s WHERE s.reel_id=r.id AND s.user_id=$1) saved,
+          COALESCE((SELECT f.status FROM follows f WHERE f.follower_id=$1 AND f.followed_id=r.user_id),'none') follow_status
         FROM reels r JOIN users u ON u.id=r.user_id JOIN profiles p ON p.user_id=u.id
         WHERE r.status='published' AND u.is_active=true
           AND (p.is_private=false OR r.user_id=$1 OR EXISTS(

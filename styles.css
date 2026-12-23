@@ -2619,3 +2619,5 @@ body {
 .post-gallery-arrow:disabled{opacity:.3;cursor:default}
 .post-gallery-counter{position:absolute;top:12px;left:12px;padding:4px 9px;border-radius:20px;background:rgba(15,23,42,.68);color:#fff;font-size:11px}
 @media(max-width:760px){.post-gallery{width:calc(100% + 24px);max-width:none;margin:0 -12px 8px;border-radius:0}.post-gallery .post-media{max-height:78vh;border-radius:0}}
+
+.reel-follow-button.following{background:#ffffff;color:#171717;border-color:#fff}
