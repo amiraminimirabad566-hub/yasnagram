@@ -2110,3 +2110,10 @@ body {
 .auth-account-details{display:grid;gap:3px;flex:1;min-width:0}
 .auth-account-details small,.auth-account-state{color:var(--muted,#718096);font-size:12px}
 .auth-account-state{white-space:nowrap}
+
+/* Clickable hashtag and mention tokens */
+.content-token{display:inline;border:0;padding:0 2px;margin:0 1px;background:transparent;font:inherit;font-weight:700;cursor:pointer;vertical-align:baseline}
+.content-hashtag{color:#087fbd}
+.content-mention{color:#6554c0}
+.content-token:hover{text-decoration:underline;text-underline-offset:3px}
+.content-token:focus-visible{outline:2px solid currentColor;outline-offset:2px;border-radius:4px}
