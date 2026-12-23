@@ -2,6 +2,17 @@
   "use strict";
   const $ = (s, root=document) => root.querySelector(s);
   const el = (tag, cls, text) => { const n=document.createElement(tag); if(cls)n.className=cls; if(text!==undefined)n.textContent=text; return n; };
+  function appendExploreTokens(target,value){
+ const source=String(value||""),pattern=/(#[\\p{L}\\p{N}_]{2,40}|@[a-zA-Z0-9_]{3,24})/gu;
+ let cursor=0,match;
+ while((match=pattern.exec(source))){
+  if(match.index>cursor)target.append(document.createTextNode(source.slice(cursor,match.index)));
+  const token=match[0],button=el("button","content-token "+(token.startsWith("#")?"content-hashtag":"content-mention"),token);
+  button.type="button";button.addEventListener("click",()=>{search.value=token.startsWith("#")?token:token.slice(1);loadExplore(search.value);});
+  target.append(button);cursor=pattern.lastIndex;
+ }
+ if(cursor<source.length)target.append(document.createTextNode(source.slice(cursor)));
+}
   const toast = message => { const n=$("#toast"); if(n){n.textContent=message;n.classList.add("show");setTimeout(()=>n.classList.remove("show"),2600);} };
   const request = async (url, options={}) => {
     const response=await fetch(url,{credentials:"same-origin",...options,headers:{"content-type":"application/json",...(options.headers||{})}});
@@ -42,7 +53,7 @@
     posts.forEach(post=>{
       const item=el("article","social-result explore-post-result");
       const head=el("button","social-profile-link",(post.display_name||post.username||"کاربر یسناگرام")+" · @"+(post.username||""));
-      const body=el("p","explore-post-body",post.body||"نوشته تصویری");
+      const body=el("p","explore-post-body");appendExploreTokens(body,post.body||"نوشته تصویری");
       const meta=el("small","muted","♥ "+(post.likes_count||0)+" · "+new Date(post.created_at).toLocaleDateString("fa-IR"));
       head.type="button";if(post.user_id)head.addEventListener("click",()=>loadPublicProfile(post.user_id));
       item.append(head,body,meta);people.append(item);
