@@ -144,6 +144,10 @@ async function initDb(){
  ALTER TABLE stories ADD COLUMN IF NOT EXISTS media_data BYTEA;
  CREATE TABLE IF NOT EXISTS story_views(story_id TEXT NOT NULL REFERENCES stories(id) ON DELETE CASCADE,user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,viewed_at TIMESTAMPTZ NOT NULL DEFAULT now(),PRIMARY KEY(story_id,user_id));
  CREATE TABLE IF NOT EXISTS story_reactions(story_id TEXT NOT NULL REFERENCES stories(id) ON DELETE CASCADE,user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,reaction VARCHAR(16) NOT NULL DEFAULT 'like',created_at TIMESTAMPTZ NOT NULL DEFAULT now(),PRIMARY KEY(story_id,user_id));
+ CREATE TABLE IF NOT EXISTS story_highlights(id TEXT PRIMARY KEY,user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,title VARCHAR(32) NOT NULL,created_at TIMESTAMPTZ NOT NULL DEFAULT now(),updated_at TIMESTAMPTZ NOT NULL DEFAULT now());
+ CREATE TABLE IF NOT EXISTS story_highlight_items(highlight_id TEXT NOT NULL REFERENCES story_highlights(id) ON DELETE CASCADE,story_id TEXT NOT NULL REFERENCES stories(id) ON DELETE CASCADE,position INTEGER NOT NULL DEFAULT 0,added_at TIMESTAMPTZ NOT NULL DEFAULT now(),PRIMARY KEY(highlight_id,story_id));
+ CREATE INDEX IF NOT EXISTS story_highlights_user_idx ON story_highlights(user_id,created_at);
+
  CREATE INDEX IF NOT EXISTS stories_expiry_idx ON stories(expires_at);
  CREATE TABLE IF NOT EXISTS reports(id TEXT PRIMARY KEY,reporter_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,target_type VARCHAR(16) NOT NULL,target_id TEXT NOT NULL,reason VARCHAR(32) NOT NULL,details VARCHAR(1000) NOT NULL DEFAULT '',status VARCHAR(16) NOT NULL DEFAULT 'pending',created_at TIMESTAMPTZ NOT NULL DEFAULT now());
  CREATE TABLE IF NOT EXISTS notifications(id TEXT PRIMARY KEY,user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,actor_id TEXT REFERENCES users(id) ON DELETE SET NULL,kind VARCHAR(32) NOT NULL,target_id TEXT,read_at TIMESTAMPTZ,created_at TIMESTAMPTZ NOT NULL DEFAULT now());
@@ -381,6 +385,46 @@ app.delete("/api/comments/:id",requireUser,async(req,res,next)=>{try{
  await pool.query("UPDATE comments SET status='removed' WHERE id=$1",[req.params.id]);
  res.json({ok:true});
 }catch(e){next(e)}});
+app.get("/api/highlights/:userId",async(req,res,next)=>{try{
+ const me=await currentUser(req),ownerId=req.params.userId;
+ const owner=await pool.query("SELECT p.is_private,u.is_active FROM profiles p JOIN users u ON u.id=p.user_id WHERE p.user_id=$1",[ownerId]);
+ if(!owner.rowCount||!owner.rows[0].is_active)return jsonError(res,404,"پروفایل پیدا نشد.");
+ if(owner.rows[0].is_private&&me?.id!==ownerId){const f=await pool.query("SELECT 1 FROM follows WHERE follower_id=$1 AND followed_id=$2 AND status='accepted'",[me?.id||"",ownerId]);if(!f.rowCount)return jsonError(res,404,"پروفایل پیدا نشد.");}
+ if(me?.id&&me.id!==ownerId){const blocked=await pool.query("SELECT 1 FROM blocks WHERE (blocker_id=$1 AND blocked_id=$2) OR (blocker_id=$2 AND blocked_id=$1)",[me.id,ownerId]);if(blocked.rowCount)return jsonError(res,404,"پروفایل پیدا نشد.");}
+ const {rows}=await pool.query(`SELECT h.id,h.title,h.created_at,h.updated_at,
+ COALESCE(json_agg(json_build_object('id',s.id,'text',s.text,'media_type',s.media_type,'created_at',s.created_at) ORDER BY hi.position,hi.added_at) FILTER(WHERE s.id IS NOT NULL),'[]'::json) stories
+ FROM story_highlights h LEFT JOIN story_highlight_items hi ON hi.highlight_id=h.id LEFT JOIN stories s ON s.id=hi.story_id
+ WHERE h.user_id=$1 GROUP BY h.id ORDER BY h.created_at DESC LIMIT 20`,[ownerId]);
+ res.json({highlights:rows});
+}catch(e){next(e)}});
+app.post("/api/highlights",requireUser,async(req,res,next)=>{const client=await pool.connect();try{
+ if(!originOk(req))return jsonError(res,403,"درخواست نامعتبر است.");
+ const title=String(req.body.title||"").trim(),ids=Array.isArray(req.body.storyIds)?[...new Set(req.body.storyIds.map(String))]:[];
+ if(!validText(title,32)||!ids.length||ids.length>50)return jsonError(res,400,"عنوان و حداقل یک استوری را انتخاب کن (حداکثر ۵۰ مورد).");
+ await client.query("BEGIN");
+ const owned=await client.query("SELECT id FROM stories WHERE user_id=$1 AND id=ANY($2::text[])",[req.user.id,ids]);
+ if(owned.rowCount!==ids.length){await client.query("ROLLBACK");return jsonError(res,400,"یکی از استوری‌های انتخاب‌شده در آرشیو تو نیست.");}
+ const id=crypto.randomUUID();
+ await client.query("INSERT INTO story_highlights(id,user_id,title) VALUES($1,$2,$3)",[id,req.user.id,title]);
+ for(let i=0;i<ids.length;i++)await client.query("INSERT INTO story_highlight_items(highlight_id,story_id,position) VALUES($1,$2,$3)",[id,ids[i],i]);
+ await client.query("COMMIT");res.status(201).json({ok:true,id,title});
+}catch(e){await client.query("ROLLBACK").catch(()=>{});next(e)}finally{client.release()}});
+app.patch("/api/highlights/:id",requireUser,async(req,res,next)=>{try{
+ if(!originOk(req))return jsonError(res,403,"درخواست نامعتبر است.");
+ const title=String(req.body.title||"").trim();if(!validText(title,32))return jsonError(res,400,"عنوان باید حداکثر ۳۲ نویسه باشد.");
+ const {rows}=await pool.query("UPDATE story_highlights SET title=$1,updated_at=now() WHERE id=$2 AND user_id=$3 RETURNING id,title",[title,req.params.id,req.user.id]);
+ if(!rows.length)return jsonError(res,404,"هایلایت پیدا نشد.");res.json({ok:true,highlight:rows[0]});
+}catch(e){next(e)}});
+app.delete("/api/highlights/:id",requireUser,async(req,res,next)=>{try{
+ if(!originOk(req))return jsonError(res,403,"درخواست نامعتبر است.");
+ const result=await pool.query("DELETE FROM story_highlights WHERE id=$1 AND user_id=$2 RETURNING id",[req.params.id,req.user.id]);
+ if(!result.rowCount)return jsonError(res,404,"هایلایت پیدا نشد.");res.json({ok:true});
+}catch(e){next(e)}});
+app.delete("/api/highlights/:id/stories/:storyId",requireUser,async(req,res,next)=>{try{
+ if(!originOk(req))return jsonError(res,403,"درخواست نامعتبر است.");
+ const result=await pool.query("DELETE FROM story_highlight_items hi USING story_highlights h WHERE hi.highlight_id=h.id AND h.id=$1 AND h.user_id=$2 AND hi.story_id=$3 RETURNING hi.story_id",[req.params.id,req.user.id,req.params.storyId]);
+ if(!result.rowCount)return jsonError(res,404,"استوری در این هایلایت نیست.");res.json({ok:true});
+}catch(e){next(e)}});
 app.get("/api/stories/archive",requireUser,async(req,res,next)=>{try{
  const {rows}=await pool.query("SELECT id,text,media_type,created_at,expires_at,(media_data IS NOT NULL) has_media FROM stories WHERE user_id=$1 ORDER BY created_at DESC LIMIT 100",[req.user.id]);
  res.json({stories:rows});
@@ -424,7 +468,7 @@ app.get("/api/stories/:id/media",async(req,res,next)=>{try{
  const me=await currentUser(req);
  const {rows}=await pool.query(`SELECT s.media_type,s.media_data FROM stories s JOIN profiles p ON p.user_id=s.user_id
  WHERE s.id=$1 AND s.media_data IS NOT NULL
- AND (s.user_id=$2 OR (s.expires_at>now() AND (p.is_private=false OR EXISTS(SELECT 1 FROM follows f WHERE f.follower_id=$2 AND f.followed_id=s.user_id AND f.status='accepted'))))
+ AND (s.user_id=$2 OR ((s.expires_at>now() OR EXISTS(SELECT 1 FROM story_highlight_items hi JOIN story_highlights h ON h.id=hi.highlight_id WHERE hi.story_id=s.id)) AND (p.is_private=false OR EXISTS(SELECT 1 FROM follows f WHERE f.follower_id=$2 AND f.followed_id=s.user_id AND f.status='accepted'))))
  AND NOT EXISTS(SELECT 1 FROM blocks b WHERE (b.blocker_id=$2 AND b.blocked_id=s.user_id) OR (b.blocker_id=s.user_id AND b.blocked_id=$2))`,[req.params.id,me?.id||null]);
  if(!rows.length)return res.status(404).end();
  res.set("Content-Type",rows[0].media_type);res.set("Cache-Control","private, max-age=300");res.send(rows[0].media_data);

@@ -243,6 +243,24 @@
       else days.slice(-14).forEach(day=>analyticsContent.append(el("p","notification-time",new Date(day.day+"T12:00:00").toLocaleDateString("fa-IR")+" · "+Number(day.views).toLocaleString("fa-IR")+" بازدید")));
     }catch(e){analyticsContent.replaceChildren(el("p","muted",e.message));}
   }
+
+  const ownHighlights=el("div","yasna-profile-highlights"),publicHighlights=el("div","yasna-profile-highlights");
+  const highlightViewer=modal("yasnaHighlightViewer","هایلایت","استوری‌های ذخیره‌شده در این مجموعه.");
+  function showProfileHighlights(container,items){
+    container.replaceChildren();
+    if(!items?.length){container.append(el("p","muted","هنوز هایلایتی برای نمایش وجود ندارد."));return;}
+    items.forEach(h=>{
+      const button=el("button","yasna-profile-highlight",h.title||"هایلایت");button.type="button";button.prepend(el("span","yasna-profile-highlight-cover","✦"));
+      button.addEventListener("click",()=>{
+        highlightViewer.querySelectorAll(".yasna-highlight-content").forEach(n=>n.remove());
+        const content=el("div","yasna-highlight-content");content.append(el("h2","",h.title||"هایلایت"));
+        (h.stories||[]).forEach(story=>{const item=el("article","yasna-highlight-story");if(story.text)item.append(el("p","",story.text));if(story.media_type){const img=el("img","");img.src="/api/stories/"+encodeURIComponent(story.id)+"/media";img.alt="تصویر استوری";item.append(img);}content.append(item);});
+        if(!(h.stories||[]).length)content.append(el("p","muted","این هایلایت خالی است."));
+        highlightViewer.append(content);openDialog("yasnaHighlightViewer");
+      });
+      container.append(button);
+    });
+  }
   const profileDialog=modal("yasnaProfileDialog","فضای شخصی","پروفایل، رسانه و امنیت حساب تو.");
   profileDialog.classList.add("yasna-profile-dialog");
   const profileHero=el("section","yasna-profile-hero"),profileCover=el("img","yasna-profile-cover"),profileAvatar=el("img","yasna-profile-avatar"),profileIdentity=el("div","yasna-profile-identity"),profileStats=el("div","yasna-profile-stats"),profileBio=el("p","yasna-profile-bio","هنوز معرفی‌ای ثبت نشده است."),profileWebsite=el("a","yasna-profile-website"),profilePosts=el("div","yasna-profile-posts");
@@ -270,13 +288,13 @@
   exportBtn.onclick=()=>{if(!confirm("خروجی اطلاعات غیرمحرمانه حساب‌ها دانلود شود؟ این فایل جایگزین پشتیبان کامل پایگاه داده نیست."))return;window.open("/api/admin/data-export","_blank","noopener");};
   mediaControls.append(avatarInput,coverInput,avatarBtn,coverBtn,analyticsBtn,verifyBtn,sessionsBtn,exportBtn);
   profileIdentity.append(el("h2","","کاربر یسناگرام"),el("p","muted","@username"));profileHero.append(profileCover,profileAvatar,profileIdentity,editProfileBtn);
-  profileDialog.append(profileHero,mediaControls,profileStats,profileBio,profileWebsite,el("h3","yasna-profile-section-title","نوشته‌های من"),profilePosts);
+  profileDialog.append(profileHero,mediaControls,profileStats,profileBio,profileWebsite,el("h3","yasna-profile-section-title","هایلایت‌ها"),ownHighlights,el("h3","yasna-profile-section-title","نوشته‌های من"),profilePosts);
   async function loadOwnProfile(){
     if(!signedIn()){toast("برای دیدن پروفایل وارد حساب شو.");$("#authOpen")?.click();return;}
     openDialog("yasnaProfileDialog");profilePosts.replaceChildren(el("p","muted","در حال دریافت نوشته‌ها..."));
     try{
       const [me,posts]=await Promise.all([request("/api/auth/me"),request("/api/posts")]);
-      const u=me.user||{},mine=(posts.posts||[]).filter(p=>String(p.user_id)===String(u.id)),profileData=u.id?await request("/api/users/"+encodeURIComponent(u.id)):{};
+      const u=me.user||{},mine=(posts.posts||[]).filter(p=>String(p.user_id)===String(u.id)),profileData=u.id?await request("/api/users/"+encodeURIComponent(u.id)): {},highlightData=u.id?await request("/api/highlights/"+encodeURIComponent(u.id)).catch(()=>({highlights:[]})): {highlights:[]};
       window.__yasnaOwnId=u.id;profileAvatar.src="/api/users/"+encodeURIComponent(u.id)+"/avatar?v="+Date.now();profileCover.src="/api/users/"+encodeURIComponent(u.id)+"/cover?v="+Date.now();profileCover.hidden=false;profileCover.onerror=()=>{profileCover.hidden=true;};profileAvatar.onerror=()=>{profileAvatar.removeAttribute("src");profileAvatar.alt=(u.displayName||u.username||"ی").slice(0,1);};
       profileIdentity.replaceChildren(el("h2","",u.displayName||u.username||"کاربر یسناگرام"),el("p","muted","@"+(u.username||"")));
       profileBio.textContent=u.bio||"هنوز معرفی‌ای ثبت نکرده‌ای.";profileWebsite.replaceChildren();profileWebsite.hidden=true;if(profileData.user?.website){try{const link=new URL(profileData.user.website);if(["http:","https:"].includes(link.protocol)){profileWebsite.href=link.href;profileWebsite.target="_blank";profileWebsite.rel="noopener noreferrer";profileWebsite.textContent=link.hostname;profileWebsite.hidden=false;}}catch{}}verifyBtn.hidden=!!u.emailVerified;exportBtn.hidden=!u.isAdmin;
@@ -287,6 +305,7 @@
         if(kind){cell.type="button";cell.addEventListener("click",()=>openFollowList(u.id,kind));}
         cell.append(el("strong","",String(n)),el("span","",l));profileStats.append(cell);
       });
+      showProfileHighlights(ownHighlights,highlightData.highlights||[]);
       profilePosts.replaceChildren();
       if(!mine.length){profilePosts.append(el("div","yasna-profile-empty","هنوز نوشته‌ای منتشر نکرده‌ای. از صفحهٔ خانه اولین نوشته‌ات را بساز."));return;}
       mine.forEach(p=>{const card=el("article","yasna-profile-post");card.append(el("p","",p.body||"نوشتهٔ تصویری"),el("small","",new Date(p.created_at).toLocaleDateString("fa-IR")+" · ♥ "+(p.likes_count||0)));profilePosts.append(card);});
@@ -297,15 +316,16 @@
   publicProfileDialog.classList.add("yasnaPublicProfileDialog");
   const publicProfileHero=el("section","yasna-profile-hero"),publicProfileAvatar=el("img","yasna-profile-avatar"),publicProfileIdentity=el("div","yasna-profile-identity"),publicProfileStats=el("div","yasna-profile-stats"),publicProfileBio=el("p","yasna-profile-bio",""),publicProfilePosts=el("div","yasna-profile-posts"),publicFollow=el("button","primary-button","دنبال‌کردن"),publicVerify=el("button","outline-button","تأیید حساب");
   publicFollow.type=publicVerify.type="button";publicProfileAvatar.alt="تصویر نمایه";publicProfileHero.append(publicProfileAvatar,publicProfileIdentity,publicFollow,publicVerify);
-  publicProfileDialog.append(publicProfileHero,publicProfileStats,publicProfileBio,el("h3","yasna-profile-section-title","نوشته‌های عمومی"),publicProfilePosts);
+  publicProfileDialog.append(publicProfileHero,publicProfileStats,publicProfileBio,el("h3","yasna-profile-section-title","هایلایت‌ها"),publicHighlights,el("h3","yasna-profile-section-title","نوشته‌های عمومی"),publicProfilePosts);
   let publicProfileUser=null;
   async function loadPublicProfile(userId){
     openDialog("yasnaPublicProfileDialog");publicProfilePosts.replaceChildren(el("p","muted","در حال دریافت نمایه..."));
     try{
-      const [data,me]=await Promise.all([request("/api/users/"+encodeURIComponent(userId)),signedIn()?request("/api/auth/me"):Promise.resolve({user:null})]),u=data.user||{};publicProfileUser=u;
+      const [data,me,highlightData]=await Promise.all([request("/api/users/"+encodeURIComponent(userId)),signedIn()?request("/api/auth/me"):Promise.resolve({user:null}),request("/api/highlights/"+encodeURIComponent(userId)).catch(()=>({highlights:[]}))]),u=data.user||{};publicProfileUser=u;
       publicProfileAvatar.src="/api/users/"+encodeURIComponent(u.id)+"/avatar?v="+Date.now();publicProfileAvatar.onerror=()=>{publicProfileAvatar.removeAttribute("src");publicProfileAvatar.alt=(u.display_name||u.username||"ی").slice(0,1);};
       const publicName=el("h2","",u.display_name||u.username);if(u.is_verified){const verified=el("span","verified-badge","✓");verified.title="حساب تأییدشده";publicName.append(verified);}publicProfileIdentity.replaceChildren(publicName,el("p","muted","@"+u.username));
       publicProfileBio.textContent=data.private?"این حساب خصوصی است. برای دیدن نوشته‌ها درخواست دنبال‌کردن بفرست.":(u.bio||"هنوز معرفی‌ای ثبت نشده است.");
+      showProfileHighlights(publicHighlights,highlightData.highlights||[]);
       publicProfileStats.replaceChildren();
       [[u.posts_count||0,"نوشته",null],[u.followers_count||0,"دنبال‌کننده","followers"],[u.following_count||0,"دنبال‌شونده","following"]].forEach(([n,l,kind])=>{
         const cell=kind?el("button","profile-stat-button"):el("div","");
