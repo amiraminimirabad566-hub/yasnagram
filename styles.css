@@ -2568,3 +2568,45 @@ body {
  #messagesDialog .message-thread-heading{flex:0 0 auto}
  #messagesDialog .message-send{flex:0 0 auto}
 }
+
+/* Desktop messenger: force the three-column workspace to occupy the viewport.
+   Versioned asset URLs in index.html ensure browsers fetch these corrected rules. */
+@media (min-width:761px){
+  dialog#messagesDialog.modal.social-modal[open]{
+    display:block!important;
+    position:fixed!important;
+    inset:0!important;
+    width:100vw!important;
+    height:100vh!important;
+    height:100dvh!important;
+    max-width:none!important;
+    max-height:none!important;
+    margin:0!important;
+    padding:0!important;
+    border:0!important;
+    border-radius:0!important;
+    overflow:hidden!important;
+  }
+  dialog#messagesDialog.modal.social-modal[open]>.message-layout{
+    position:absolute!important;
+    inset:0!important;
+    width:100%!important;
+    height:100%!important;
+    min-height:0!important;
+    display:grid!important;
+    grid-template-columns:66px minmax(270px,330px) minmax(0,1fr)!important;
+    gap:0!important;
+    direction:ltr!important;
+    overflow:hidden!important;
+  }
+  #messagesDialog .message-icon-rail,
+  #messagesDialog .message-threads,
+  #messagesDialog .message-thread{min-height:0!important}
+  #messagesDialog .message-thread{display:grid!important;grid-template-rows:auto minmax(0,1fr) auto!important}
+  #messagesDialog .message-list{min-height:0!important;overflow-y:auto!important}
+}
+@media (min-width:761px) and (max-width:1050px){
+  dialog#messagesDialog.modal.social-modal[open]>.message-layout{
+    grid-template-columns:58px minmax(245px,290px) minmax(0,1fr)!important;
+  }
+}
