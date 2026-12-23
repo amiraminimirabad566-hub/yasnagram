@@ -132,9 +132,11 @@ async function initDb(){
  CREATE TABLE IF NOT EXISTS sessions(id TEXT PRIMARY KEY,user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,token_hash TEXT UNIQUE NOT NULL,expires_at TIMESTAMPTZ NOT NULL,created_at TIMESTAMPTZ NOT NULL DEFAULT now());
  CREATE INDEX IF NOT EXISTS sessions_token_idx ON sessions(token_hash);
  CREATE TABLE IF NOT EXISTS posts(id TEXT PRIMARY KEY,user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,body VARCHAR(1200) NOT NULL,visibility VARCHAR(16) NOT NULL DEFAULT 'public',status VARCHAR(16) NOT NULL DEFAULT 'published',created_at TIMESTAMPTZ NOT NULL DEFAULT now(),updated_at TIMESTAMPTZ NOT NULL DEFAULT now());
+ CREATE TABLE IF NOT EXISTS post_media(post_id TEXT NOT NULL REFERENCES posts(id) ON DELETE CASCADE,position SMALLINT NOT NULL CHECK(position BETWEEN 0 AND 3),media_type VARCHAR(40) NOT NULL,media_data BYTEA NOT NULL,created_at TIMESTAMPTZ NOT NULL DEFAULT now(),PRIMARY KEY(post_id,position));
  ALTER TABLE posts ADD COLUMN IF NOT EXISTS media_type VARCHAR(40);
  ALTER TABLE posts ADD COLUMN IF NOT EXISTS media_data BYTEA;
   ALTER TABLE posts ADD COLUMN IF NOT EXISTS pinned_at TIMESTAMPTZ;
+ INSERT INTO post_media(post_id,position,media_type,media_data) SELECT id,0,media_type,media_data FROM posts WHERE media_data IS NOT NULL AND media_type IS NOT NULL ON CONFLICT(post_id,position) DO NOTHING;
   CREATE INDEX IF NOT EXISTS posts_pinned_profile_idx ON posts(user_id,pinned_at DESC) WHERE pinned_at IS NOT NULL;
  CREATE INDEX IF NOT EXISTS posts_feed_idx ON posts(status,visibility,created_at DESC);
  CREATE TABLE IF NOT EXISTS likes(post_id TEXT NOT NULL REFERENCES posts(id) ON DELETE CASCADE,user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,created_at TIMESTAMPTZ NOT NULL DEFAULT now(),PRIMARY KEY(post_id,user_id));
@@ -326,6 +328,7 @@ app.get("/api/posts",async(req,res,next)=>{try{
  const {rows}=await pool.query(`SELECT p.id,p.user_id,p.body,p.media_type,p.created_at,p.pinned_at,u.username,u.is_verified,pr.display_name,
  (SELECT count(*)::int FROM likes l WHERE l.post_id=p.id) likes_count,
  (SELECT count(*)::int FROM comments c WHERE c.post_id=p.id AND c.status='published') comments_count,
+ (SELECT count(*)::int FROM post_media pm WHERE pm.post_id=p.id) media_count,
  EXISTS(SELECT 1 FROM likes l WHERE l.post_id=p.id AND l.user_id=$1) liked
  FROM posts p JOIN users u ON u.id=p.user_id JOIN profiles pr ON pr.user_id=u.id
  WHERE p.status='published' AND p.visibility IN ('public','followers') AND u.is_active=true
@@ -336,27 +339,22 @@ app.get("/api/posts",async(req,res,next)=>{try{
  ORDER BY p.created_at DESC,p.id DESC LIMIT $${params.length}`,params);
  const hasMore=rows.length>limit,posts=hasMore?rows.slice(0,limit):rows,last=posts[posts.length-1];
  res.json({posts,hasMore,nextCursor:last?{created_at:last.created_at,id:last.id}:null});
- }catch(e){next(e)}});app.post("/api/posts",requireUser,async(req,res,next)=>{try{
+ }catch(e){next(e)}});app.post("/api/posts",requireUser,async(req,res,next)=>{const client=await pool.connect();try{
  if(!originOk(req))return jsonError(res,403,"درخواست نامعتبر است.");
- const body=String(req.body.body||"").trim(),mediaType=String(req.body.mediaType||""),encoded=String(req.body.mediaBase64||"");
- if(body.length>1200||(!body&&!encoded))return jsonError(res,400,"متن یا تصویر پست را وارد کن.");
- if(encoded&&(!["image/jpeg","image/png","image/webp"].includes(mediaType)||!/^[A-Za-z0-9+/]+={0,2}$/.test(encoded)))return jsonError(res,400,"فرمت تصویر معتبر نیست.");
- const media=encoded?Buffer.from(encoded,"base64"):null;
- if(media&&(!media.length||media.length>5*1024*1024))return jsonError(res,413,"حجم تصویر باید حداکثر ۵ مگابایت باشد.");
- const {rows}=await pool.query("SELECT count(*)::int total FROM posts WHERE user_id=$1 AND created_at>now()-interval '10 minutes'",[req.user.id]);
- if(rows[0].total>=5)return jsonError(res,429,"برای جلوگیری از هرزنامه کمی بعد دوباره تلاش کن.");
- const flagged=needsReview(body),id=crypto.randomUUID();
- const {rows:post}=await pool.query("INSERT INTO posts(id,user_id,body,status,media_type,media_data) VALUES($1,$2,$3,$4,$5,$6) RETURNING id,body,media_type,created_at",[id,req.user.id,body,flagged?"pending":"published",media?mediaType:null,media]);
- if(flagged)return res.status(202).json({ok:true,status:"pending",message:"پست برای بررسی ایمنی نگه داشته شد و فعلاً عمومی نیست."});
- res.status(201).json({ok:true,status:"published",post:{...post[0],username:req.user.username,display_name:req.user.display_name}});
- }catch(e){next(e)}});
-app.get("/api/posts/:id/media",async(req,res,next)=>{try{
- const viewer=await currentUser(req);
- if(!await canViewPost(req.params.id,viewer?.id||null))return res.status(404).end();
- const {rows}=await pool.query("SELECT media_type,media_data FROM posts WHERE id=$1 AND status='published' AND media_data IS NOT NULL",[req.params.id]);
- if(!rows.length)return res.status(404).end();
- res.set("Content-Type",rows[0].media_type);res.set("Cache-Control","private, no-store");res.send(rows[0].media_data);
- }catch(e){next(e)}});
+ const body=String(req.body.body||"").trim(),incoming=Array.isArray(req.body.mediaItems)?req.body.mediaItems:(req.body.mediaBase64?[{mediaType:req.body.mediaType,mediaBase64:req.body.mediaBase64}]:[]);
+ if(body.length>1200||(!body&&!incoming.length))return jsonError(res,400,"متن یا تصویر پست را وارد کن.");
+ if(incoming.length>4)return jsonError(res,400,"در هر پست حداکثر ۴ عکس می‌توانی قرار بدهی.");
+ const allowed=["image/jpeg","image/png","image/webp"],mediaItems=[];let totalBytes=0;
+ for(const item of incoming){const type=String(item?.mediaType||""),encoded=String(item?.mediaBase64||"");if(!allowed.includes(type)||!encoded||!/^[A-Za-z0-9+/]+={0,2}$/.test(encoded))return jsonError(res,400,"فرمت یکی از عکس‌ها معتبر نیست.");const data=Buffer.from(encoded,"base64");totalBytes+=data.length;if(!data.length||data.length>2*1024*1024)return jsonError(res,413,"حجم هر عکس باید حداکثر ۲ مگابایت باشد.");mediaItems.push({type,data});}
+ if(totalBytes>8*1024*1024)return jsonError(res,413,"مجموع حجم عکس‌ها نباید بیشتر از ۸ مگابایت باشد.");
+ const {rows}=await pool.query("SELECT count(*)::int total FROM posts WHERE user_id=$1 AND created_at>now()-interval '10 minutes'",[req.user.id]);if(rows[0].total>=5)return jsonError(res,429,"برای جلوگیری از هرزنامه کمی بعد دوباره تلاش کن.");
+ const flagged=needsReview(body),id=crypto.randomUUID(),first=mediaItems[0]||null;await client.query("BEGIN");
+ const {rows:post}=await client.query("INSERT INTO posts(id,user_id,body,status,media_type,media_data) VALUES($1,$2,$3,$4,$5,$6) RETURNING id,body,media_type,created_at",[id,req.user.id,body,flagged?"pending":"published",first?.type||null,first?.data||null]);
+ for(let i=0;i<mediaItems.length;i++)await client.query("INSERT INTO post_media(post_id,position,media_type,media_data) VALUES($1,$2,$3,$4)",[id,i,mediaItems[i].type,mediaItems[i].data]);
+ await client.query("COMMIT");if(flagged)return res.status(202).json({ok:true,status:"pending",message:"پست برای بررسی ایمنی نگه داشته شد و فعلاً عمومی نیست."});
+ res.status(201).json({ok:true,status:"published",post:{...post[0],media_count:mediaItems.length,username:req.user.username,display_name:req.user.display_name}});
+ }catch(e){await client.query("ROLLBACK").catch(()=>{});next(e)}finally{client.release()}});
+app.get("/api/posts/:id/media/:position?",async(req,res,next)=>{try{const viewer=await currentUser(req);if(!await canViewPost(req.params.id,viewer?.id||null))return res.status(404).end();const position=Math.max(0,Math.min(3,Number.parseInt(req.params.position||"0",10)||0));const {rows}=await pool.query("SELECT media_type,media_data FROM post_media WHERE post_id=$1 AND position=$2",[req.params.id,position]);if(!rows.length)return res.status(404).end();res.set("Content-Type",rows[0].media_type);res.set("Cache-Control","private, no-store");res.send(rows[0].media_data)}catch(e){next(e)}});
 app.post("/api/posts/:id/likes",requireUser,async(req,res,next)=>{try{if(!originOk(req))return jsonError(res,403,"درخواست نامعتبر است.");if(!await canViewPost(req.params.id,req.user.id))return jsonError(res,404,"پست پیدا نشد.");const exists=await pool.query("SELECT user_id FROM posts WHERE id=$1 AND status='published'",[req.params.id]);if(!exists.rowCount)return jsonError(res,404,"پست پیدا نشد.");const inserted=await pool.query("INSERT INTO likes(post_id,user_id) VALUES($1,$2) ON CONFLICT DO NOTHING RETURNING post_id",[req.params.id,req.user.id]);if(inserted.rowCount&&exists.rows[0].user_id!==req.user.id)await pool.query("INSERT INTO notifications(id,user_id,actor_id,kind,target_id) VALUES($1,$2,$3,'like',$4)",[crypto.randomUUID(),exists.rows[0].user_id,req.user.id,req.params.id]);const {rows}=await pool.query("SELECT count(*)::int total FROM likes WHERE post_id=$1",[req.params.id]);res.json({ok:true,liked:true,likes:rows[0].total})}catch(e){next(e)}});
 app.delete("/api/posts/:id/likes",requireUser,async(req,res,next)=>{try{if(!originOk(req))return jsonError(res,403,"درخواست نامعتبر است.");if(!await canViewPost(req.params.id,req.user.id))return jsonError(res,404,"پست پیدا نشد.");await pool.query("DELETE FROM likes WHERE post_id=$1 AND user_id=$2",[req.params.id,req.user.id]);const {rows}=await pool.query("SELECT count(*)::int total FROM likes WHERE post_id=$1",[req.params.id]);res.json({ok:true,liked:false,likes:rows[0].total})}catch(e){next(e)}});
 app.put("/api/posts/:id/pin",requireUser,async(req,res,next)=>{const client=await pool.connect();try{
