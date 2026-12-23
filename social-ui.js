@@ -39,7 +39,19 @@
   topics.forEach(topic=>{const chip=el("button","explore-topic-chip",topic);chip.type="button";chip.addEventListener("click",()=>{topicBar.querySelectorAll("button").forEach(x=>x.classList.toggle("active",x===chip));if(topic==="برای تو"){search.value="";loadRecommendations();return;}search.value=topic==="همه"?"":topic;if(search.value)loadExplore(search.value);else loadTrending("popular");});topicBar.append(chip);});
   topicBar.querySelector('button')?.classList.add("active");
   const messages=modal("messagesDialog","پیام‌های خصوصی","گفت‌وگوهای حساب تو.");
-  const messageLayout=el("div","message-layout"),threads=el("div","message-threads"),thread=el("section","message-thread");
+  const messageLayout=el("div","message-layout"),messageRail=el("nav","message-icon-rail"),threads=el("div","message-threads"),thread=el("section","message-thread");
+  messageRail.setAttribute("aria-label","پیمایش اصلی");
+  const railItems=[
+    ["home","M3 10.5 12 3l9 7.5v9a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 19.5z M9 21v-7h6v7","خانه"],
+    ["reels","M4 3h16a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z M10 8l6 4-6 4z","ریلز"],
+    ["messages","M22 2 11 13 M22 2l-7 20-4-9-9-4z","پیام‌ها"],
+    ["explore","M11 19a8 8 0 1 0 0-16 8 8 0 0 0 0 16z M21 21l-4.35-4.35","کاوش"],
+    ["notifications","M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1.1-1.1a5.5 5.5 0 0 0-7.8 7.8l1.1 1.1L12 21l7.8-7.5 1.1-1.1a5.5 5.5 0 0 0-.1-7.8z","اعلان‌ها"],
+    ["create","M12 5v14 M5 12h14","ساخت پست"],
+    ["profile","M20 21a8 8 0 0 0-16 0 M12 13a4 4 0 1 0 0-8 4 4 0 0 0 0 8z","پروفایل"]
+  ];
+  railItems.forEach(([key,path,label])=>{const b=el("button","message-rail-button"+(key==="messages"?" active":""));b.type="button";b.setAttribute("aria-label",label);b.title=label;b.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="'+path+'"/></svg>';b.addEventListener("click",()=>{if(key==="messages")return;if(key==="home"){messages.close();document.querySelector('[data-filter="all"]')?.click();}else if(key==="reels"){messages.close();document.querySelector(".reel-nav-button")?.click();}else if(key==="explore"){messages.close();document.querySelector('[data-open-social="explore"]')?.click();}else if(key==="notifications"){messages.close();document.querySelector('[data-open-social="notifications"]')?.click();}else if(key==="create"){messages.close();document.querySelector("[data-focus-composer]")?.click();}else if(key==="profile"){messages.close();document.querySelector("#navProfile")?.click();}});messageRail.append(b);});
+  const inboxHeader=el("div","message-inbox-header"),inboxTitle=el("strong","","پیام‌ها"),composeButton=el("button","message-compose-new");composeButton.type="button";composeButton.setAttribute("aria-label","گفت‌وگوی جدید");composeButton.title="گفت‌وگوی جدید";composeButton.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L8 18l-4 1 1-4Z"/></svg>';composeButton.onclick=()=>{const name=prompt("نام کاربری برای شروع گفت‌وگو:");if(name===null||!name.trim())return;request("/api/conversations",{method:"POST",body:JSON.stringify({username:name.trim().replace(/^@/,"")})}).then(async()=>{await loadConversations();toast("گفت‌وگو آماده شد.");}).catch(e=>toast(e.message));};inboxHeader.append(inboxTitle,composeButton);
   const inboxTools=el("div","inbox-tools"),threadSearch=el("input","thread-search");threadSearch.placeholder="جست‌وجوی گفت‌وگو...";threadSearch.setAttribute("aria-label","جست‌وجوی گفت‌وگوها");
   const unreadOnlyButton=el("button","message-tool","خوانده‌نشده‌ها");unreadOnlyButton.type="button";unreadOnlyButton.setAttribute("aria-pressed","false");
   inboxTools.append(threadSearch,unreadOnlyButton);
@@ -56,7 +68,7 @@
   const replyLabel=el("span","","در حال پاسخ به پیام");replyBanner.append(replyLabel,cancelReply);
   const imagePreview=el("div","message-image-preview");imagePreview.hidden=true;
   sendForm.append(replyBanner,messageInput,imagePreview,composerTools);
-  thread.append(threadHeading,messageList,sendForm);messageLayout.append(threads,thread);messages.append(messageLayout);
+  thread.append(threadHeading,messageList,sendForm);threads.prepend(inboxHeader);messageLayout.append(messageRail,threads,thread);messages.append(messageLayout);
   const notifications=modal("notificationsDialog","اعلان‌ها","فعالیت‌های جدید حساب تو.");
   const notificationList=el("div","social-results");notifications.append(notificationList);
   const requests=modal("requestsDialog","درخواست‌های دنبال‌کردن","درخواست‌های منتظر تأیید.");
