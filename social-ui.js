@@ -24,8 +24,8 @@
   const trendingTags=el("div","explore-topic-bar");
   const popular=el("button","outline-button full","نمایش تازه‌ترین پست‌ها");
   explore.append(search,topicBar,trendingTags,people,popular);
-  const topics=["همه","آموزش","فناوری","هنر","ورزش","کتاب","سفر","سرگرمی"];
-  topics.forEach(topic=>{const chip=el("button","explore-topic-chip",topic);chip.type="button";chip.addEventListener("click",()=>{search.value=topic==="همه"?"":topic;topicBar.querySelectorAll("button").forEach(x=>x.classList.toggle("active",x===chip));if(search.value)loadExplore(search.value);else loadTrending("popular");});topicBar.append(chip);});
+  const topics=["همه","برای تو","آموزش","فناوری","هنر","ورزش","کتاب","سفر","سرگرمی"];
+  topics.forEach(topic=>{const chip=el("button","explore-topic-chip",topic);chip.type="button";chip.addEventListener("click",()=>{topicBar.querySelectorAll("button").forEach(x=>x.classList.toggle("active",x===chip));if(topic==="برای تو"){search.value="";loadRecommendations();return;}search.value=topic==="همه"?"":topic;if(search.value)loadExplore(search.value);else loadTrending("popular");});topicBar.append(chip);});
   topicBar.querySelector('button')?.classList.add("active");
   const messages=modal("messagesDialog","پیام‌های خصوصی","گفت‌وگوهای حساب تو.");
   const messageLayout=el("div","message-layout"),threads=el("div","message-threads"),thread=el("section","message-thread");
@@ -56,6 +56,14 @@
       trendingTags.replaceChildren();
       (tags.hashtags||[]).forEach(item=>{const chip=el("button","explore-topic-chip","#"+item.tag+" · "+item.posts_count);chip.type="button";chip.addEventListener("click",()=>{search.value="#"+item.tag;loadExplore(search.value);});trendingTags.append(chip);});
       renderExplorePosts(data.posts||[],sort==="popular"?"محبوب در یسناگرام":"تازه‌های یسناگرام");
+    }catch(e){people.replaceChildren(el("p","muted",e.message));}
+  }
+  async function loadRecommendations(){
+    people.replaceChildren(el("p","muted","در حال پیدا کردن پیشنهادهای مناسب..."));
+    try{
+      const data=await request("/api/recommendations");
+      people.replaceChildren();
+      renderExplorePosts(data.posts||[],data.personalized?"پیشنهادهایی بر اساس دنبال‌کردن‌ها و علاقه‌مندی‌ها":"پیشنهادهای محبوب یسناگرام");
     }catch(e){people.replaceChildren(el("p","muted",e.message));}
   }
   async function loadExplore(q=""){
