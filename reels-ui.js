@@ -118,7 +118,9 @@
         const viewCount=el("span","reel-view-count","◉ "+(reel.views_count||0)+" بازدید");
         const sound=el("button","reel-sound-toggle","♪");sound.title="روشن یا خاموش کردن صدا";sound.addEventListener("click",()=>{video.muted=!video.muted;sound.textContent=video.muted?"♪":"♫";});
         const share=el("button","reel-action-button",""),shareIcon=el("span","reel-action-icon","➤"),shareCount=el("small","reel-action-count","اشتراک");share.append(shareIcon,shareCount);share.addEventListener("click",async()=>{const shareUrl=location.origin+"/?reel="+encodeURIComponent(reel.id);try{if(navigator.share)await navigator.share({title:"ریلز یسناگرام",text:reel.caption||("ریلز از @"+reel.username),url:shareUrl});else if(navigator.clipboard?.writeText){await navigator.clipboard.writeText(shareUrl);toast("پیوند ریلز کپی شد.");}else{toast("اشتراک‌گذاری در این مرورگر پشتیبانی نمی‌شود.");}}catch(e){if(e.name!=="AbortError")toast("اشتراک‌گذاری انجام نشد.");}});
+        if(reel.source_reel_id){const source=el("small","reel-repost-attribution","ریمیکس از @"+(reel.source_username||"کاربر"));info.append(source);}
         if(reel.reposted_by_username){const attribution=el("small","reel-repost-attribution","بازنشر توسط @"+reel.reposted_by_username);info.append(attribution);}
+        const remixCreate=el("button","reel-action-button reel-remix-create","");remixCreate.title="ساخت ریمیکس";remixCreate.append(el("span","reel-action-icon","✂"),el("small","reel-action-count","ریمیکس"));remixCreate.addEventListener("click",()=>{if(!signedIn){toast("برای ساخت ریمیکس ابتدا وارد حساب شو.");return;}activeRemixSource=String(reel.id);$("#reelUpload").hidden=false;$("#reelUpload").scrollIntoView({behavior:"smooth",block:"end"});$("#reelCaption").value="";$("#reelCaption").placeholder="توضیح ریمیکس خودت را بنویس...";uploadStatus.textContent="در حال ساخت ریمیکس از @"+reel.username;});
         const remix=el("button","reel-action-button reel-repost-action",""),remixIcon=el("span","reel-action-icon",reel.reposted?"↶":"⟳"),remixLabel=el("small","reel-action-count",String(reel.reposts_count||0)+" بازنشر");remix.append(remixIcon,remixLabel);remix.classList.toggle("reposted",!!reel.reposted);remix.addEventListener("click",async()=>{if(!signedIn){toast("برای بازنشر وارد حساب شو.");return;}try{const d=await json("/api/reels/"+encodeURIComponent(reel.id)+"/reposts",{method:reel.reposted?"DELETE":"POST"});reel.reposted=d.reposted;reel.reposts_count=d.reposts;remixIcon.textContent=reel.reposted?"↶":"⟳";remixLabel.textContent=String(d.reposts)+" بازنشر";remix.classList.toggle("reposted",reel.reposted);toast(reel.reposted?"ریلز بازنشر شد.":"بازنشر ریلز برداشته شد.");}catch(e){toast(e.message);}});actions.append(like,comment,remix,share,save);overlay.append(info,actions);card.append(video,sound,overlay);root.append(card);
       });
       const observer=new IntersectionObserver(entries=>entries.forEach(entry=>{
@@ -177,7 +179,7 @@
     panel.append(handle,head,list,quick,replyBanner,form);backdrop.append(panel);card.append(backdrop);loadComments();backdrop.onclick=e=>{if(e.target===backdrop)backdrop.remove();};
   }
 
-  let activeUpload=null;
+  let activeUpload=null, activeRemixSource=null;
   const uploadProgressWrap=$("#reelUploadProgressWrap");
   const uploadProgress=$("#reelUploadProgress");
   const uploadStatus=$("#reelUploadStatus");
@@ -199,6 +201,7 @@
         xhr.setRequestHeader("Content-Type","application/octet-stream");
         xhr.setRequestHeader("X-Reel-Mime",file.type);
         xhr.setRequestHeader("X-Reel-Caption",encodeURIComponent(caption));
+        if(activeRemixSource)xhr.setRequestHeader("X-Reel-Remix-Source",activeRemixSource);
         xhr.upload.addEventListener("progress",event=>{
           if(event.lengthComputable){const percent=Math.round(event.loaded/event.total*100);uploadProgress.value=percent;uploadStatus.textContent="در حال ارسال ویدئو: "+percent+"٪";}
           else uploadStatus.textContent="در حال ارسال ویدئو...";
@@ -214,7 +217,7 @@
         xhr.send(file);
       });
       uploadProgress.value=100;uploadStatus.textContent="ارسال کامل شد؛ در انتظار بررسی مدیر.";
-      $("#reelFile").value="";$("#reelCaption").value="";$("#reelUpload").hidden=true;
+      $("#reelFile").value="";$("#reelCaption").value="";$("#reelUpload").hidden=true;activeRemixSource=null;$("#reelCaption").placeholder="برای ویدئوت توضیح بنویس...";
       toast(data.message||"ریلز برای بررسی ارسال شد.");
       if(isAdmin)await loadPending();
     }catch(e){toast(e.message);uploadStatus.textContent=e.message;}
