@@ -497,7 +497,7 @@ export async function installSocialFeatures(app, pool, requireUser) {
       if(!/^[\p{L}\p{N}_]{2,40}$/u.test(tag)) return fail(res,400,"هشتگ معتبر نیست.");
       const viewer=await readViewer(req);
       const {rows}=await pool.query(`
-        SELECT p.id,p.user_id,p.body,p.media_type,p.created_at,u.username,u.is_verified,pr.display_name,
+        SELECT p.id,p.user_id,p.body,p.created_at,u.username,pr.display_name,
           (SELECT count(*)::int FROM likes l WHERE l.post_id=p.id) likes_count,
           (SELECT count(*)::int FROM comments c WHERE c.post_id=p.id AND c.status='published') comments_count
         FROM post_hashtags ph JOIN posts p ON p.id=ph.post_id
