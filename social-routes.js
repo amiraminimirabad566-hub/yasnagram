@@ -32,6 +32,11 @@ export async function installSocialFeatures(app, pool, requireUser) {
       PRIMARY KEY(message_id,user_id)
     );
     CREATE INDEX IF NOT EXISTS message_reads_user_idx ON message_reads(user_id,read_at DESC);
+    ALTER TABLE messages ADD COLUMN IF NOT EXISTS reply_to_id TEXT REFERENCES messages(id) ON DELETE SET NULL;
+    ALTER TABLE messages ADD COLUMN IF NOT EXISTS edited_at TIMESTAMPTZ;
+    ALTER TABLE messages ADD COLUMN IF NOT EXISTS deleted_at TIMESTAMPTZ;
+    CREATE TABLE IF NOT EXISTS message_reactions(message_id TEXT NOT NULL REFERENCES messages(id) ON DELETE CASCADE,user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,reaction VARCHAR(16) NOT NULL,created_at TIMESTAMPTZ NOT NULL DEFAULT now(),PRIMARY KEY(message_id,user_id));
+    CREATE INDEX IF NOT EXISTS message_reactions_message_idx ON message_reactions(message_id);
   `);
 
 
@@ -381,16 +386,22 @@ export async function installSocialFeatures(app, pool, requireUser) {
     try {
       const member = await pool.query("SELECT 1 FROM conversation_members WHERE conversation_id=$1 AND user_id=$2", [req.params.id,req.user.id]);
       if (!member.rowCount) return fail(res,404,"گفت‌وگو پیدا نشد.");
-      const { rows } = await pool.query(`
-        SELECT m.id,m.body,m.created_at,m.sender_id,m.media_type,u.username,p.display_name,
-          EXISTS(SELECT 1 FROM message_reads mr WHERE mr.message_id=m.id AND mr.user_id=$2) read_by_me
-        FROM messages m JOIN users u ON u.id=m.sender_id JOIN profiles p ON p.user_id=u.id
-        WHERE m.conversation_id=$1 ORDER BY m.created_at ASC LIMIT 200
-      `, [req.params.id,req.user.id]);
       await pool.query(`
         INSERT INTO message_reads(message_id,user_id)
-        SELECT id,$2 FROM messages WHERE conversation_id=$1 AND sender_id<>$2
+        SELECT id,$2 FROM messages WHERE conversation_id=$1 AND sender_id<>$2 AND deleted_at IS NULL
         ON CONFLICT(message_id,user_id) DO NOTHING
+      `, [req.params.id,req.user.id]);
+      const { rows } = await pool.query(`
+        SELECT m.id,m.body,m.created_at,m.edited_at,m.deleted_at,m.sender_id,m.media_type,m.reply_to_id,
+          u.username,p.display_name,parent.body reply_body,
+          EXISTS(SELECT 1 FROM message_reads mr WHERE mr.message_id=m.id AND mr.user_id=$2) read_by_me,
+          EXISTS(SELECT 1 FROM message_reads mr WHERE mr.message_id=m.id AND mr.user_id<>m.sender_id) read_by_other,
+          COALESCE((SELECT json_agg(json_build_object('reaction',r.reaction,'count',r.total,'mine',r.mine)) FROM (
+            SELECT reaction,count(*)::int total,bool_or(user_id=$2) mine FROM message_reactions WHERE message_id=m.id GROUP BY reaction
+          ) r),'[]'::json) reactions
+        FROM messages m JOIN users u ON u.id=m.sender_id JOIN profiles p ON p.user_id=u.id
+        LEFT JOIN messages parent ON parent.id=m.reply_to_id
+        WHERE m.conversation_id=$1 ORDER BY m.created_at ASC LIMIT 200
       `, [req.params.id,req.user.id]);
       res.json({ messages: rows });
     } catch(e) { next(e); }
@@ -428,12 +439,51 @@ export async function installSocialFeatures(app, pool, requireUser) {
           AND NOT EXISTS(SELECT 1 FROM blocks b WHERE (b.blocker_id=mine.user_id AND b.blocked_id=other.user_id) OR (b.blocker_id=other.user_id AND b.blocked_id=mine.user_id))
       `, [req.params.id,req.user.id]);
       if (!member.rowCount) return fail(res,404,"گفت‌وگو در دسترس نیست.");
-      const { rows } = await pool.query("INSERT INTO messages(id,conversation_id,sender_id,body,media_type,media_data) VALUES($1,$2,$3,$4,$5,$6) RETURNING id,body,created_at,media_type", [id(),req.params.id,req.user.id,body,media?mediaType:null,media]);
+      const replyToId=clean(req.body?.replyToId,80)||null;
+      if(replyToId){
+        const parent=await pool.query("SELECT id FROM messages WHERE id=$1 AND conversation_id=$2 AND deleted_at IS NULL",[replyToId,req.params.id]);
+        if(!parent.rowCount) return fail(res,404,"پیام موردنظر برای پاسخ پیدا نشد.");
+      }
+      const { rows } = await pool.query("INSERT INTO messages(id,conversation_id,sender_id,body,media_type,media_data,reply_to_id) VALUES($1,$2,$3,$4,$5,$6,$7) RETURNING id,body,created_at,media_type,reply_to_id", [id(),req.params.id,req.user.id,body,media?mediaType:null,media,replyToId]);
       const recipients = await pool.query("SELECT user_id FROM conversation_members WHERE conversation_id=$1 AND user_id<>$2", [req.params.id,req.user.id]);
       for (const recipient of recipients.rows) {
         await pool.query("INSERT INTO notifications(id,user_id,actor_id,kind,target_id) VALUES($1,$2,$3,'message',$4)", [id(),recipient.user_id,req.user.id,req.params.id]);
       }
       res.status(201).json({ message: rows[0] });
+    } catch(e) { next(e); }
+  });
+
+  app.patch("/api/conversations/:id/messages/:messageId", requireUser, async (req,res,next) => {
+    try {
+      if(!validOrigin(req)) return fail(res,403,"درخواست نامعتبر است.");
+      const body=clean(req.body?.body,4000);if(!body)return fail(res,400,"متن پیام نمی‌تواند خالی باشد.");
+      const result=await pool.query("UPDATE messages SET body=$1,edited_at=now() WHERE id=$2 AND conversation_id=$3 AND sender_id=$4 AND deleted_at IS NULL RETURNING id,body,edited_at",[body,req.params.messageId,req.params.id,req.user.id]);
+      if(!result.rowCount)return fail(res,404,"پیام قابل ویرایش پیدا نشد.");
+      res.json({ok:true,message:result.rows[0]});
+    } catch(e) { next(e); }
+  });
+
+  app.delete("/api/conversations/:id/messages/:messageId", requireUser, async (req,res,next) => {
+    try {
+      if(!validOrigin(req)) return fail(res,403,"درخواست نامعتبر است.");
+      const result=await pool.query("UPDATE messages SET body='',media_type=NULL,media_data=NULL,deleted_at=now(),edited_at=NULL WHERE id=$1 AND conversation_id=$2 AND sender_id=$3 AND deleted_at IS NULL RETURNING id",[req.params.messageId,req.params.id,req.user.id]);
+      if(!result.rowCount)return fail(res,404,"پیام قابل حذف پیدا نشد.");
+      await pool.query("DELETE FROM message_reactions WHERE message_id=$1",[req.params.messageId]);
+      res.json({ok:true});
+    } catch(e) { next(e); }
+  });
+
+  app.post("/api/conversations/:id/messages/:messageId/reactions", requireUser, async (req,res,next) => {
+    try {
+      if(!validOrigin(req)) return fail(res,403,"درخواست نامعتبر است.");
+      const reaction=clean(req.body?.reaction,16);
+      if(!["👍","❤️","😂","😮","😢","👏"].includes(reaction))return fail(res,400,"واکنش معتبر نیست.");
+      const member=await pool.query("SELECT 1 FROM messages m JOIN conversation_members cm ON cm.conversation_id=m.conversation_id WHERE m.id=$1 AND m.conversation_id=$2 AND cm.user_id=$3 AND m.deleted_at IS NULL",[req.params.messageId,req.params.id,req.user.id]);
+      if(!member.rowCount)return fail(res,404,"پیام پیدا نشد.");
+      const existing=await pool.query("SELECT reaction FROM message_reactions WHERE message_id=$1 AND user_id=$2",[req.params.messageId,req.user.id]);
+      if(existing.rows[0]?.reaction===reaction)await pool.query("DELETE FROM message_reactions WHERE message_id=$1 AND user_id=$2",[req.params.messageId,req.user.id]);
+      else await pool.query("INSERT INTO message_reactions(message_id,user_id,reaction) VALUES($1,$2,$3) ON CONFLICT(message_id,user_id) DO UPDATE SET reaction=EXCLUDED.reaction,created_at=now()",[req.params.messageId,req.user.id,reaction]);
+      res.json({ok:true});
     } catch(e) { next(e); }
   });
 
