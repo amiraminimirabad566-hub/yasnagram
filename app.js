@@ -254,5 +254,38 @@ $("#storyForm")?.addEventListener("submit",async e=>{e.preventDefault();const v=
 $("#themeToggle")?.addEventListener("click",()=>{state.theme=state.theme==="dark"?"light":"dark";document.documentElement.dataset.theme=state.theme;save()});
 document.querySelectorAll("[data-topic]").forEach(b=>b.onclick=()=>{$("#searchInput").value=b.dataset.topic;render();$("#searchInput").scrollIntoView({behavior:"smooth",block:"center"})});
 }
-load();document.documentElement.dataset.theme=state.theme;bind();profile();stories();render();checkSession();refreshServerPosts();refreshServerStories();
+
+async function openStoryArchive(){
+ if(!state.user){toast("برای دیدن آرشیو وارد حساب شو.");return}
+ let dlg=$("#storyArchiveDialog");
+ if(!dlg){
+  dlg=node("dialog","modal story-archive-dialog");dlg.id="storyArchiveDialog";
+  const close=node("button","close-button","×");close.type="button";close.setAttribute("aria-label","بستن");close.onclick=()=>dlg.close();
+  const heading=node("h2","","آرشیو استوری‌ها"),sub=node("p","muted","استوری‌های قبلی فقط برای خودت قابل مشاهده‌اند.");
+  const list=node("div","story-archive-list");list.id="storyArchiveList";dlg.append(close,heading,sub,list);document.body.append(dlg);
+ }
+ const list=$("#storyArchiveList");list.replaceChildren(node("p","muted","در حال دریافت آرشیو..."));
+ if(!dlg.open)dlg.showModal();
+ try{
+  const response=await fetch("/api/stories/archive",{credentials:"same-origin",cache:"no-store"});
+  const data=await response.json();if(!response.ok)throw new Error(data.error||"دریافت آرشیو انجام نشد.");
+  list.replaceChildren();
+  if(!data.stories?.length){list.append(node("p","muted","هنوز استوری‌ای در آرشیوت نیست."));return}
+  data.stories.forEach(story=>{
+   const item=node("button","story-archive-item"),preview=node("span","story-archive-preview",story.has_media?"▧":"✦"),copy=node("span","story-archive-copy");
+   const title=node("strong","",story.text||"استوری تصویری"),date=node("small","",new Date(story.created_at).toLocaleString("fa-IR",{dateStyle:"medium",timeStyle:"short"}));
+   if(story.has_media){const img=node("img","");img.src="/api/stories/"+encodeURIComponent(story.id)+"/media";img.alt="";preview.replaceChildren(img)}
+   copy.append(title,date);item.append(preview,copy);item.type="button";
+   item.onclick=()=>{list.replaceChildren();const back=node("button","outline-button","← بازگشت به آرشیو");back.type="button";back.onclick=()=>openStoryArchive();list.append(back,node("p","story-archive-full-text",story.text||"استوری تصویری"));if(story.has_media){const img=node("img","story-archive-full-media");img.src="/api/stories/"+encodeURIComponent(story.id)+"/media";img.alt="تصویر استوری آرشیوشده";list.append(img)}list.append(node("small","muted",new Date(story.created_at).toLocaleString("fa-IR",{dateStyle:"full",timeStyle:"short"})))};
+   list.append(item);
+  });
+ }catch(e){list.replaceChildren(node("p","muted",e.message))}
+}
+function installStoryArchiveButton(){
+ const row=$("#storiesRow");if(!row||$("#storyArchiveTrigger"))return;
+ const b=node("button","story user-story story-archive-trigger"),circle=node("span","story-circle story-archive-circle","↻"),label=node("span","","آرشیو");
+ b.id="storyArchiveTrigger";b.type="button";b.append(circle,label);b.addEventListener("click",openStoryArchive);row.append(b);
+}
+
+load();document.documentElement.dataset.theme=state.theme;bind();profile();stories();installStoryArchiveButton();render();checkSession();refreshServerPosts();refreshServerStories();
 })();
