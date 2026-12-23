@@ -13,7 +13,7 @@ const ROOT = path.dirname(fileURLToPath(import.meta.url));
 const pool = new Pool({ connectionString: process.env.DATABASE_URL, ssl: process.env.DATABASE_URL ? { rejectUnauthorized: false } : undefined, max: 10 });
 app.set("trust proxy", 1);
 app.disable("x-powered-by");
-app.use(express.json({ limit: "8mb" }));
+app.use(express.json({ limit: "12mb" }));
 // Allow the official Capacitor app origins to call the same API with secure cookies.
 app.use((req,res,next)=>{
   const origin=req.get("origin");
