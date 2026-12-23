@@ -2348,3 +2348,30 @@ body {
  .story-editor-dialog>.modal-close{position:fixed;left:12px;right:auto;top:12px;z-index:15;width:40px;height:40px;padding:0;pointer-events:auto}
  .story-editor-dialog .close-button{width:40px;height:40px;border-radius:50%;background:#1119;border:1px solid #ffffff55;color:#fff}
 }
+\n
+/* Close Friends list management and story privacy notice */
+.close-friends-manager{width:min(440px,calc(100vw - 28px));max-height:min(82dvh,720px);padding:26px 22px 20px;border:0;border-radius:26px;background:var(--surface);color:var(--text);box-shadow:0 24px 80px #10182835}
+.close-friends-manager::backdrop{background:#1018289c;backdrop-filter:blur(5px)}
+.close-friends-manager>.close-button{position:absolute;top:13px;right:14px}
+.close-friends-mark{width:54px;height:54px;margin:2px auto 12px;border-radius:50%;display:grid;place-items:center;background:#20c86b;color:#fff;font-size:27px;box-shadow:0 5px 18px #20c86b40}
+.close-friends-manager h2{text-align:center;margin:0 0 7px;font-size:20px}
+.close-friends-manager>p.muted{text-align:center;font-size:12px;line-height:1.8;margin:0 8px 18px}
+.close-friends-add-form{display:flex;gap:8px;margin:0 0 13px}
+.close-friends-add-form input{flex:1;min-width:0;height:43px;border:1px solid var(--line);border-radius:13px;background:var(--bg);color:var(--text);padding:0 12px}
+.close-friends-add-form button{border:0;border-radius:13px;padding:0 17px;background:#2878ed;color:#fff;font-weight:800}
+.close-friends-count{font-size:11px;color:var(--muted);margin:0 0 8px}
+.close-friends-manager-list{max-height:34dvh;overflow:auto;display:flex;flex-direction:column;gap:7px;margin-bottom:16px}
+.close-friends-manager-item{display:flex;align-items:center;gap:10px;padding:9px;border:1px solid var(--line);border-radius:14px}
+.close-friends-manager-avatar{width:38px;height:38px;flex:0 0 38px;border-radius:50%;display:grid;place-items:center;background:#e5f3eb;color:#148c4d;font-weight:800}
+.close-friends-manager-copy{display:flex;flex:1;min-width:0;flex-direction:column;gap:2px}
+.close-friends-manager-copy strong{font-size:12px}
+.close-friends-manager-copy small{font-size:10px;color:var(--muted)}
+.close-friends-remove{border:1px solid #f0c5cc;border-radius:10px;padding:6px 10px;background:#fff5f6;color:#c23d53;font-size:10px;font-weight:700}
+.close-friends-manager>.primary-button{min-height:42px}
+.story-close-friends-info{display:flex;align-items:center;justify-content:space-between;gap:12px;width:min(440px,calc(100% - 24px));margin:12px auto;padding:12px 14px;border:1px solid #bcebd0;border-radius:16px;background:#effbf4;color:#164b2e}
+.story-close-friends-info[hidden]{display:none!important}
+.story-close-friends-info-copy{display:flex;flex-direction:column;gap:4px;min-width:0}
+.story-close-friends-info-copy strong{font-size:12px}
+.story-close-friends-info-copy small{font-size:10px;line-height:1.5;color:#397455}
+.story-close-friends-manage-button{border:0;border-radius:10px;padding:8px 10px;background:#20b965;color:white;font-size:10px;font-weight:800;white-space:nowrap}
+@media(max-width:600px){.close-friends-manager{padding:24px 16px 16px}.close-friends-manager-list{max-height:38dvh}}
