@@ -134,13 +134,40 @@
     }catch(e){root.append(el("div","reel-empty",e.message));}
   }
   async function showComments(card,reel){
-    const panel=el("section","reel-comment-panel"),head=el("div","","دیدگاه‌ها");
-    const close=el("button","close-button","×");close.type="button";close.addEventListener("click",()=>panel.remove());head.append(close);
-    const list=el("div","reel-comment-list","در حال بارگذاری...");
-    const form=el("form","reel-comment-form"),input=el("input"),send=el("button","","ارسال");input.placeholder="دیدگاه بنویس...";send.type="submit";form.append(input,send);
-    form.addEventListener("submit",async e=>{e.preventDefault();if(!signedIn){toast("برای دیدگاه گذاشتن وارد حساب شو.");return;}const body=input.value.trim();if(!body)return;try{const result=await json("/api/reels/"+reel.id+"/comments",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({body})});input.value="";if(result.status==="pending"){toast(result.message||"دیدگاه برای بررسی ارسال شد.");return;}await loadComments();}catch(err){toast(err.message);}});
-    async function loadComments(){try{const d=await json("/api/reels/"+reel.id+"/comments");list.replaceChildren();(d.comments||[]).forEach(c=>{const p=el("p","");p.append(el("strong","",c.display_name||c.username),document.createTextNode(" "+c.body));list.append(p);});reel.comments_count=(d.comments||[]).length;}catch(e){list.textContent=e.message;}}
-    panel.append(head,list,form);card.append(panel);await loadComments();
+    card.querySelector(".reel-comment-backdrop")?.remove();
+    const backdrop=el("div","reel-comment-backdrop"),panel=el("section","reel-comment-panel"),handle=el("div","reel-comment-handle"),head=el("header","reel-comment-head"),title=el("strong","","دیدگاه‌ها"),close=el("button","reel-comment-close","×");
+    close.type="button";close.setAttribute("aria-label","بستن دیدگاه‌ها");close.onclick=()=>backdrop.remove();head.append(title,close);
+    const list=el("div","reel-comment-list","در حال بارگذاری..."),quick=el("div","reel-comment-quick-reactions");
+    let replyTo=null;
+    const replyBanner=el("div","reel-comment-reply-banner"),replyLabel=el("span","","در حال پاسخ"),cancelReply=el("button","","لغو");cancelReply.type="button";replyBanner.append(replyLabel,cancelReply);replyBanner.hidden=true;
+    const form=el("form","reel-comment-form"),avatar=el("span","reel-comment-own-avatar","ی"),input=el("input","reel-comment-input"),send=el("button","reel-comment-send","➤");
+    input.placeholder="یک دیدگاه اضافه کن...";input.maxLength=500;send.type="submit";send.setAttribute("aria-label","ارسال دیدگاه");form.append(avatar,input,send);
+    function setReply(c){replyTo=c;replyLabel.textContent="پاسخ به "+(c.display_name||c.username);replyBanner.hidden=false;input.placeholder="پاسخت را بنویس...";input.focus();}
+    function clearReply(){replyTo=null;replyBanner.hidden=true;input.placeholder="یک دیدگاه اضافه کن...";}
+    cancelReply.onclick=clearReply;
+    ["❤️","🙌","🔥","👏","😢","😍","😮","😂"].forEach(emoji=>{const b=el("button","",emoji);b.type="button";b.onclick=()=>{input.value+=emoji;input.focus();};quick.append(b);});
+    function makeComment(c){
+      const row=el("article","reel-comment-item"),content=el("div","reel-comment-content"),meta=el("div","reel-comment-meta"),a=el("span","reel-comment-avatar",String((c.display_name||c.username||"ی").trim().slice(0,1)).toUpperCase());
+      if(c.avatar_url){const img=el("img");img.src=c.avatar_url;img.alt="";a.replaceChildren(img);}
+      meta.append(el("strong","","@"+(c.username||"کاربر")),el("small","",new Date(c.created_at).toLocaleDateString("fa-IR")));
+      content.append(meta,el("p","reel-comment-body",c.body));
+      const tools=el("div","reel-comment-tools"),reply=el("button","","پاسخ"),heart=el("button","reel-comment-heart",(c.liked?"♥ ":"♡ ")+String(c.likes_count||0));reply.type=heart.type="button";reply.onclick=()=>setReply(c);heart.classList.toggle("liked",!!c.liked);
+      heart.onclick=async()=>{if(!signedIn){toast("برای پسندیدن دیدگاه وارد حساب شو.");return;}try{const d=await json("/api/reels/"+reel.id+"/comments/"+c.id+"/like",{method:"POST"});c.liked=d.liked;c.likes_count=d.likes;heart.textContent=(c.liked?"♥ ":"♡ ")+String(c.likes_count);heart.classList.toggle("liked",c.liked);}catch(e){toast(e.message);}};
+      tools.append(reply,heart);content.append(tools);row.append(a,content);return row;
+    }
+    async function loadComments(){
+      try{const d=await json("/api/reels/"+reel.id+"/comments"),all=d.comments||[],parents=all.filter(c=>!c.parent_comment_id),children=new Map();
+        all.filter(c=>c.parent_comment_id).forEach(c=>{if(!children.has(c.parent_comment_id))children.set(c.parent_comment_id,[]);children.get(c.parent_comment_id).push(c);});list.replaceChildren();
+        if(!parents.length)list.append(el("div","reel-comments-empty","هنوز دیدگاهی ثبت نشده؛ اولین نفر باش."));
+        parents.forEach(c=>{const group=el("div","reel-comment-group");group.append(makeComment(c));const replies=children.get(c.id)||[];
+          if(replies.length){const toggle=el("button","reel-comment-view-replies","— دیدن "+replies.length+" پاسخ"),replyList=el("div","reel-comment-replies");replyList.hidden=true;replies.forEach(x=>replyList.append(makeComment(x)));toggle.onclick=()=>{replyList.hidden=!replyList.hidden;toggle.textContent=replyList.hidden?"— دیدن "+replies.length+" پاسخ":"— پنهان‌کردن پاسخ‌ها";};group.append(toggle,replyList);}list.append(group);});reel.comments_count=all.length;
+      }catch(e){list.textContent=e.message;}
+    }
+    form.onsubmit=async e=>{e.preventDefault();if(!signedIn){toast("برای دیدگاه گذاشتن وارد حساب شو.");return;}const body=input.value.trim();if(!body)return;send.disabled=true;
+      try{const result=await json("/api/reels/"+reel.id+"/comments",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({body,parentCommentId:replyTo?.id||null})});input.value="";clearReply();if(result.status==="pending")toast(result.message||"دیدگاه برای بررسی ارسال شد.");else await loadComments();}
+      catch(err){toast(err.message);}finally{send.disabled=false;}
+    };
+    panel.append(handle,head,list,quick,replyBanner,form);backdrop.append(panel);card.append(backdrop);loadComments();backdrop.onclick=e=>{if(e.target===backdrop)backdrop.remove();};
   }
 
   let activeUpload=null;
