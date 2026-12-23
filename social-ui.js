@@ -147,7 +147,7 @@
       const unread=(data.notifications||[]).filter(n=>!n.read_at).length;
       document.querySelectorAll('[data-open-social="notifications"]').forEach(b=>{b.dataset.unread=String(unread);b.setAttribute("aria-label",unread?"اعلان‌ها، "+unread+" خوانده‌نشده":"اعلان‌ها");});
       if(!data.notifications?.length){notificationList.append(el("p","muted","اعلان تازه‌ای نداری."));return;}
-      const labels={message:"پیام جدید برایت فرستاده شد",follow_request:"درخواست دنبال‌کردن جدید",follow:"یک نفر تو را دنبال کرد",follow_accepted:"درخواست دنبال‌کردنت پذیرفته شد",like:"پستت پسندیده شد",comment:"برای پستت دیدگاه ثبت شد",story_reaction:"به استوری‌ات واکنش نشان داده شد",mention_post:"در یک پست از تو نام برده شد",mention_comment:"در یک دیدگاه از تو نام برده شد"};
+      const labels={message:"پیام جدید برایت فرستاده شد",follow_request:"درخواست دنبال‌کردن جدید",follow:"یک نفر تو را دنبال کرد",follow_accepted:"درخواست دنبال‌کردنت پذیرفته شد",like:"پستت پسندیده شد",comment:"برای پستت دیدگاه ثبت شد",story_reaction:"به استوری‌ات واکنش نشان داده شد",mention_post:"در یک پست از تو نام برده شد",mention_comment:"در یک دیدگاه از تو نام برده شد",mention_story:"در یک استوری از تو نام برده شد"};
       data.notifications.forEach(n=>{
         const item=el("article","social-result notification-item"+(n.read_at?"":" unread"));
         const info=el("button","notification-open",(n.display_name||n.username||"کاربر یسناگرام")+" · "+(labels[n.kind]||"فعالیت جدید"));info.type="button";
