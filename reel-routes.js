@@ -13,8 +13,10 @@ export async function installReelFeatures(app, pool, requireUser) {
       video_data BYTEA NOT NULL,
       byte_size INTEGER NOT NULL,
       status VARCHAR(16) NOT NULL DEFAULT 'pending',
+      source_reel_id TEXT REFERENCES reels(id) ON DELETE SET NULL,
       created_at TIMESTAMPTZ NOT NULL DEFAULT now()
     );
+    ALTER TABLE reels ADD COLUMN IF NOT EXISTS source_reel_id TEXT REFERENCES reels(id) ON DELETE SET NULL;
     CREATE INDEX IF NOT EXISTS reels_feed_idx ON reels(status, created_at DESC);
     CREATE TABLE IF NOT EXISTS reel_saves (
       reel_id TEXT NOT NULL REFERENCES reels(id) ON DELETE CASCADE,
@@ -94,9 +96,11 @@ export async function installReelFeatures(app, pool, requireUser) {
       if (!["video/mp4","video/webm"].includes(mime)) return res.status(400).json({error:"فقط ویدئوی MP4 یا WebM پذیرفته می‌شود."});
       if (!Buffer.isBuffer(req.body) || req.body.length < 1024) return res.status(400).json({error:"فایل ویدئو معتبر نیست."});
       
+      const sourceReelId=String(req.get("x-reel-remix-source")||"").trim()||null;
+      if(sourceReelId && !await canViewReel(req,sourceReelId)) return res.status(404).json({error:"ریلز اصلی پیدا نشد یا اجازهٔ استفاده از آن را نداری."});
       const id=crypto.randomUUID();
-      await pool.query("INSERT INTO reels(id,user_id,caption,mime_type,video_data,byte_size,status) VALUES($1,$2,$3,$4,$5,$6,'pending')",[id,req.user.id,caption,mime,req.body,req.body.length]);
-      res.status(202).json({ok:true,status:"pending",message:"ریلز دریافت شد و تا بررسی مدیر منتشر نمی‌شود."});
+      await pool.query("INSERT INTO reels(id,user_id,caption,mime_type,video_data,byte_size,status,source_reel_id) VALUES($1,$2,$3,$4,$5,$6,'pending',$7)",[id,req.user.id,caption,mime,req.body,req.body.length,sourceReelId]);
+      res.status(202).json({ok:true,status:"pending",source_reel_id:sourceReelId,message:sourceReelId?"ریمیکس دریافت شد و پس از بررسی منتشر می‌شود.":"ریلز دریافت شد و تا بررسی مدیر منتشر نمی‌شود."});
     } catch(e) { next(e); }
   });
 
@@ -136,7 +140,8 @@ export async function installReelFeatures(app, pool, requireUser) {
             )
           )
         )
-        SELECT r.id,r.user_id,r.caption,r.mime_type,r.created_at,u.username,p.display_name,p.avatar_url,
+        SELECT r.id,r.user_id,r.caption,r.mime_type,r.created_at,r.source_reel_id,source_u.username AS source_username,
+          source_r.caption AS source_caption,u.username,p.display_name,p.avatar_url,
           fi.reposted_by,repost_user.username AS reposted_by_username,fi.item_created_at,
           (SELECT count(*)::int FROM reel_views v WHERE v.reel_id=r.id) views_count,
           (SELECT count(*)::int FROM reel_likes l WHERE l.reel_id=r.id) likes_count,
@@ -151,6 +156,8 @@ export async function installReelFeatures(app, pool, requireUser) {
         JOIN users u ON u.id=r.user_id
         JOIN profiles p ON p.user_id=u.id
         LEFT JOIN users repost_user ON repost_user.id=fi.reposted_by
+        LEFT JOIN reels source_r ON source_r.id=r.source_reel_id
+        LEFT JOIN users source_u ON source_u.id=source_r.user_id
         WHERE r.status='published' AND u.is_active=true
           AND (p.is_private=false OR r.user_id=$1 OR EXISTS(
             SELECT 1 FROM follows f WHERE f.follower_id=$1 AND f.followed_id=r.user_id AND f.status='accepted'
