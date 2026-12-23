@@ -95,11 +95,15 @@
       const data=await json("/api/reels"+(followingOnly?"?following=1":""));feed=data.reels||[];
       if(!feed.length){const empty=el("div","reel-empty","هنوز ریلزی منتشر نشده است. اولین ریلز را ارسال کن!");root.append(empty);return;}
       feed.forEach(reel=>{
-        const card=el("article","reel-card"),video=el("video");
+        const card=el("article","reel-card"),video=el("video");\n        reel.user_id=reel.user_id||reel.creator_id;
         card.dataset.reelId=String(reel.id);
         video.src="/api/reels/"+encodeURIComponent(reel.id)+"/video";video.controls=false;video.playsInline=true;video.setAttribute("aria-label","ویدئوی ریلز");video.loop=true;video.muted=true;video.preload="metadata";video.addEventListener("click",()=>{if(video.paused)video.play().catch(()=>{});else video.pause();});
         const overlay=el("div","reel-overlay"),info=el("div","reel-info");
-        const creatorLine=el("div","reel-creator-line"),creatorName=el("strong","", "@"+reel.username),follow=el("button","reel-follow-button","دنبال‌کردن");creatorLine.append(creatorName,follow);info.append(creatorLine);follow.addEventListener("click",()=>toast("برای دنبال‌کردن سازنده، صفحهٔ کاربری او را باز کن."));
+        const creatorLine=el("div","reel-creator-line"),creatorName=el("strong","", "@"+reel.username),follow=el("button","reel-follow-button","دنبال‌کردن");creatorLine.append(creatorName,follow);info.append(creatorLine);
+        const followState=reel.follow_status||"none";
+        const paintFollow=state=>{follow.textContent=state==="accepted"?"دنبال‌شده":state==="pending"?"درخواست ارسال شد":"دنبال‌کردن";follow.disabled=state==="pending";follow.classList.toggle("following",state==="accepted");};
+        paintFollow(followState);
+        follow.addEventListener("click",async()=>{if(!signedIn){toast("برای دنبال‌کردن سازنده وارد حساب شو.");return;}try{const result=await json("/api/users/"+encodeURIComponent(reel.user_id)+"/follow",{method:"POST"});reel.follow_status=result.status;paintFollow(result.status);toast(result.status==="pending"?"درخواست دنبال‌کردن ارسال شد.":"سازنده دنبال شد.");}catch(e){toast(e.message);}});
         if(reel.avatar_url){const avatar=el("img","reel-avatar");avatar.src=reel.avatar_url;avatar.alt="";avatar.loading="lazy";info.prepend(avatar);}
         if(reel.caption)info.append(el("p","",reel.caption));
         const actions=el("div","reel-actions"),like=el("button","reel-action-button reel-like-action",""),likeIcon=el("span","reel-action-icon",reel.liked?"♥":"♡"),likeCount=el("small","reel-action-count",String(reel.likes_count||0));like.append(likeIcon,likeCount);
