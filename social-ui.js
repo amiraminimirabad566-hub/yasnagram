@@ -63,7 +63,7 @@
     if(!q){await loadTrending("popular");return;}
     try{
       if(q.trim().startsWith("#")){
-        const tag=q.trim().slice(1).replace(/[^\\p{L}\\p{N}_]/gu,"");
+        const tag=q.trim().slice(1).replace(/[^\p{L}\p{N}_]/gu,"");
         if(!tag){people.append(el("p","muted","نام هشتگ معتبر نیست."));return;}
         const tagged=await request("/api/hashtags/"+encodeURIComponent(tag));
         renderExplorePosts(tagged.posts||[],"نوشته‌های #"+tag);
