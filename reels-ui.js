@@ -95,7 +95,7 @@
       const data=await json("/api/reels"+(followingOnly?"?following=1":""));feed=data.reels||[];
       if(!feed.length){const empty=el("div","reel-empty","هنوز ریلزی منتشر نشده است. اولین ریلز را ارسال کن!");root.append(empty);return;}
       feed.forEach(reel=>{
-        const card=el("article","reel-card"),video=el("video");\n        
+        const card=el("article","reel-card"),video=el("video");
         card.dataset.reelId=String(reel.id);
         video.src="/api/reels/"+encodeURIComponent(reel.id)+"/video";video.controls=false;video.playsInline=true;video.setAttribute("aria-label","ویدئوی ریلز");video.loop=true;video.muted=true;video.preload="metadata";video.addEventListener("click",()=>{if(video.paused)video.play().catch(()=>{});else video.pause();});
         const overlay=el("div","reel-overlay"),info=el("div","reel-info");
