@@ -43,10 +43,10 @@ export async function installSocialFeatures(app, pool, requireUser) {
     BEGIN
       DELETE FROM post_hashtags WHERE post_id=NEW.id;
       INSERT INTO hashtags(tag)
-      SELECT DISTINCT lower((matches)[1]) FROM regexp_matches(COALESCE(NEW.body,''), '#([[:alnum:]_آ-ی]{2,40})', 'g') AS matches
+      SELECT DISTINCT lower((match)[1]) FROM regexp_matches(COALESCE(NEW.body,''), '#([[:alnum:]_آ-ی]{2,40})', 'g') AS matches(match)
       ON CONFLICT(tag) DO NOTHING;
       INSERT INTO post_hashtags(post_id,tag)
-      SELECT NEW.id,lower((matches)[1]) FROM regexp_matches(COALESCE(NEW.body,''), '#([[:alnum:]_آ-ی]{2,40})', 'g') AS matches
+      SELECT NEW.id,lower((match)[1]) FROM regexp_matches(COALESCE(NEW.body,''), '#([[:alnum:]_آ-ی]{2,40})', 'g') AS matches(match)
       ON CONFLICT(post_id,tag) DO NOTHING;
       RETURN NEW;
     END;
@@ -59,7 +59,7 @@ export async function installSocialFeatures(app, pool, requireUser) {
       IF NEW.status IS DISTINCT FROM 'published' THEN RETURN NEW; END IF;
       notification_kind := CASE WHEN TG_TABLE_NAME='posts' THEN 'mention_post' ELSE 'mention_comment' END;
       FOR mention_username IN
-        SELECT DISTINCT lower((matches)[1]) FROM regexp_matches(COALESCE(NEW.body,''), '@([a-zA-Z0-9_]{3,24})', 'g') AS matches
+        SELECT DISTINCT lower((match)[1]) FROM regexp_matches(COALESCE(NEW.body,''), '@([a-zA-Z0-9_]{3,24})', 'g') AS matches(match)
       LOOP
         SELECT id INTO mentioned_id FROM users WHERE username=mention_username AND is_active=true;
         IF mentioned_id IS NOT NULL AND mentioned_id<>NEW.user_id THEN
@@ -75,10 +75,10 @@ export async function installSocialFeatures(app, pool, requireUser) {
     DROP TRIGGER IF EXISTS yasna_comments_mentions_notify ON comments;
     CREATE TRIGGER yasna_comments_mentions_notify AFTER INSERT ON comments FOR EACH ROW EXECUTE FUNCTION yasna_notify_mentions();
     INSERT INTO hashtags(tag)
-    SELECT DISTINCT lower((matches)[1]) FROM posts p,regexp_matches(COALESCE(p.body,''), '#([[:alnum:]_آ-ی]{2,40})', 'g') AS matches
+    SELECT DISTINCT lower((match)[1]) FROM posts p,regexp_matches(COALESCE(p.body,''), '#([[:alnum:]_آ-ی]{2,40})', 'g') AS matches(match)
     WHERE p.status='published' ON CONFLICT(tag) DO NOTHING;
     INSERT INTO post_hashtags(post_id,tag)
-    SELECT DISTINCT p.id,lower((matches)[1]) FROM posts p,regexp_matches(COALESCE(p.body,''), '#([[:alnum:]_آ-ی]{2,40})', 'g') AS matches
+    SELECT DISTINCT p.id,lower((match)[1]) FROM posts p,regexp_matches(COALESCE(p.body,''), '#([[:alnum:]_آ-ی]{2,40})', 'g') AS matches(match)
     WHERE p.status='published' ON CONFLICT(post_id,tag) DO NOTHING;
   `);
 
@@ -459,7 +459,7 @@ export async function installSocialFeatures(app, pool, requireUser) {
   app.get("/api/hashtags/:tag", async (req,res,next) => {
     try {
       const tag=clean(req.params.tag,40).replace(/^#/,"").toLocaleLowerCase();
-      if(!/^[\\p{L}\\p{N}_]{2,40}$/u.test(tag)) return fail(res,400,"هشتگ معتبر نیست.");
+      if(!/^[\p{L}\p{N}_]{2,40}$/u.test(tag)) return fail(res,400,"هشتگ معتبر نیست.");
       const viewer=await readViewer(req);
       const {rows}=await pool.query(`
         SELECT p.id,p.user_id,p.body,p.created_at,u.username,pr.display_name,
