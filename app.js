@@ -132,7 +132,7 @@ function authView(mode="login"){
   $("#authAccountName").textContent=signedIn?"حساب فعال: @"+state.user.username:"";
   document.querySelectorAll("[data-auth-mode]").forEach(b=>b.classList.toggle("active",b.dataset.authMode===mode));
   authMessage(state.authAvailable===false?"سرویس حساب هنوز آماده نیست؛ پایگاه داده سرور پیکربندی نشده است.":state.authAvailable===null?"در حال بررسی وضعیت سرور...":"");
-  if(signedIn&&!adding)refreshAccountSwitcher();
+  if(signedIn&&!adding)refreshAccountSwitcher();else setupGoogleSignIn();
 }
 async function refreshAccountSwitcher(){
  const host=$("#authAccounts");if(!host)return;host.replaceChildren();
@@ -161,6 +161,22 @@ async function authRequest(path,payload){
   const data=await response.json().catch(()=>({}));
   if(!response.ok)throw new Error(data.error||"درخواست انجام نشد.");
   return data;
+}
+let googleAuthConfigLoaded=false,googleAuthLoading=false;
+async function setupGoogleSignIn(){
+ const host=$("#googleSignIn"),divider=$("#authDivider");if(!host||state.user||state.addingAccount||googleAuthConfigLoaded)return;
+ googleAuthConfigLoaded=true;
+ try{
+  const response=await fetch("/api/auth/config",{credentials:"same-origin",cache:"no-store"}),config=await response.json();
+  if(!config.googleClientId){host.hidden=true;if(divider)divider.hidden=true;return;}
+  if(!window.google?.accounts?.id&&!googleAuthLoading){googleAuthLoading=true;await new Promise((resolve,reject)=>{const script=document.createElement("script");script.src="https://accounts.google.com/gsi/client";script.async=true;script.defer=true;script.onload=resolve;script.onerror=reject;document.head.append(script)});}
+  if(!window.google?.accounts?.id)throw new Error("سرویس ورود گوگل بارگذاری نشد.");
+  window.google.accounts.id.initialize({client_id:config.googleClientId,callback:async response=>{
+   try{authMessage("در حال تأیید حساب گوگل...");const data=await authRequest("/api/auth/google",{credential:response.credential});state.addingAccount=false;setUser(data.user);$("#authDialog").close();toast("با حساب گوگل وارد شدی.");}
+   catch(error){authMessage(error.message,true);}
+  }});
+  host.replaceChildren();window.google.accounts.id.renderButton(host,{type:"standard",theme:"outline",size:"large",shape:"pill",text:"continue_with",locale:"fa",width:280});host.hidden=false;if(divider)divider.hidden=false;
+ }catch(error){host.hidden=true;if(divider)divider.hidden=true;authMessage("ورود گوگل فعلاً در دسترس نیست؛ می‌توانی با ایمیل وارد شوی.",true);}
 }
 function setUser(user){
   state.user=user||null;
