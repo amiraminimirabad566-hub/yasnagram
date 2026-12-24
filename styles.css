@@ -2621,3 +2621,54 @@ body {
 @media(max-width:760px){.post-gallery{width:calc(100% + 24px);max-width:none;margin:0 -12px 8px;border-radius:0}.post-gallery .post-media{max-height:78vh;border-radius:0}}
 
 .reel-follow-button.following{background:#ffffff;color:#171717;border-color:#fff}
+
+
+/* Instagram-inspired consistent navigation icon set */
+.ig-nav-item > span,
+.mobile-tab > span,
+.ig-mobile-actions > button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.ig-nav-item > span svg,
+.mobile-tab > span svg,
+.ig-mobile-actions > button svg {
+  display: block;
+  width: 25px;
+  height: 25px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.85;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.ig-nav-item.active > span svg,
+.mobile-tab.active > span svg {
+  stroke-width: 2.35;
+}
+.ig-mobile-actions > button {
+  width: 42px;
+  height: 42px;
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  cursor: pointer;
+}
+.ig-mobile-actions > button svg { width: 27px; height: 27px; }
+.mobile-tab > span { width: 30px; height: 30px; }
+@media (max-width: 760px) {
+  .mobile-tab {
+    height: 54px;
+    gap: 0;
+  }
+  .mobile-tab > span svg {
+    width: 26px;
+    height: 26px;
+  }
+  .mobile-tab small { display: none; }
+  .mobile-footer {
+    height: calc(54px + env(safe-area-inset-bottom));
+    padding-top: 2px;
+  }
+}
