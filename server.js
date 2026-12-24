@@ -127,7 +127,10 @@ async function canViewPost(postId, viewerId = null) {
 }
 async function initDb(){
  await pool.query(`
- CREATE TABLE IF NOT EXISTS users(id TEXT PRIMARY KEY,username VARCHAR(24) UNIQUE NOT NULL,email VARCHAR(254) UNIQUE,password_hash TEXT NOT NULL,is_admin BOOLEAN NOT NULL DEFAULT false,is_active BOOLEAN NOT NULL DEFAULT true,created_at TIMESTAMPTZ NOT NULL DEFAULT now());
+ CREATE TABLE IF NOT EXISTS users(id TEXT PRIMARY KEY,username VARCHAR(24) UNIQUE NOT NULL,email VARCHAR(254) UNIQUE,password_hash TEXT,is_admin BOOLEAN NOT NULL DEFAULT false,is_active BOOLEAN NOT NULL DEFAULT true,created_at TIMESTAMPTZ NOT NULL DEFAULT now());
+  ALTER TABLE users ALTER COLUMN password_hash DROP NOT NULL;
+  ALTER TABLE users ADD COLUMN IF NOT EXISTS google_sub TEXT;
+  CREATE UNIQUE INDEX IF NOT EXISTS users_google_sub_unique ON users(google_sub) WHERE google_sub IS NOT NULL;
  CREATE TABLE IF NOT EXISTS profiles(user_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,display_name VARCHAR(32) NOT NULL,bio VARCHAR(120) NOT NULL DEFAULT '',avatar_url TEXT,website TEXT,is_private BOOLEAN NOT NULL DEFAULT false,updated_at TIMESTAMPTZ NOT NULL DEFAULT now());
  CREATE TABLE IF NOT EXISTS sessions(id TEXT PRIMARY KEY,user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,token_hash TEXT UNIQUE NOT NULL,expires_at TIMESTAMPTZ NOT NULL,created_at TIMESTAMPTZ NOT NULL DEFAULT now());
  CREATE INDEX IF NOT EXISTS sessions_token_idx ON sessions(token_hash);
@@ -178,6 +181,7 @@ async function initDb(){
  `);
 }
 app.get("/api/health",async(req,res)=>{try{await pool.query("SELECT 1");res.json({ok:true,service:"yasnagram",database:"connected"})}catch(e){res.status(503).json({ok:false,database:"unavailable"})}});
+app.get("/api/auth/config",(_req,res)=>res.json({googleClientId:process.env.GOOGLE_CLIENT_ID||null}));
 app.post("/api/auth/register",async(req,res,next)=>{try{
  if(!originOk(req))return jsonError(res,403,"درخواست نامعتبر است.");
  const username=String(req.body.username||"").trim().toLowerCase(),email=String(req.body.email||"").trim().toLowerCase(),password=String(req.body.password||"");
@@ -199,6 +203,32 @@ app.post("/api/auth/login",async(req,res,next)=>{try{
  if(!ok)return jsonError(res,401,"نام کاربری یا رمز عبور اشتباه است.");
  await pool.query("DELETE FROM auth_attempts WHERE login_hash=$1",[loginHash]);if(await findAccountSlot(req,u.id)===null)return jsonError(res,409,"حداکثر ۵ حساب می‌توانی هم‌زمان وارد نگه داری.");const token=random();await pool.query("INSERT INTO sessions(id,user_id,token_hash,expires_at) VALUES($1,$2,$3,now()+interval '7 days')",[crypto.randomUUID(),u.id,hash(token)]);await saveAccountSession(req,res,u.id,token);res.json({ok:true,user:publicUser(u)});
  }catch(e){next(e)}});
+app.post("/api/auth/google",async(req,res,next)=>{try{
+ if(!originOk(req))return jsonError(res,403,"درخواست نامعتبر است.");
+ const clientId=process.env.GOOGLE_CLIENT_ID;if(!clientId)return jsonError(res,503,"ورود با گوگل هنوز در تنظیمات سرور فعال نشده است.");
+ const credential=String(req.body.credential||"");if(!credential||credential.length>10000)return jsonError(res,400,"پاسخ گوگل معتبر نیست.");
+ const verify=await fetch("https://oauth2.googleapis.com/tokeninfo?id_token="+encodeURIComponent(credential));
+ if(!verify.ok)return jsonError(res,401,"تأیید هویت گوگل انجام نشد.");
+ const claims=await verify.json();
+ if(claims.aud!==clientId||claims.email_verified!=="true"||!claims.sub||!claims.email)return jsonError(res,401,"حساب گوگل تأییدشده نیست.");
+ const email=String(claims.email).trim().toLowerCase();
+ let result=await pool.query("SELECT u.*,p.display_name,p.bio,p.avatar_url,p.website FROM users u LEFT JOIN profiles p ON p.user_id=u.id WHERE lower(u.email)=$1 AND u.is_active=true LIMIT 1",[email]);
+ let user=result.rows[0];
+ if(user){
+  if(user.google_sub&&user.google_sub!==claims.sub)return jsonError(res,409,"این ایمیل به حساب گوگل دیگری متصل است.");
+  await pool.query("UPDATE users SET google_sub=$1,email_verified_at=COALESCE(email_verified_at,now()) WHERE id=$2",[claims.sub,user.id]);
+ }else{
+  const base=String(email.split("@")[0]).toLowerCase().replace(/[^a-z0-9_]/g,"").slice(0,18)||"yasna";let username=base,n=1;
+  while((await pool.query("SELECT 1 FROM users WHERE lower(username)=$1",[username])).rowCount){username=(base.slice(0,18-String(n).length)+n++).slice(0,24);}
+  const id=crypto.randomUUID();
+  await pool.query("INSERT INTO users(id,username,email,password_hash,google_sub,email_verified_at) VALUES($1,$2,$3,NULL,$4,now())",[id,username,email,claims.sub]);
+  await pool.query("INSERT INTO profiles(user_id,display_name) VALUES($1,$2)",[id,String(claims.name||username).slice(0,32)]);
+  result=await pool.query("SELECT u.*,p.display_name,p.bio,p.avatar_url,p.website FROM users u LEFT JOIN profiles p ON p.user_id=u.id WHERE u.id=$1",[id]);user=result.rows[0];
+ }
+ if(await findAccountSlot(req,user.id)===null)return jsonError(res,409,"حداکثر ۵ حساب می‌توانی هم‌زمان وارد نگه داری.");
+ const token=random();await pool.query("INSERT INTO sessions(id,user_id,token_hash,expires_at) VALUES($1,$2,$3,now()+interval '7 days')",[crypto.randomUUID(),user.id,hash(token)]);await saveAccountSession(req,res,user.id,token);
+ const fresh=await pool.query("SELECT u.*,p.display_name,p.bio,p.avatar_url,p.website FROM users u LEFT JOIN profiles p ON p.user_id=u.id WHERE u.id=$1",[user.id]);res.json({ok:true,user:publicUser(fresh.rows[0])});
+}catch(e){next(e)}});
 app.get("/api/auth/me",async(req,res,next)=>{try{
  const u=await currentUser(req);
  if(u&&accountSlot(req)===null){
