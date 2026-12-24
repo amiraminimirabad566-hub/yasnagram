@@ -2672,3 +2672,5 @@ body {
     padding-top: 2px;
   }
 }
+
+.google-signin{display:flex;justify-content:center;min-height:42px;margin:12px 0}.auth-divider{display:flex;align-items:center;gap:12px;color:var(--muted);font-size:12px;margin:12px 0}.auth-divider:before,.auth-divider:after{content:"";height:1px;background:var(--line);flex:1}
