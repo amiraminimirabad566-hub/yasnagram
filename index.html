@@ -159,17 +159,18 @@
   <dialog id="authDialog" class="modal auth-modal">
     <form method="dialog" class="modal-close"><button aria-label="بستن" class="close-button">×</button></form>
     <div class="modal-icon">✦</div><h2 id="authTitle">ورود به یسناگرام</h2>
-    <p class="muted" id="authDescription">با ایمیل و رمز عبور یا حساب گوگل وارد یسناگرام شو.</p>
+    <p class="muted" id="authDescription">با ایمیل یا شماره موبایل و رمز عبور وارد یسناگرام شو.</p>
     <div class="auth-tabs" id="authTabs"><button type="button" class="auth-tab active" data-auth-mode="login">ورود</button><button type="button" class="auth-tab" data-auth-mode="register">ساخت حساب</button></div>
-    <div id="googleSignIn" class="google-signin" hidden></div><div class="auth-divider" id="authDivider"><span>یا با ایمیل</span></div><p class="auth-status" id="authStatus" role="status" aria-live="polite"></p>
+    <p class="auth-status" id="authStatus" role="status" aria-live="polite"></p>
     <form id="loginForm" class="modal-form">
-      <label>ایمیل یا نام کاربری<input id="loginIdentity" autocomplete="username" maxlength="254" required></label>
+      <label>ایمیل، شماره موبایل یا نام کاربری<input id="loginIdentity" autocomplete="username" maxlength="254" required></label>
       <label>رمز عبور<input id="loginPassword" type="password" autocomplete="current-password" minlength="10" maxlength="128" required></label>
       <button class="primary-button full" type="submit">ورود امن</button><button class="outline-button full" id="forgotPasswordButton" type="button">رمز عبورم را فراموش کرده‌ام</button>
     </form>
     <form id="registerForm" class="modal-form" hidden>
       <label>نام کاربری انگلیسی<input id="registerUsername" autocomplete="username" minlength="3" maxlength="24" pattern="[A-Za-z0-9_]{3,24}" placeholder="مثلاً yasna_2026" required></label>
       <label>ایمیل<input id="registerEmail" type="email" autocomplete="email" maxlength="254" required></label>
+      <label>شماره موبایل با کد کشور<input id="registerPhone" type="tel" autocomplete="tel" inputmode="tel" placeholder="+989121234567" pattern="\\+[1-9][0-9]{7,14}" required><small>نمونه: +989121234567</small></label>
       <label>رمز عبور<input id="registerPassword" type="password" autocomplete="new-password" minlength="10" maxlength="128" required><small>حداقل ۱۰ نویسه؛ رمزت را در اختیار کسی نگذار.</small></label>
       <button class="primary-button full" type="submit">ساخت حساب</button>
     </form>
