@@ -44,7 +44,7 @@
   headingCopy.append(make("h2", "", "دستیار هوشمند یسناگرام"), make("p", "muted", "با قدرت Claude"));
   heading.append(mark, headingCopy);
 
-  const privacyNote = make("p", "yasna-ai-note", "متن ارسالی برای پاسخ‌گویی به سرویس Claude فرستاده می‌شود؛ اطلاعات خصوصی یا رمزها را وارد نکن.");
+  const privacyNote = make("p", "yasna-ai-note", "این گفت‌وگو با هوش مصنوعی است، نه انسان. متن ارسالی برای پاسخ‌گویی به Claude فرستاده می‌شود؛ اطلاعات خصوصی یا رمزها را وارد نکن.");
   const tabs = make("div", "yasna-ai-tabs");
   const chatTab = make("button", "yasna-ai-tab active", "گفت‌وگو");
   const toolsTab = make("button", "yasna-ai-tab", "ابزار نوشتن");
@@ -243,10 +243,19 @@
     }
   });
 
-  fetch("/api/auth/me", { credentials: "same-origin" })
-    .then(response => response.ok ? response.json() : null)
-    .then(data => {
-      if (data?.user?.isAdmin) reviewPanel.hidden = false;
-    })
-    .catch(() => {});
+  Promise.all([
+    fetch("/api/auth/me", { credentials: "same-origin" }).then(response => response.ok ? response.json() : null),
+    fetch("/api/ai/status", { credentials: "same-origin" }).then(response => response.ok ? response.json() : { enabled: false })
+  ]).then(([account, status]) => {
+    if (account?.user?.isAdmin) reviewPanel.hidden = false;
+    if (!status?.enabled) {
+      document.querySelectorAll("[data-open-ai]").forEach(button => button.hidden = true);
+      const captionButton = $("#aiCaptionButton");
+      if (captionButton) captionButton.hidden = true;
+    }
+  }).catch(() => {
+    document.querySelectorAll("[data-open-ai]").forEach(button => button.hidden = true);
+    const captionButton = $("#aiCaptionButton");
+    if (captionButton) captionButton.hidden = true;
+  });
 })();
