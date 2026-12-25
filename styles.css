@@ -2892,3 +2892,8 @@ body.auth-pending,body.auth-gate{background:#fff!important;min-height:100dvh}
 .story-poll-widget button{padding:9px;border:1px solid var(--line);border-radius:9px;background:var(--hover);text-align:right}
 .story-poll-widget button:disabled{opacity:.7}
 @media(max-width:560px){.creator-stats{grid-template-columns:repeat(2,minmax(0,1fr))}.creator-list-item{align-items:flex-start;flex-direction:column}.story-poll-options{grid-template-columns:1fr}}
+
+.message-tool.recording{background:#ffe5e8;color:#b83245;border-color:#eaa0ac;animation:yasna-record-pulse 1.1s infinite}
+.message-audio{display:block;width:min(280px,100%);max-width:100%;margin:7px 0}
+.message-audio-preview{display:block;max-width:100%;width:260px}
+@keyframes yasna-record-pulse{50%{box-shadow:0 0 0 5px #ed495622}}
