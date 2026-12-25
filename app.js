@@ -134,6 +134,17 @@ function authView(mode="login"){
   authMessage(state.authAvailable===false?"سرویس حساب هنوز آماده نیست؛ پایگاه داده سرور پیکربندی نشده است.":state.authAvailable===null?"در حال بررسی وضعیت سرور...":"");
   if(signedIn&&!adding)refreshAccountSwitcher();else setupGoogleSignIn();
 }
+// Keep the members-only gate persistent: an unauthenticated visitor cannot dismiss it.
+const authGateDialog=$("#authDialog");
+authGateDialog?.addEventListener("cancel",event=>{
+  if(!state.user){event.preventDefault();authView("register");}
+});
+authGateDialog?.addEventListener("close",()=>{
+  if(!state.user && document.body.classList.contains("auth-gate")){
+    authView("register");
+    window.setTimeout(()=>{if(!state.user && !authGateDialog.open)authGateDialog.showModal();},0);
+  }
+});
 async function refreshAccountSwitcher(){
  const host=$("#authAccounts");if(!host)return;host.replaceChildren();
  try{
