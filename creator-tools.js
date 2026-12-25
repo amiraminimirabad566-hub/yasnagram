@@ -243,6 +243,9 @@ export async function installCreatorTools(app, pool, requireUser) {
     try{if(!validOrigin(req))return fail(res,403,"درخواست نامعتبر است.");const member=await pool.query("SELECT role FROM broadcast_members WHERE channel_id=$1 AND user_id=$2",[req.params.id,req.user.id]);if(!member.rowCount)return fail(res,403,"ابتدا عضو کانال شو.");if(!["owner","admin"].includes(member.rows[0].role))return fail(res,403,"فقط مدیر کانال می‌تواند پیام منتشر کند.");const body=clean(req.body?.body,2000);if(!body)return fail(res,400,"متن پیام را وارد کن.");const {rows}=await pool.query("INSERT INTO broadcast_messages(id,channel_id,author_id,body) VALUES($1,$2,$3,$4) RETURNING id,body,created_at",[id(),req.params.id,req.user.id,body]);res.status(201).json({message:rows[0]})}catch(e){next(e)}
   });
 
+  app.get("/api/creator/stories", requireUser, async(req,res,next)=>{
+    try{const {rows}=await pool.query("SELECT id,text,created_at,expires_at FROM stories WHERE user_id=$1 AND expires_at>now() ORDER BY created_at DESC LIMIT 20",[req.user.id]);res.json({stories:rows})}catch(e){next(e)}
+  });
   app.post("/api/stories/:id/sticker", requireUser, async(req,res,next)=>{
     try{
       if(!validOrigin(req))return fail(res,403,"درخواست نامعتبر است.");
