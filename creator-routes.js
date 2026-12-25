@@ -156,7 +156,7 @@ export async function installCreatorFeatures(app,pool,requireUser){
    WHERE p.story_id=$1 AND s.expires_at>now()
   `,[req.params.id,req.user.id]);if(!rows.length)return fail(res,404,"نظرسنجی فعالی برای این استوری نیست.");
   const owner=rows[0].owner_id===req.user.id;
-  res.json({poll:{...rows[0],results:owner?rows[0].results:undefined}});
+  res.json({poll:{...rows[0],results:(owner||rows[0].my_vote!==null)?rows[0].results:undefined}});
  }catch(e){next(e)}});
  app.post("/api/stories/:id/poll/vote",requireUser,async(req,res,next)=>{try{
   if(!validOrigin(req))return fail(res,403,"درخواست نامعتبر است.");
