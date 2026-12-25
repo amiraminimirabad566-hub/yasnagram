@@ -244,9 +244,10 @@
     const filter=reelFilterCss(),overlay=$("#reelEditText").value.trim();
     let animation=0;
     const draw=()=>{ctx.filter=filter;ctx.drawImage(video,0,0,width,height);ctx.filter="none";if(overlay){ctx.direction="rtl";ctx.textAlign="center";ctx.font="bold "+Math.max(24,Math.round(width*.045))+"px sans-serif";ctx.lineWidth=5;ctx.strokeStyle="#000b";ctx.fillStyle="#fff";ctx.strokeText(overlay,width/2,height*.86,width*.88);ctx.fillText(overlay,width/2,height*.86,width*.88);}if(video.currentTime>=end||video.ended){cancelAnimationFrame(animation);if(recorder.state!=="inactive")recorder.stop();video.pause();return;}animation=requestAnimationFrame(draw);};
-    recorder.start(250);await audioContext.resume();await video.play();if(musicElement)await musicElement.play();draw();
-    const blob=await finished;cancelAnimationFrame(animation);combined.getTracks().forEach(track=>track.stop());musicElement?.pause();musicElement?.removeAttribute("src");await audioContext.close().catch(()=>{});video.removeAttribute("src");URL.revokeObjectURL(sourceUrl);
-    if(!blob.size)throw new Error("خروجی ویدئو خالی است.");return new File([blob],"yasnagram-edited.webm",{type:"video/webm"});
+    let blob;
+    try{recorder.start(250);await audioContext.resume();await video.play();if(musicElement)await musicElement.play();draw();blob=await finished;}
+    finally{cancelAnimationFrame(animation);if(recorder.state!=="inactive")recorder.stop();combined.getTracks().forEach(track=>track.stop());musicElement?.pause();musicElement?.removeAttribute("src");await audioContext.close().catch(()=>{});video.pause();video.removeAttribute("src");URL.revokeObjectURL(sourceUrl);}
+    if(!blob?.size)throw new Error("خروجی ویدئو خالی است.");return new File([blob],"yasnagram-edited.webm",{type:"video/webm"});
   }
   $("#reelUploadSubmit").addEventListener("click",async()=>{
     if(!signedIn){toast("ابتدا وارد حساب شو.");return;}
