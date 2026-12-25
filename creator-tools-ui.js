@@ -190,7 +190,12 @@ $("#creatorPreferencesForm")?.addEventListener("submit",async e=>{
 });
 $("#creatorScheduleForm")?.addEventListener("submit",async e=>{
   e.preventDefault();const button=e.submitter;button.disabled=true;
-  try{const scheduledAt=new Date($("#creatorScheduleAt").value);await api("/api/creator/scheduled-posts",{method:"POST",body:JSON.stringify({body:$("#creatorScheduleBody").value,scheduledAt:scheduledAt.toISOString()})});$("#creatorScheduleBody").value="";await loadScheduled();notify("پست برای انتشار زمان‌بندی شد.");}
+  try{
+    const scheduledAt=new Date($("#creatorScheduleAt").value),file=$("#creatorScheduleImage").files?.[0];let mediaBase64="",mediaType="";
+    if(file){if(!["image/jpeg","image/png","image/webp"].includes(file.type)||file.size>2*1024*1024)throw new Error("تصویر باید JPG، PNG یا WebP و حداکثر ۲ مگابایت باشد.");const dataUrl=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(String(reader.result));reader.onerror=reject;reader.readAsDataURL(file)});mediaBase64=dataUrl.split(",")[1]||"";mediaType=file.type;}
+    await api("/api/creator/scheduled-posts",{method:"POST",body:JSON.stringify({body:$("#creatorScheduleBody").value,scheduledAt:scheduledAt.toISOString(),mediaBase64,mediaType})});
+    $("#creatorScheduleBody").value="";$("#creatorScheduleImage").value="";await loadScheduled();notify("پست برای انتشار زمان‌بندی شد.");
+  }
   catch(err){status(err.message,true)}finally{button.disabled=false}
 });
 $("#creatorChannelForm")?.addEventListener("submit",async e=>{
