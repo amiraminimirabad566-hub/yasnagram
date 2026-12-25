@@ -44,7 +44,7 @@
 
     <header class="ig-mobile-header">
       <a class="ig-mobile-brand" href="#home"><img src="/assets/yasna-mark.svg" alt="">یسناگرام</a>
-      <div class="ig-mobile-actions">
+      <div class="ig-mobile-actions"><button type="button" id="advancedMobileOpen" aria-label="مرکز حرفه‌ای" title="مرکز حرفه‌ای"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19V5m0 14h16M8 15l3-4 3 2 5-7"/></svg></button>
         <button type="button" data-focus-composer aria-label="ساخت پست"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 5v14M5 12h14"/></svg></button>
         <button type="button" data-open-social="notifications" aria-label="اعلان‌ها"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M20.8 8.8c0 5.2-8.8 11-8.8 11s-8.8-5.8-8.8-11A4.8 4.8 0 0 1 12 5.6a4.8 4.8 0 0 1 8.8 3.2Z"/></svg></button>
       </div>
@@ -169,8 +169,8 @@
         <p class="auth-status" id="authStatus" role="status" aria-live="polite"></p>
         <form id="loginForm" class="modal-form">
           <label>ایمیل، شماره موبایل یا نام کاربری<input id="loginIdentity" autocomplete="username" maxlength="254" required></label>
-          <label>رمز عبور<input id="loginPassword" type="password" autocomplete="current-password" minlength="10" maxlength="128" required></label>
-          <label>کد تأیید دومرحله‌ای (در صورت فعال‌بودن)<input id="loginOtp" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" placeholder="کد ۶ رقمی"></label>
+          <label>رمز عبور<input id="loginPassword" type="password" autocomplete="current-password" minlength="10" maxlength="128" required></label><div id="loginOtpWrap" hidden><label>کد دومرحله‌ای یا کد بازیابی<input id="loginOtp" inputmode="text" autocomplete="one-time-code" maxlength="16" placeholder="کد تأیید"></label></div>
+
           <button class="primary-button full" type="submit">ورود</button><button class="outline-button full" id="forgotPasswordButton" type="button">فراموشی رمز عبور</button>
         </form>
         <form id="registerForm" class="modal-form" hidden>
