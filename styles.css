@@ -2897,3 +2897,8 @@ body.auth-pending,body.auth-gate{background:#fff!important;min-height:100dvh}
 .message-audio{display:block;width:min(280px,100%);max-width:100%;margin:7px 0}
 .message-audio-preview{display:block;max-width:100%;width:260px}
 @keyframes yasna-record-pulse{50%{box-shadow:0 0 0 5px #ed495622}}
+
+.creator-2fa-secret{display:grid;gap:8px;padding:12px;border:1px dashed var(--primary);border-radius:12px;overflow-wrap:anywhere}
+.creator-2fa-secret code{font-size:15px;font-weight:800;letter-spacing:1px;user-select:all}
+.ig-mobile-actions #creatorStudioMobileOpen{display:grid;place-items:center;width:40px;height:40px;border:0;border-radius:10px;background:transparent;color:var(--text)}
+.ig-mobile-actions #creatorStudioMobileOpen svg{width:22px;height:22px}
