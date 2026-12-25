@@ -1,0 +1,18 @@
+
+.yasna-call-overlay,.yasna-incoming-call{position:fixed;inset:0;z-index:10020;display:grid;place-items:center;padding:18px;background:rgba(9,20,34,.72);backdrop-filter:blur(8px)}
+.yasna-call-overlay[hidden],.yasna-incoming-call[hidden]{display:none}
+.yasna-call-card,.yasna-incoming-card{width:min(560px,100%);background:#fff;border-radius:22px;padding:18px;box-shadow:0 24px 80px #06142655;color:#14263a}
+.yasna-call-header{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px}
+.yasna-call-state{margin:0;color:#62748a;font-size:13px}
+.yasna-call-remote-video{width:100%;max-height:62vh;aspect-ratio:16/10;object-fit:cover;border-radius:16px;background:#101b2a}
+.yasna-call-remote-audio{width:100%;margin:16px 0}
+.yasna-call-local-video{position:absolute;width:110px;height:145px;object-fit:cover;right:max(28px,calc((100vw - 560px)/2 + 28px));bottom:112px;border:2px solid #fff;border-radius:14px;background:#26384d;box-shadow:0 8px 24px #0004}
+.yasna-call-local-video[hidden],.yasna-call-remote-video[hidden],.yasna-call-remote-audio[hidden]{display:none}
+.yasna-call-controls,.yasna-incoming-actions{display:flex;justify-content:center;gap:10px;flex-wrap:wrap;margin-top:16px}
+.yasna-call-control{min-height:46px;padding:10px 18px;border:0;border-radius:999px;background:#eaf4fb;color:#145b88;font:inherit;font-weight:700;cursor:pointer}
+.yasna-call-control.danger{background:#d9364e;color:#fff}
+.yasna-call-control.accept{background:#16875b;color:#fff}
+.yasna-call-control.is-off{background:#e8e9ed;color:#5d6672}
+.yasna-incoming-card{text-align:center;width:min(380px,100%);padding:28px}
+.yasna-incoming-card p{color:#62748a;line-height:1.9}
+@media(max-width:600px){.yasna-call-card{padding:12px;border-radius:18px}.yasna-call-local-video{right:22px;bottom:104px;width:86px;height:116px}.yasna-call-control{min-height:48px;padding:10px 14px}}

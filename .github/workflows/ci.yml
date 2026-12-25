@@ -24,7 +24,7 @@ jobs:
       - name: Install dependencies
         run: npm install
       - name: Check JavaScript syntax
-        run: node --check server.js && node --check advanced-routes.js && node --check advanced-ui.js && node --check app.js && node --check social-ui.js
+        run: node --check server.js && node --check advanced-routes.js && node --check advanced-ui.js && node --check app.js && node --check social-ui.js && node --check calls-routes.js && node --check calls-ui.js
       - name: Run regression tests
         run: npm test
       - name: Build frontend
