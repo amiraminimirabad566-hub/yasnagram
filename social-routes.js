@@ -620,7 +620,8 @@ export async function installSocialFeatures(app, pool, requireUser) {
           AND ($1::text IS NULL OR p.user_id<>$1)
           AND NOT EXISTS(SELECT 1 FROM blocks b WHERE $1::text IS NOT NULL AND ((b.blocker_id=$1 AND b.blocked_id=u.id) OR (b.blocker_id=u.id AND b.blocked_id=$1)))
           AND ($1::text IS NULL OR NOT EXISTS(SELECT 1 FROM post_views v WHERE v.post_id=p.id AND v.user_id=$1))
-        ORDER BY followed_author DESC,interest_score DESC,likes_count DESC,p.created_at DESC
+          AND NOT EXISTS(SELECT 1 FROM recommendation_preferences rp,unnest(rp.muted_topics) AS topic WHERE rp.user_id=$1 AND topic<>'' AND p.body ILIKE '%'||topic||'%')
+        ORDER BY CASE WHEN EXISTS(SELECT 1 FROM recommendation_preferences rp WHERE rp.user_id=$1 AND rp.personalized=false) THEN p.created_at END DESC,followed_author DESC,interest_score DESC,likes_count DESC,p.created_at DESC
         LIMIT 30
       `,[viewer]);
       res.json({posts:rows,personalized:!!viewer});
