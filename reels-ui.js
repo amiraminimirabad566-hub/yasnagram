@@ -42,6 +42,7 @@
   style.textContent += "\n.reel-repost-action.reposted{color:#8bc5ff!important}.reel-repost-attribution{font-size:11px;color:#dbeafe;text-shadow:0 2px 8px #000}\n.reels-head{display:flex;align-items:flex-start;justify-content:space-between;padding:18px 22px;direction:ltr}.reels-top-tabs{display:flex;align-items:center;gap:18px;direction:rtl}.reels-tab{border:0;background:transparent;color:#ffffffa8;font:800 15px inherit;padding:7px 2px;text-shadow:0 2px 8px #000}.reels-tab.active{color:#fff;border-bottom:2px solid #fff}.reels-head-actions{display:flex;gap:8px;align-items:center}.reels-top-icon{width:38px;height:38px;border:0;border-radius:50%;background:#1119;color:#fff;font-size:22px}.reel-creator-line{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.reel-creator-line strong{font-size:13px}.reel-follow-button{border:1px solid #ffffffbb;border-radius:999px;padding:5px 13px;background:#ffffff18;color:#fff;font-size:12px;font-weight:700;backdrop-filter:blur(8px)}.reel-actions{position:absolute;right:10px;bottom:115px;display:flex;flex-direction:column;gap:13px;align-items:center}.reel-actions .reel-action-button{width:52px;min-width:52px;min-height:54px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;padding:0;border:0;border-radius:0;background:transparent;color:#fff;text-shadow:0 2px 8px #000}.reel-action-icon{display:grid;place-items:center;width:31px;height:31px;font-size:29px;line-height:1.05;font-weight:400}.reel-action-count{font-size:10px;font-weight:700;white-space:nowrap}.reel-actions .reel-like-action.liked{color:#ff477e}.reel-actions .reel-action-button.saved{color:#ffd66b}.reel-sound-toggle{position:absolute;z-index:3;top:82px;right:16px;width:36px;height:36px;border:1px solid #ffffff66;border-radius:50%;background:#1118;color:#fff;font-size:19px}.reel-info{max-width:calc(100% - 65px);padding-bottom:12px}.reel-info p{max-width:100%;margin-top:5px}.reel-avatar{width:40px;height:40px}.reel-view-count{display:none!important}.reel-overlay{padding:30px 16px max(26px,env(safe-area-inset-bottom)) 16px}.reel-card video{object-fit:cover}.reels-head h2{display:none}@media(max-width:700px){.reels-head{padding:14px 12px}.reels-top-tabs{gap:15px}.reels-tab{font-size:14px}.reels-head-actions{gap:6px}.reels-head-actions .outline-button{width:35px;height:35px;padding:0!important;font-size:20px}.reel-actions{right:7px;bottom:105px;gap:12px}.reel-actions .reel-action-button{width:43px;min-width:43px;min-height:45px}.reel-action-icon{font-size:27px}.reel-info{max-width:calc(100% - 55px)}.reel-info p{font-size:12px}.reel-follow-button{padding:4px 9px}.reel-sound-toggle{top:68px;right:12px}}\n";
 
   style.textContent += "\n.reel-comment-backdrop{position:absolute;z-index:20;inset:0;display:flex;align-items:flex-end;justify-content:center;background:#0009;backdrop-filter:blur(2px)}.reel-comment-panel{position:relative!important;inset:auto!important;width:100%!important;max-width:560px;height:min(64dvh,690px);min-height:360px;padding:0!important;border-radius:24px 24px 0 0!important;background:#fff!important;color:#171923!important;box-shadow:0 -12px 45px #0005;display:flex;flex-direction:column;overflow:hidden}.reel-comment-handle{width:42px;height:4px;border-radius:9px;background:#c8cbd2;margin:9px auto 5px;flex:0 0 auto}.reel-comment-head{height:48px;display:flex;align-items:center;justify-content:center;position:relative;border-bottom:1px solid #eef0f4;flex:0 0 auto}.reel-comment-head strong{font-size:14px;font-weight:800}.reel-comment-close{position:absolute;right:13px;top:7px;width:32px;height:32px;border:0;border-radius:50%;background:#f3f5f8;color:#475569;font-size:22px}.reel-comment-list{flex:1;min-height:0;overflow-y:auto;padding:14px 14px 10px;overscroll-behavior:contain}.reel-comment-group{margin-bottom:17px}.reel-comment-item{display:flex;align-items:flex-start;gap:10px;direction:ltr;margin:0 0 9px}.reel-comment-avatar,.reel-comment-own-avatar{width:34px;height:34px;flex:0 0 34px;border-radius:50%;display:grid;place-items:center;background:linear-gradient(145deg,#dcecff,#b9d5fa);color:#20528b;font-size:12px;font-weight:800;overflow:hidden}.reel-comment-avatar img{width:100%;height:100%;object-fit:cover}.reel-comment-content{min-width:0;flex:1;direction:ltr;text-align:left}.reel-comment-meta{display:flex;align-items:center;gap:7px;color:#222;line-height:1.4}.reel-comment-meta strong{font-size:11px;font-weight:800}.reel-comment-meta small{font-size:10px;color:#89909c}.reel-comment-body{margin:3px 0 5px;font-size:12px;line-height:1.65;color:#303746;overflow-wrap:anywhere}.reel-comment-tools{display:flex;align-items:center;gap:15px}.reel-comment-tools button,.reel-comment-view-replies{border:0;background:transparent;color:#7a8494;padding:0;font-size:10px;font-weight:600}.reel-comment-heart{margin-left:auto;color:#8b94a2!important;font-size:10px!important}.reel-comment-heart.liked{color:#ef476f!important}.reel-comment-view-replies{margin:0 0 8px 44px;color:#4777b9;font-size:11px}.reel-comment-replies{margin-left:28px;padding-left:9px;border-left:2px solid #e8edf5}.reel-comment-replies[hidden]{display:none}.reel-comments-empty{padding:30px 12px;text-align:center;color:#8b93a1;font-size:12px}.reel-comment-quick-reactions{height:48px;display:flex;align-items:center;justify-content:space-around;gap:2px;padding:3px 9px;border-top:1px solid #f0f1f4;flex:0 0 auto}.reel-comment-quick-reactions button{border:0;background:transparent;padding:4px;font-size:21px;line-height:1}.reel-comment-reply-banner{display:flex;align-items:center;justify-content:space-between;padding:6px 14px;background:#f4f7fb;color:#65748b;font-size:10px;flex:0 0 auto}.reel-comment-reply-banner[hidden]{display:none!important}.reel-comment-reply-banner button{border:0;background:transparent;color:#2876d2;font-size:10px}.reel-comment-form{display:flex;align-items:center;gap:9px;padding:10px 12px max(12px,env(safe-area-inset-bottom));border-top:1px solid #eef0f4;background:#fff;flex:0 0 auto}.reel-comment-own-avatar{width:32px;height:32px;flex-basis:32px}.reel-comment-input{flex:1;min-width:0;height:40px;padding:0 14px;border:1px solid #e6e9ef;border-radius:22px;background:#f7f8fa;color:#202633;font-size:12px;outline:none}.reel-comment-input:focus{border-color:#9fc8f5;background:#fff}.reel-comment-send{width:36px;height:36px;flex:0 0 36px;border:0;border-radius:50%;background:linear-gradient(145deg,#2878ed,#514ce8);color:#fff;font-size:17px}.reel-comment-send:disabled{opacity:.55}@media(max-width:700px){.reel-comment-backdrop{inset:0}.reel-comment-panel{width:100%!important;height:min(64dvh,690px);max-width:none;border-radius:22px 22px 0 0!important}.reel-comment-list{padding-inline:12px}.reel-comment-quick-reactions{height:47px}.reel-comment-form{padding-bottom:max(12px,env(safe-area-inset-bottom))}}\n";
+  style.textContent += "\n.reel-edit-preview{width:100%;max-height:34vh;object-fit:contain;background:#000;border-radius:12px}.reel-editor-controls{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.reel-editor-controls label{display:grid;gap:4px;font-size:11px;color:var(--muted)}.reel-editor-controls input,.reel-editor-controls select{width:100%;min-width:0;padding:8px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--text);font:inherit}\n";
   style.textContent += ".reel-settings{position:absolute;z-index:12;top:66px;right:14px;width:min(290px,calc(100vw - 28px));padding:14px 16px;border:1px solid #ffffff24;border-radius:16px;background:#171717f2;color:#fff;box-shadow:0 12px 40px #0008;backdrop-filter:blur(18px)}\n.reel-settings[hidden]{display:none!important}.reel-settings-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px}.reel-settings-head strong{font-size:14px}.reel-settings-head button{border:0;background:transparent;color:#fff;font-size:24px}.reel-settings label{display:flex;align-items:center;justify-content:space-between;gap:14px;font-size:12px}.reel-settings input{width:18px;height:18px;accent-color:#168bd2}\n.reel-actions .reel-action-button:active{transform:scale(.94)}.reel-actions .reel-action-button:focus-visible,.reels-tab:focus-visible,.reels-top-icon:focus-visible{outline:2px solid #fff;outline-offset:3px}\n.reel-creator-line strong{max-width:180px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.reel-info p{max-width:min(70vw,430px);display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}\n@media(max-width:700px){.reel-actions{right:7px;bottom:112px;gap:13px}.reel-actions .reel-action-button{width:46px;min-width:46px;min-height:48px}.reel-settings{top:60px;right:10px}}";
   document.head.append(style);
 
@@ -53,8 +54,15 @@
     <section class="reel-upload" id="reelUpload" hidden>
       <strong>انتشار ریلز جدید</strong>
       <input id="reelFile" type="file" accept="video/mp4,video/webm">
+      <video id="reelEditPreview" class="reel-edit-preview" controls playsinline hidden></video>
+      <div class="reel-editor-controls">
+        <label>شروع برش (ثانیه)<input id="reelTrimStart" type="number" min="0" step="0.1" value="0"></label>
+        <label>پایان برش (ثانیه)<input id="reelTrimEnd" type="number" min="0" step="0.1" placeholder="پایان ویدئو"></label>
+        <label>فیلتر<select id="reelEditFilter"><option value="none">بدون فیلتر</option><option value="contrast(1.15) saturate(1.2)">شفاف و پررنگ</option><option value="grayscale(1)">سیاه‌وسفید</option><option value="sepia(.7)">گرم</option><option value="brightness(1.12) saturate(.85)">روشن</option></select></label>
+        <label>متن روی ویدئو<input id="reelEditText" maxlength="80" placeholder="متن کوتاه (اختیاری)"></label>
+      </div>
       <textarea id="reelCaption" maxlength="180" rows="2" placeholder="برای ویدئوت توضیح بنویس..."></textarea>
-      <small>MP4 یا WebM، حداکثر ۱۰۰ مگابایت. ویدئوها قبل از انتشار برای محافظت از کاربران بررسی می‌شوند.</small>
+      <small>ابزار ویرایش: برش، فیلتر و متن روی ویدئو. خروجی ویرایش‌شده WebM است؛ MP4 یا WebM اولیه حداکثر ۱۰۰ مگابایت.</small>
       <div class="reel-upload-progress" id="reelUploadProgressWrap" hidden><progress id="reelUploadProgress" max="100" value="0"></progress><small id="reelUploadStatus" aria-live="polite">در حال آماده‌سازی...</small></div>
       <div class="reel-upload-buttons"><button type="button" class="primary-button" id="reelUploadSubmit">ارسال برای بررسی</button><button type="button" class="outline-button" id="reelUploadCancel" hidden>لغو ارسال</button></div>
     </section>
@@ -191,21 +199,63 @@
   const uploadStatus=$("#reelUploadStatus");
   const uploadCancel=$("#reelUploadCancel");
   uploadCancel.addEventListener("click",()=>{if(activeUpload)activeUpload.abort();});
+  let reelPreviewUrl=null;
+  const reelFileInput=$("#reelFile"),reelPreview=$("#reelEditPreview");
+  const reelFilterCss=()=>$("#reelEditFilter").value||"none";
+  reelFileInput.addEventListener("change",()=>{
+    if(reelPreviewUrl)URL.revokeObjectURL(reelPreviewUrl);reelPreviewUrl=null;
+    const file=reelFileInput.files?.[0];if(!file){reelPreview.hidden=true;return;}
+    reelPreviewUrl=URL.createObjectURL(file);reelPreview.src=reelPreviewUrl;reelPreview.hidden=false;
+    reelPreview.onloadedmetadata=()=>{$("#reelTrimStart").max=String(reelPreview.duration);$("#reelTrimEnd").max=String(reelPreview.duration);$("#reelTrimEnd").value=String(reelPreview.duration);};
+    reelPreview.style.filter=reelFilterCss();
+  });
+  $("#reelEditFilter").addEventListener("change",()=>{reelPreview.style.filter=reelFilterCss();});
+  async function renderEditedReel(file){
+    const start=Math.max(0,Number($("#reelTrimStart").value)||0);
+    const requestedEnd=Number($("#reelTrimEnd").value);
+    const sourceUrl=URL.createObjectURL(file),video=document.createElement("video");
+    video.src=sourceUrl;video.preload="auto";video.playsInline=true;
+    await new Promise((resolve,reject)=>{video.onloadedmetadata=resolve;video.onerror=()=>reject(new Error("خواندن ویدئو برای ویرایش ممکن نشد."));});
+    const end=Number.isFinite(requestedEnd)&&requestedEnd>0?Math.min(requestedEnd,video.duration):video.duration;
+    if(start>=end||end-start>90){URL.revokeObjectURL(sourceUrl);throw new Error("بازه برش باید مثبت و حداکثر ۹۰ ثانیه باشد.");}
+    if(!video.captureStream&&!video.mozCaptureStream){URL.revokeObjectURL(sourceUrl);throw new Error("مرورگر برای خروجی گرفتن ویدئوی ویرایش‌شده به captureStream نیاز دارد.");}
+    const width=Math.min(1080,video.videoWidth||720),height=Math.round(width*(video.videoHeight||1280)/(video.videoWidth||720));
+    const canvas=document.createElement("canvas");canvas.width=width;canvas.height=height;
+    const ctx=canvas.getContext("2d");const canvasStream=canvas.captureStream(30),sourceStream=(video.captureStream||video.mozCaptureStream).call(video);
+    const combined=new MediaStream([...canvasStream.getVideoTracks(),...sourceStream.getAudioTracks()]);
+    const mimeType=["video/webm;codecs=vp9,opus","video/webm;codecs=vp8,opus","video/webm"].find(type=>MediaRecorder.isTypeSupported(type));
+    if(!mimeType){URL.revokeObjectURL(sourceUrl);throw new Error("ضبط خروجی WebM در این مرورگر پشتیبانی نمی‌شود.");}
+    const recorder=new MediaRecorder(combined,{mimeType,videoBitsPerSecond:2500000});
+    const chunks=[];recorder.ondataavailable=event=>{if(event.data?.size)chunks.push(event.data);};
+    const finished=new Promise((resolve,reject)=>{recorder.onerror=()=>reject(new Error("ساخت ویدئوی ویرایش‌شده ناموفق بود."));recorder.onstop=()=>resolve(new Blob(chunks,{type:"video/webm"}));});
+    await new Promise((resolve,reject)=>{video.onseeked=resolve;video.onerror=()=>reject(new Error("پرش به نقطه شروع ویدئو ناموفق بود."));video.currentTime=start;});
+    const filter=reelFilterCss(),overlay=$("#reelEditText").value.trim();
+    let animation=0;
+    const draw=()=>{ctx.filter=filter;ctx.drawImage(video,0,0,width,height);ctx.filter="none";if(overlay){ctx.direction="rtl";ctx.textAlign="center";ctx.font="bold "+Math.max(24,Math.round(width*.045))+"px sans-serif";ctx.lineWidth=5;ctx.strokeStyle="#000b";ctx.fillStyle="#fff";ctx.strokeText(overlay,width/2,height*.86,width*.88);ctx.fillText(overlay,width/2,height*.86,width*.88);}if(video.currentTime>=end||video.ended){cancelAnimationFrame(animation);if(recorder.state!=="inactive")recorder.stop();video.pause();return;}animation=requestAnimationFrame(draw);};
+    recorder.start(250);await video.play();draw();
+    const blob=await finished;cancelAnimationFrame(animation);combined.getTracks().forEach(track=>track.stop());video.removeAttribute("src");URL.revokeObjectURL(sourceUrl);
+    if(!blob.size)throw new Error("خروجی ویدئو خالی است.");return new File([blob],"yasnagram-edited.webm",{type:"video/webm"});
+  }
   $("#reelUploadSubmit").addEventListener("click",async()=>{
     if(!signedIn){toast("ابتدا وارد حساب شو.");return;}
     const file=$("#reelFile").files[0],caption=$("#reelCaption").value.trim(),button=$("#reelUploadSubmit");
     if(!file){toast("ابتدا یک ویدئو انتخاب کن.");return;}
     if(!["video/mp4","video/webm"].includes(file.type)){toast("فقط MP4 یا WebM انتخاب کن.");return;}
     if(file.size>100*1024*1024){toast("حجم ویدئو باید حداکثر ۱۰۰ مگابایت باشد.");return;}
-    button.disabled=true;button.textContent="در حال ارسال...";
+    button.disabled=true;button.textContent="در حال آماده‌سازی...";
     uploadProgressWrap.hidden=false;uploadCancel.hidden=false;uploadProgress.value=0;
-    uploadStatus.textContent="در حال اتصال به سرور...";
+    uploadStatus.textContent="در حال آماده‌سازی ویدئو...";
     try{
+      const start=Number($("#reelTrimStart").value)||0,end=Number($("#reelTrimEnd").value)||0,hasEdits=start>0||($("#reelTrimEnd").value!==""&&end>0&&reelPreview.duration&&end<reelPreview.duration)||reelFilterCss()!=="none"||!!$("#reelEditText").value.trim();
+      const uploadFile=hasEdits?await renderEditedReel(file):file;
+      if(uploadFile.size>100*1024*1024)throw new Error("حجم خروجی ویدئوی ویرایش‌شده از ۱۰۰ مگابایت بیشتر شد.");
+      button.textContent="در حال ارسال...";
+      uploadStatus.textContent="در حال اتصال به سرور...";
       const data=await new Promise((resolve,reject)=>{
         const xhr=new XMLHttpRequest();activeUpload=xhr;
         xhr.open("POST","/api/reels",true);xhr.withCredentials=true;xhr.timeout=5*60*1000;
         xhr.setRequestHeader("Content-Type","application/octet-stream");
-        xhr.setRequestHeader("X-Reel-Mime",file.type);
+        xhr.setRequestHeader("X-Reel-Mime",uploadFile.type);
         xhr.setRequestHeader("X-Reel-Caption",encodeURIComponent(caption));
         if(activeRemixSource)xhr.setRequestHeader("X-Reel-Remix-Source",activeRemixSource);
         xhr.upload.addEventListener("progress",event=>{
@@ -220,10 +270,10 @@
         xhr.addEventListener("error",()=>reject(new Error("ارتباط با سرور قطع شد. اتصال اینترنت را بررسی کن.")));
         xhr.addEventListener("timeout",()=>reject(new Error("ارسال بیش از حد طول کشید. اینترنت را بررسی کن و دوباره تلاش کن.")));
         xhr.addEventListener("abort",()=>reject(new Error("ارسال ریلز لغو شد.")));
-        xhr.send(file);
+        xhr.send(uploadFile);
       });
       uploadProgress.value=100;uploadStatus.textContent="ارسال کامل شد؛ در انتظار بررسی مدیر.";
-      $("#reelFile").value="";$("#reelCaption").value="";$("#reelUpload").hidden=true;activeRemixSource=null;$("#reelCaption").placeholder="برای ویدئوت توضیح بنویس...";
+      $("#reelFile").value="";if(reelPreviewUrl)URL.revokeObjectURL(reelPreviewUrl);reelPreviewUrl=null;reelPreview.removeAttribute("src");reelPreview.hidden=true;$("#reelCaption").value="";$("#reelEditText").value="";$("#reelTrimStart").value="0";$("#reelTrimEnd").value="";$("#reelEditFilter").value="none";$("#reelUpload").hidden=true;activeRemixSource=null;$("#reelCaption").placeholder="برای ویدئوت توضیح بنویس...";
       toast(data.message||"ریلز برای بررسی ارسال شد.");
       if(isAdmin)await loadPending();
     }catch(e){toast(e.message);uploadStatus.textContent=e.message;}
