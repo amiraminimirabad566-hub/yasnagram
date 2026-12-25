@@ -95,6 +95,17 @@ async function currentUser(req) {
 }
 function originOk(req){const origin=req.get("origin");return (!!origin && origin===`${req.protocol}://${req.get("host")}`) || req.get("x-yasnagram-app")==="capacitor-v1";}
 async function requireUser(req,res,next){try{req.user=await currentUser(req);if(!req.user)return jsonError(res,401,"برای ادامه ابتدا وارد حساب شو.");next()}catch(e){next(e)}}
+// YasnaGram is members-only: keep registration/login endpoints public,
+// but require a valid session for every other API (including social/Reels APIs).
+app.use(async(req,res,next)=>{
+ if(!req.path.startsWith("/api/"))return next();
+ if(req.path==="/api/health"||req.path.startsWith("/api/auth/"))return next();
+ try{
+  req.user=await currentUser(req);
+  if(!req.user)return jsonError(res,401,"برای استفاده از یسناگرام ابتدا وارد حساب شو یا ثبت‌نام کن.");
+  next();
+ }catch(error){next(error)}
+});
 async function canViewPost(postId, viewerId = null) {
   const { rowCount } = await pool.query(`
     SELECT p.id
