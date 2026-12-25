@@ -110,7 +110,7 @@
     if(!navigator.mediaDevices?.getUserMedia||!window.RTCPeerConnection)return toast("تماس در این مرورگر پشتیبانی نمی‌شود.");
     try{
       const data=await request("/api/conversations/"+encodeURIComponent(activeConversation)+"/members");
-      const other=(data.members||[]).find(member=>String(member.id)!==String(window.__yasnaUserId||window.__yasnagramUserId));
+      const other=(data.members||[]).find(member=>String(member.id)!==String(window.__yasnaOwnId||window.__yasnagramUserId));
       if(!other)return toast("عضو دیگری برای تماس در این گفت‌وگو پیدا نشد.");
       const created=await request("/api/calls",{method:"POST",body:JSON.stringify({username:other.username,type})});
       await prepareCall(null,created.call.id,type,"caller");
