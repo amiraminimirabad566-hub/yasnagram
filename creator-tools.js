@@ -17,7 +17,7 @@
   const panels={};
   names.forEach(([key,title],i)=>{const b=el("button","creator-tab"+(i===0?" active":""),title);b.type="button";b.onclick=()=>{tabs.querySelectorAll("button").forEach(x=>x.classList.toggle("active",x===b));Object.entries(panels).forEach(([k,p])=>p.hidden=k!==key);if(key==="channels")loadChannels();if(key==="analytics")loadAnalytics();if(key==="recommendations")loadPrefs();if(key==="schedule")loadSchedule();if(key==="security")loadSecurity();};tabs.append(b);const p=el("section","creator-panel");p.hidden=i!==0;p.dataset.panel=key;panels[key]=p;sections.append(p);});
   dlg.append(tabs,sections);document.body.append(dlg);
-  open.onclick=()=>{if(!window.yasnaCurrentUser){toast("برای استفاده از استودیو ابتدا وارد حساب شو.");$("#authDialog")?.showModal();return;}dlg.showModal();loadSchedule();};
+  const openStudio=()=>{if(!window.yasnaCurrentUser){toast("برای استفاده از استودیو ابتدا وارد حساب شو.");$("#authDialog")?.showModal();return;}dlg.showModal();loadSchedule();};open.onclick=openStudio;$("#creatorStudioMobileOpen")?.addEventListener("click",openStudio);
   function field(label,type="text",placeholder=""){const wrap=el("label","creator-field");wrap.append(el("span","",label));const input=el(type==="textarea"?"textarea":"input");if(type!=="textarea")input.type=type;input.placeholder=placeholder;wrap.append(input);return {wrap,input};}
   const schedule=panels.schedule;
   schedule.append(el("h3","","زمان‌بندی انتشار پست"));
