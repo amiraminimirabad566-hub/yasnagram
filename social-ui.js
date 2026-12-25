@@ -55,7 +55,7 @@
   const inboxTools=el("div","inbox-tools"),threadSearch=el("input","thread-search");threadSearch.placeholder="جست‌وجوی گفت‌وگو...";threadSearch.setAttribute("aria-label","جست‌وجوی گفت‌وگوها");
   const unreadOnlyButton=el("button","message-tool","خوانده‌نشده‌ها");unreadOnlyButton.type="button";unreadOnlyButton.setAttribute("aria-pressed","false");
   inboxTools.append(threadSearch,unreadOnlyButton);
-  const threadHeading=el("div","message-thread-heading"),threadAvatar=el("span","message-header-avatar","ی"),threadHeadCopy=el("div","message-header-copy"),threadTitle=el("strong","","یک گفت‌وگو انتخاب کن"),threadSubtitle=el("small","muted","پیام‌های خصوصی و گروهی"),threadHeadActions=el("div","message-header-actions"),voiceCall=el("button","message-header-action","☎"),videoCall=el("button","message-header-action","▣");voiceCall.type=videoCall.type="button";voiceCall.setAttribute("aria-label","تماس صوتی");videoCall.setAttribute("aria-label","تماس تصویری");voiceCall.onclick=()=>toast("تماس صوتی هنوز به زیرساخت تماس زنده متصل نشده است.");videoCall.onclick=()=>toast("تماس تصویری هنوز به زیرساخت تماس زنده متصل نشده است.");threadHeadCopy.append(threadTitle,threadSubtitle);threadHeadActions.append(voiceCall,videoCall);threadHeading.append(threadAvatar,threadHeadCopy,threadHeadActions);
+  const threadHeading=el("div","message-thread-heading"),threadAvatar=el("span","message-header-avatar","ی"),threadHeadCopy=el("div","message-header-copy"),threadTitle=el("strong","","یک گفت‌وگو انتخاب کن"),threadSubtitle=el("small","muted","پیام‌های خصوصی و گروهی"),threadHeadActions=el("div","message-header-actions"),voiceCall=el("button","message-header-action","☎"),videoCall=el("button","message-header-action","▣");voiceCall.type=videoCall.type="button";voiceCall.setAttribute("aria-label","تماس صوتی");videoCall.setAttribute("aria-label","تماس تصویری");voiceCall.onclick=()=>window.YasnaGramStartCall?.("audio");videoCall.onclick=()=>window.YasnaGramStartCall?.("video");threadHeadCopy.append(threadTitle,threadSubtitle);threadHeadActions.append(voiceCall,videoCall);threadHeading.append(threadAvatar,threadHeadCopy,threadHeadActions);
   const messageList=el("div","message-list"),sendForm=el("form","message-send"),messageInput=el("input","message-composer-input");messageInput.placeholder="پیامت را بنویس...";messageInput.maxLength=4000;messageInput.autocomplete="off";
   const composerTools=el("div","message-composer-tools"),emojiTools=el("div","message-emoji-tools"),composerQuickTools=el("div","message-quick-tools");
   ["😊","❤️","😂","👍","🎉","🙏"].forEach(emoji=>{const b=el("button","message-tool message-emoji",emoji);b.type="button";b.setAttribute("aria-label","افزودن "+emoji);b.onclick=()=>{messageInput.value+=emoji;messageInput.focus();};emojiTools.append(b);});
@@ -75,6 +75,7 @@
   const requests=modal("requestsDialog","درخواست‌های دنبال‌کردن","درخواست‌های منتظر تأیید.");
   const requestList=el("div","social-results");requests.append(requestList);
   let activeConversation=null;
+  window.YasnaGramActiveConversation=()=>({id:activeConversation,name:threadTitle.textContent});
   function renderExplorePosts(posts,title="پست‌ها"){
     if(title)people.append(el("h3","explore-section-title",title));
     if(!posts?.length){people.append(el("p","muted","هنوز محتوای عمومی کافی وجود ندارد."));return;}
