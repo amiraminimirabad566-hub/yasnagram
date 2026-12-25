@@ -1,0 +1,30 @@
+name: Validate YasnaGram
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - run: npm install
+      - name: Check server and browser module syntax
+        run: |
+          node --check server.js
+          node --check social-routes.js
+          node --check reel-routes.js
+          node --check creator-routes.js
+          node --check app.js
+          node --check social-ui.js
+          node --check reels-ui.js
+          node --check creator-tools.js
+      - name: Build production assets
+        run: npm run build
