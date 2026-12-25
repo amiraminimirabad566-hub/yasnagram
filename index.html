@@ -169,7 +169,7 @@
         <p class="auth-status" id="authStatus" role="status" aria-live="polite"></p>
         <form id="loginForm" class="modal-form">
           <label>ایمیل، شماره موبایل یا نام کاربری<input id="loginIdentity" autocomplete="username" maxlength="254" required></label>
-          <label>رمز عبور<input id="loginPassword" type="password" autocomplete="current-password" minlength="10" maxlength="128" required></label>
+          <label>رمز عبور<input id="loginPassword" type="password" autocomplete="current-password" minlength="10" maxlength="128" required></label><div id="login2faWrap" hidden><label>کد دومرحله‌ای<input id="login2faCode" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9]{6}" placeholder="کد شش‌رقمی"></label></div>
           <button class="primary-button full" type="submit">ورود</button><button class="outline-button full" id="forgotPasswordButton" type="button">فراموشی رمز عبور</button>
         </form>
         <form id="registerForm" class="modal-form" hidden>
