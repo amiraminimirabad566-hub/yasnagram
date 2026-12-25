@@ -149,6 +149,12 @@ export async function installCreatorTools(app, pool, requireUser) {
       payload JSONB NOT NULL,
       created_at TIMESTAMPTZ NOT NULL DEFAULT now()
     );
+    CREATE TABLE IF NOT EXISTS friend_city_shares(
+      user_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+      city VARCHAR(80) NOT NULL DEFAULT '',
+      enabled BOOLEAN NOT NULL DEFAULT false,
+      updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+    );
     CREATE TABLE IF NOT EXISTS creator_music(
       id TEXT PRIMARY KEY,
       owner_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
@@ -294,6 +300,23 @@ export async function installCreatorTools(app, pool, requireUser) {
   });
   app.delete("/api/live/:id", requireUser, async(req,res,next)=>{
     try{if(!validOrigin(req))return fail(res,403,"درخواست نامعتبر است.");const r=await pool.query("UPDATE yasna_live_rooms SET status='ended',ended_at=now() WHERE id=$1 AND host_id=$2 AND status='live' RETURNING id",[req.params.id,req.user.id]);if(!r.rowCount)return fail(res,404,"پخش زنده پیدا نشد.");res.json({ok:true})}catch(e){next(e)}
+  });
+
+  app.get("/api/creator/map", requireUser, async(req,res,next)=>{
+    try{
+      const mine=await pool.query("SELECT city,enabled FROM friend_city_shares WHERE user_id=$1",[req.user.id]);
+      const {rows}=await pool.query(`
+        SELECT u.id,u.username,p.display_name,s.city
+        FROM friend_city_shares s JOIN users u ON u.id=s.user_id JOIN profiles p ON p.user_id=u.id
+        WHERE s.enabled=true AND s.city<>'' AND EXISTS(SELECT 1 FROM follows a JOIN follows b ON b.follower_id=s.user_id AND b.followed_id=$1 AND b.status='accepted' WHERE a.follower_id=$1 AND a.followed_id=s.user_id AND a.status='accepted')
+          AND NOT EXISTS(SELECT 1 FROM blocks x WHERE (x.blocker_id=$1 AND x.blocked_id=s.user_id) OR (x.blocker_id=s.user_id AND x.blocked_id=$1))
+        ORDER BY s.city,u.username LIMIT 100
+      `,[req.user.id]);
+      res.json({mine:mine.rows[0]||{city:"",enabled:false},friends:rows,precision:"city"});
+    }catch(e){next(e)}
+  });
+  app.put("/api/creator/map", requireUser, async(req,res,next)=>{
+    try{if(!validOrigin(req))return fail(res,403,"درخواست نامعتبر است.");const city=clean(req.body?.city,80),enabled=req.body?.enabled===true;if(enabled&&city.length<2)return fail(res,400,"برای اشتراک‌گذاری اختیاری، نام شهر را وارد کن.");const {rows}=await pool.query("INSERT INTO friend_city_shares(user_id,city,enabled) VALUES($1,$2,$3) ON CONFLICT(user_id) DO UPDATE SET city=EXCLUDED.city,enabled=EXCLUDED.enabled,updated_at=now() RETURNING city,enabled",[req.user.id,city,enabled]);res.json({ok:true,share:rows[0],precision:"city"})}catch(e){next(e)}
   });
 
   app.post("/api/creator/music", requireUser, async(req,res,next)=>{
