@@ -26,7 +26,7 @@
   acceptButton.type=declineButton.type="button";incomingActions.append(acceptButton,declineButton);incomingCard.append(incomingTitle,incomingInfo,incomingActions);incoming.append(incomingCard);document.body.append(incoming);
 
   let active=null, incomingCall=null, pollTimer=null, incomingTimer=null, lastIncomingId="", handledCandidates=new Set();
-  const rtcConfig={iceServers:[{urls:"stun:stun.l.google.com:19302"},{urls:"stun:stun.cloudflare.com:3478"}]};
+  let rtcConfig={iceServers:[{urls:"stun:stun.l.google.com:19302"},{urls:"stun:stun.cloudflare.com:3478"}]};
   function setCallState(value){callState.textContent=value;}
   function showCall(name,kind,state){
     callTitle.textContent=(kind==="video"?"تماس تصویری با ":"تماس صوتی با ")+(name||"کاربر یسناگرام");
@@ -136,6 +136,8 @@
     if(!window.isSecureContext||!navigator.mediaDevices?.getUserMedia||!window.RTCPeerConnection){toast("تماس فقط در مرورگر به‌روز و اتصال امن HTTPS پشتیبانی می‌شود.");return;}
     if(active)return;
     try{
+      const config=await request("/api/calls/config");
+      if(config.rtcConfig?.iceServers?.length)rtcConfig=config.rtcConfig;
       const media=await createPeer(callType);
       active={...media,id:null,role:"caller",type:callType,name:conversation.name,pendingCandidates:[]};
       showCall(conversation.name,callType,"در حال تماس گرفتن...");
@@ -153,6 +155,8 @@
     const call=incomingCall;incoming.hidden=true;
     if(!window.isSecureContext||!navigator.mediaDevices?.getUserMedia||!window.RTCPeerConnection){toast("برای پاسخ به تماس، مرورگر امن و به‌روز لازم است.");incoming.hidden=false;return;}
     try{
+      const config=await request("/api/calls/config");
+      if(config.rtcConfig?.iceServers?.length)rtcConfig=config.rtcConfig;
       const data=await request("/api/calls/"+encodeURIComponent(call.id));
       const media=await createPeer(call.call_type);
       active={...media,id:call.id,role:"callee",type:call.call_type,name:call.caller_name};
