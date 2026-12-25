@@ -267,6 +267,9 @@ export async function installCreatorTools(app, pool, requireUser) {
   app.get("/api/calls/incoming", requireUser, async(req,res,next)=>{
     try{const {rows}=await pool.query("SELECT c.id,c.call_type,c.created_at,u.username,p.display_name FROM yasna_calls c JOIN users u ON u.id=c.caller_id JOIN profiles p ON p.user_id=u.id WHERE c.callee_id=$1 AND c.status='ringing' AND c.created_at>now()-interval '2 minutes' ORDER BY c.created_at DESC LIMIT 10",[req.user.id]);res.json({calls:rows})}catch(e){next(e)}
   });
+  app.get("/api/calls/:id", requireUser, async(req,res,next)=>{
+    try{const {rows}=await pool.query("SELECT id,caller_id,callee_id,call_type,status,created_at,ended_at FROM yasna_calls WHERE id=$1 AND (caller_id=$2 OR callee_id=$2)",[req.params.id,req.user.id]);if(!rows.length)return fail(res,404,"تماس پیدا نشد.");res.json({call:rows[0]})}catch(e){next(e)}
+  });
   app.get("/api/calls/:id/signals", requireUser, async(req,res,next)=>{
     try{const c=await pool.query("SELECT caller_id,callee_id FROM yasna_calls WHERE id=$1 AND status IN ('ringing','active')",[req.params.id]);if(!c.rowCount||![c.rows[0].caller_id,c.rows[0].callee_id].includes(req.user.id))return fail(res,404,"تماس پیدا نشد.");const after=Number(req.query.after)||0;const {rows}=await pool.query("SELECT id,sender_id,payload,created_at FROM yasna_call_signals WHERE call_id=$1 AND id>$2 AND sender_id<>$3 ORDER BY id ASC LIMIT 100",[req.params.id,after,req.user.id]);res.json({signals:rows})}catch(e){next(e)}
   });
@@ -292,7 +295,7 @@ export async function installCreatorTools(app, pool, requireUser) {
       if(!room.rowCount)return fail(res,404,"پخش زنده پایان یافته است.");
       const mine=await pool.query("SELECT 1 FROM yasna_live_members WHERE room_id=$1 AND user_id=$2",[req.params.id,req.user.id]);
       if(!mine.rowCount)return fail(res,403,"ابتدا وارد پخش شو.");
-      const {rows}=await pool.query("SELECT u.id,u.username,p.display_name FROM yasna_live_members m JOIN users u ON u.id=m.user_id JOIN profiles p ON p.user_id=u.id WHERE m.room_id=$1 AND u.is_active=true",[req.params.id]);
+      const {rows}=await pool.query("SELECT u.id,u.username,p.display_name FROM yasna_live_members m JOIN users u ON u.id=m.user_id JOIN profiles p ON p.user_id=u.id WHERE m.room_id=$1 AND u.is_active=true AND m.user_id<>$2",[req.params.id,req.user.id]);
       res.json({host_id:room.rows[0].host_id,title:room.rows[0].title,members:rows});
     }catch(e){next(e)}
   });
