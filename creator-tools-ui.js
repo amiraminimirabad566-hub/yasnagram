@@ -71,7 +71,7 @@ async function liveSignal(roomId,recipientId,payload){
 }
 function makeLivePeer(roomId,targetId,hostMode){
   const pc=new RTCPeerConnection({iceServers:[{urls:"stun:stun.l.google.com:19302"}]});
-  pc.onicecandidate=event=>{if(event.candidate)liveSignal(roomId,targetId,event.candidate.toJSON().then?{}:{type:"candidate",candidate:event.candidate.toJSON()}).catch(()=>{});};
+  pc.onicecandidate=event=>{if(event.candidate)liveSignal(roomId,targetId,{type:"candidate",candidate:event.candidate.toJSON()}).catch(()=>{});};
   pc.ontrack=event=>{
     if(hostMode)return;
     const host=$("#creatorLiveRemote");host.replaceChildren();
@@ -99,7 +99,7 @@ async function pollLiveSignals(){
       }else{
         if(payload.type==="offer"&&!liveState.peer){
           const pc=makeLivePeer(liveState.id,liveState.hostId,false);liveState.peer={pc,pending:[]};
-          await pc.setRemoteDescription(payload.sdp);for(const candidate of liveState.peer.pending.splice(0))await pc.addIceCandidate(candidate).catch(()=>{});
+          await pc.setRemoteDescription(payload.sdp);for(const candidate of liveState.earlyCandidates.splice(0))await pc.addIceCandidate(candidate).catch(()=>{});for(const candidate of liveState.peer.pending.splice(0))await pc.addIceCandidate(candidate).catch(()=>{});
           const answer=await pc.createAnswer();await pc.setLocalDescription(answer);await liveSignal(liveState.id,liveState.hostId,{type:"answer",sdp:pc.localDescription});
         }else if(payload.type==="candidate"&&payload.candidate){
           if(liveState.peer?.pc.remoteDescription)await liveState.peer.pc.addIceCandidate(payload.candidate).catch(()=>{});else if(liveState.peer)liveState.peer.pending.push(payload.candidate);else liveState.earlyCandidates.push(payload.candidate);
