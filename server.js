@@ -242,6 +242,7 @@ app.post("/api/auth/google",async(req,res,next)=>{try{
   await pool.query("INSERT INTO profiles(user_id,display_name) VALUES($1,$2)",[id,String(claims.name||username).slice(0,32)]);
   result=await pool.query("SELECT u.*,p.display_name,p.bio,p.avatar_url,p.website FROM users u LEFT JOIN profiles p ON p.user_id=u.id WHERE u.id=$1",[id]);user=result.rows[0];
  }
+ const factor=await pool.query("SELECT secret FROM yasna_two_factor WHERE user_id=$1 AND enabled=true",[user.id]);if(factor.rowCount&&!verifyTotp(factor.rows[0].secret,req.body?.otp))return jsonError(res,401,"کد شش‌رقمی تأیید دومرحله‌ای را وارد کن.");
  if(await findAccountSlot(req,user.id)===null)return jsonError(res,409,"حداکثر ۵ حساب می‌توانی هم‌زمان وارد نگه داری.");
  const token=random();await pool.query("INSERT INTO sessions(id,user_id,token_hash,expires_at) VALUES($1,$2,$3,now()+interval '7 days')",[crypto.randomUUID(),user.id,hash(token)]);await saveAccountSession(req,res,user.id,token);
  const fresh=await pool.query("SELECT u.*,p.display_name,p.bio,p.avatar_url,p.website FROM users u LEFT JOIN profiles p ON p.user_id=u.id WHERE u.id=$1",[user.id]);res.json({ok:true,user:publicUser(fresh.rows[0])});
