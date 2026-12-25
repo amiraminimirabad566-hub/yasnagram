@@ -303,7 +303,7 @@ async function reviewAdminReel(id,status,button){
 function bind(){
 $("#authDialog")?.addEventListener("cancel",event=>{if(!state.user)event.preventDefault()});
 $("#authOpen")?.addEventListener("click",()=>{authView();$("#authDialog").showModal();if(state.authAvailable===null)checkSession()});
-$("#accountMenuButton")?.addEventListener("click",()=>{authView();$("#authDialog").showModal();if(state.authAvailable===null)checkSession()});
+$("#headerAvatar")?.addEventListener("click",()=>{authView();$("#authDialog").showModal();if(state.authAvailable===null)checkSession()});
 
 $("#adminOpen")?.addEventListener("click",()=>{$("#adminDialog").showModal();loadAdminReports()});$("#refreshReports")?.addEventListener("click",loadAdminReports);$("#adminReelsOpen")?.addEventListener("click",()=>{$("#adminReelsDialog").showModal();loadAdminReels()});$("#refreshAdminReels")?.addEventListener("click",loadAdminReels);
 document.querySelectorAll("[data-auth-mode]").forEach(b=>b.addEventListener("click",()=>authView(b.dataset.authMode)));
