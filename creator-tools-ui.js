@@ -163,7 +163,7 @@ async function loadCreatorTools(){
   try{await Promise.all([loadPreferences(),loadTwoFactor(),loadMap(),loadScheduled(),loadChannels(),loadMusic(),loadSponsorship(),loadAnalytics(),loadLiveRooms(),loadStories()]);status("اطلاعات مرکز حرفه‌ای به‌روز شد.");}
   catch(e){status(e.message,true)}
 }
-$("#creatorToolsOpen")?.addEventListener("click",()=>{$("#profileDialog")?.close();$("#creatorToolsDialog").showModal();loadCreatorTools()});
+$("#creatorToolsOpen")?.addEventListener("click",()=>{$("#authDialog")?.close();$("#profileDialog")?.close();$("#creatorToolsDialog").showModal();loadCreatorTools()});
 $("#creatorToolsRefresh")?.addEventListener("click",loadCreatorTools);
 
 $("#creatorLiveForm")?.addEventListener("submit",startLiveRoom);
