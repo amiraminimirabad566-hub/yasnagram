@@ -55,7 +55,82 @@
   const inboxTools=el("div","inbox-tools"),threadSearch=el("input","thread-search");threadSearch.placeholder="جست‌وجوی گفت‌وگو...";threadSearch.setAttribute("aria-label","جست‌وجوی گفت‌وگوها");
   const unreadOnlyButton=el("button","message-tool","خوانده‌نشده‌ها");unreadOnlyButton.type="button";unreadOnlyButton.setAttribute("aria-pressed","false");
   inboxTools.append(threadSearch,unreadOnlyButton);
-  const threadHeading=el("div","message-thread-heading"),threadAvatar=el("span","message-header-avatar","ی"),threadHeadCopy=el("div","message-header-copy"),threadTitle=el("strong","","یک گفت‌وگو انتخاب کن"),threadSubtitle=el("small","muted","پیام‌های خصوصی و گروهی"),threadHeadActions=el("div","message-header-actions"),voiceCall=el("button","message-header-action","☎"),videoCall=el("button","message-header-action","▣");voiceCall.type=videoCall.type="button";voiceCall.setAttribute("aria-label","تماس صوتی");videoCall.setAttribute("aria-label","تماس تصویری");voiceCall.onclick=()=>toast("تماس صوتی هنوز به زیرساخت تماس زنده متصل نشده است.");videoCall.onclick=()=>toast("تماس تصویری هنوز به زیرساخت تماس زنده متصل نشده است.");threadHeadCopy.append(threadTitle,threadSubtitle);threadHeadActions.append(voiceCall,videoCall);threadHeading.append(threadAvatar,threadHeadCopy,threadHeadActions);
+  const threadHeading=el("div","message-thread-heading"),threadAvatar=el("span","message-header-avatar","ی"),threadHeadCopy=el("div","message-header-copy"),threadTitle=el("strong","","یک گفت‌وگو انتخاب کن"),threadSubtitle=el("small","muted","پیام‌های خصوصی و گروهی"),threadHeadActions=el("div","message-header-actions"),voiceCall=el("button","message-header-action","☎"),videoCall=el("button","message-header-action","▣");voiceCall.type=videoCall.type="button";voiceCall.setAttribute("aria-label","تماس صوتی");videoCall.setAttribute("aria-label","تماس تصویری");let activeRtcCall=null,callSignalTimer=null;
+  const callDialog=modal("yasnaCallDialog","تماس یسناگرام","ارتباط مستقیم بین دو حساب");
+  const callStatus=el("p","auth-status","آماده تماس"),remoteVideo=el("video","yasna-call-remote"),localVideo=el("video","yasna-call-local"),remoteAudio=el("audio","yasna-call-audio");
+  remoteVideo.autoplay=localVideo.autoplay=true;remoteVideo.playsInline=localVideo.playsInline=true;localVideo.muted=true;remoteAudio.autoplay=true;
+  const callControls=el("div","yasna-call-controls"),endCallButton=el("button","danger-button","پایان تماس");endCallButton.type="button";callControls.append(endCallButton);callDialog.append(callStatus,remoteVideo,localVideo,remoteAudio,callControls);
+  function showCallMedia(type){const video=type==="video";remoteVideo.hidden=!video;localVideo.hidden=!video;remoteAudio.hidden=video;}
+  async function sendCallSignal(callId,payload){await request("/api/calls/"+encodeURIComponent(callId)+"/signals",{method:"POST",body:JSON.stringify({payload})});}
+  function setupRtcPeer(callId,type){
+    const pc=new RTCPeerConnection({iceServers:[{urls:"stun:stun.l.google.com:19302"}]});
+    const remoteStream=new MediaStream();remoteVideo.srcObject=remoteStream;remoteAudio.srcObject=remoteStream;
+    pc.ontrack=event=>{event.streams[0]?.getTracks().forEach(track=>remoteStream.addTrack(track));remoteVideo.play().catch(()=>{});remoteAudio.play().catch(()=>{});};
+    pc.onicecandidate=event=>{if(event.candidate)sendCallSignal(callId,{type:"candidate",candidate:event.candidate.toJSON()}).catch(()=>{});};
+    pc.onconnectionstatechange=()=>{callStatus.textContent=({connected:"تماس برقرار است",connecting:"در حال برقراری تماس...",disconnected:"اتصال ناپایدار است",failed:"اتصال برقرار نشد؛ ممکن است شبکه به TURN نیاز داشته باشد.",closed:"تماس پایان یافت"})[pc.connectionState]||"در حال اتصال";};
+    return pc;
+  }
+  async function startCallSignalPolling(){
+    if(callSignalTimer)clearInterval(callSignalTimer);
+    callSignalTimer=setInterval(async()=>{
+      if(!activeRtcCall)return;
+      try{
+        const data=await request("/api/calls/"+encodeURIComponent(activeRtcCall.id)+"/signals?after="+activeRtcCall.after);
+        for(const signal of data.signals||[]){
+          activeRtcCall.after=Math.max(activeRtcCall.after,Number(signal.id)||0);
+          const payload=signal.payload||{},pc=activeRtcCall.pc;
+          if(payload.type==="offer"&&activeRtcCall.role==="callee"&&!pc.remoteDescription){
+            await pc.setRemoteDescription(payload.sdp);
+            for(const candidate of activeRtcCall.pendingCandidates.splice(0))await pc.addIceCandidate(candidate).catch(()=>{});
+            const answer=await pc.createAnswer();await pc.setLocalDescription(answer);await sendCallSignal(activeRtcCall.id,{type:"answer",sdp:pc.localDescription});
+          }else if(payload.type==="answer"&&activeRtcCall.role==="caller"&&!pc.remoteDescription){
+            await pc.setRemoteDescription(payload.sdp);
+            for(const candidate of activeRtcCall.pendingCandidates.splice(0))await pc.addIceCandidate(candidate).catch(()=>{});
+          }else if(payload.type==="candidate"&&payload.candidate){
+            if(pc.remoteDescription)await pc.addIceCandidate(payload.candidate).catch(()=>{});else activeRtcCall.pendingCandidates.push(payload.candidate);
+          }
+        }
+      }catch(error){/* short polling retries transient network errors */}
+    },900);
+  }
+  async function prepareCall(call,id,type,role){
+    const stream=await navigator.mediaDevices.getUserMedia({audio:true,video:type==="video"});
+    const pc=setupRtcPeer(id,type);stream.getTracks().forEach(track=>pc.addTrack(track,stream));localVideo.srcObject=stream;showCallMedia(type);
+    activeRtcCall={id,type,role,pc,stream,after:0,pendingCandidates:[]};callStatus.textContent=role==="caller"?"در حال تماس گرفتن...":"در حال پاسخ به تماس...";
+    callDialog.showModal();await startCallSignalPolling();
+    if(role==="caller"){const offer=await pc.createOffer();await pc.setLocalDescription(offer);await sendCallSignal(id,{type:"offer",sdp:pc.localDescription});}
+  }
+  async function endActiveCall(status="ended"){
+    const current=activeRtcCall;activeRtcCall=null;if(callSignalTimer)clearInterval(callSignalTimer);callSignalTimer=null;
+    if(current){try{await request("/api/calls/"+encodeURIComponent(current.id),{method:"PATCH",body:JSON.stringify({status})})}catch{}current.pc.close();current.stream.getTracks().forEach(track=>track.stop());}
+    remoteVideo.srcObject=null;localVideo.srcObject=null;remoteAudio.srcObject=null;if(callDialog.open)callDialog.close();
+  }
+  async function beginDirectCall(type){
+    if(!activeConversation)return toast("ابتدا یک گفت‌وگوی خصوصی انتخاب کن.");
+    if(!navigator.mediaDevices?.getUserMedia||!window.RTCPeerConnection)return toast("تماس در این مرورگر پشتیبانی نمی‌شود.");
+    try{
+      const data=await request("/api/conversations/"+encodeURIComponent(activeConversation)+"/members");
+      const other=(data.members||[]).find(member=>String(member.id)!==String(window.__yasnaUserId||window.__yasnagramUserId));
+      if(!other)return toast("عضو دیگری برای تماس در این گفت‌وگو پیدا نشد.");
+      const created=await request("/api/calls",{method:"POST",body:JSON.stringify({username:other.username,type})});
+      await prepareCall(null,created.call.id,type,"caller");
+    }catch(error){toast(error.message||"شروع تماس انجام نشد.");}
+  }
+  voiceCall.onclick=()=>beginDirectCall("voice");videoCall.onclick=()=>beginDirectCall("video");
+  endCallButton.onclick=()=>endActiveCall("ended");
+  async function checkIncomingCalls(){
+    if(!signedIn()||activeRtcCall||callDialog.open)return;
+    try{
+      const data=await request("/api/calls/incoming");
+      const incoming=data.calls?.[0];if(!incoming)return;
+      if(!confirm("تماس "+(incoming.call_type==="video"?"تصویری":"صوتی")+" از @"+incoming.username+"؛ پاسخ می‌دهی؟")){
+        await request("/api/calls/"+encodeURIComponent(incoming.id),{method:"PATCH",body:JSON.stringify({status:"declined"})});return;
+      }
+      await request("/api/calls/"+encodeURIComponent(incoming.id),{method:"PATCH",body:JSON.stringify({status:"active"})});
+      await prepareCall(incoming,incoming.id,incoming.call_type,"callee");
+    }catch(error){if(error?.name!=="NotAllowedError"){/* incoming polling is best-effort */}}
+  }
+  setInterval(checkIncomingCalls,3000);threadHeadCopy.append(threadTitle,threadSubtitle);threadHeadActions.append(voiceCall,videoCall);threadHeading.append(threadAvatar,threadHeadCopy,threadHeadActions);
   const messageList=el("div","message-list"),sendForm=el("form","message-send"),messageInput=el("input","message-composer-input");messageInput.placeholder="پیامت را بنویس...";messageInput.maxLength=4000;messageInput.autocomplete="off";
   const composerTools=el("div","message-composer-tools"),emojiTools=el("div","message-emoji-tools"),composerQuickTools=el("div","message-quick-tools");
   ["😊","❤️","😂","👍","🎉","🙏"].forEach(emoji=>{const b=el("button","message-tool message-emoji",emoji);b.type="button";b.setAttribute("aria-label","افزودن "+emoji);b.onclick=()=>{messageInput.value+=emoji;messageInput.focus();};emojiTools.append(b);});
