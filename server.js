@@ -6,6 +6,7 @@ import { fileURLToPath } from "node:url";
 import { installSocialFeatures } from "./social-routes.js";
 import { installReelFeatures } from "./reel-routes.js";
 import { installAdvancedFeatures, verifyTotp } from "./advanced-routes.js";
+import { installAiFeatures } from "./ai-routes.js";
 
 const { Pool } = pg;
 const app = express();
@@ -706,6 +707,7 @@ if(adminUsername){const promoted=await pool.query("UPDATE users SET is_admin=tru
 await installSocialFeatures(app, pool, requireUser);
 await installReelFeatures(app, pool, requireUser);
 await installAdvancedFeatures(app,pool,requireUser);
+await installAiFeatures(app,pool,requireUser);
 setInterval(async()=>{try{const published=await pool.query("UPDATE posts SET status='published',scheduled_at=NULL,updated_at=now() WHERE status='scheduled' AND scheduled_at<=now() RETURNING id,user_id");for(const post of published.rows){await pool.query("INSERT INTO notifications(id,user_id,actor_id,kind,target_id) VALUES($1,$2,$2,'scheduled_post_published',$3)",[crypto.randomUUID(),post.user_id,post.id]);}}catch(error){console.error("scheduled_posts_worker",error?.message||"failed");}},15000).unref();
 app.get("*",(req,res)=>res.sendFile(path.join(ROOT,"dist","index.html")));
 app.use((err,req,res,next)=>{console.error("request_error",err?.message||"unknown");if(res.headersSent)return next(err);res.status(500).json({error:"خطای داخلی سرور رخ داد. کمی بعد دوباره تلاش کن."})});
