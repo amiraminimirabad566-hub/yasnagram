@@ -22,6 +22,13 @@ function item(host,title,detail,action,label){
 async function loadPreferences(){
   const data=await api("/api/creator/preferences");$("#creatorPersonalized").checked=data.preferences.personalized!==false;$("#creatorMutedTopics").value=(data.preferences.muted_topics||[]).join(", ");
 }
+async function loadTwoFactor(){
+  const data=await api("/api/security/2fa");
+  $("#creatorTwoFactorStatus").textContent=data.enabled?"تأیید دومرحله‌ای فعال است.":"تأیید دومرحله‌ای غیرفعال است.";
+  $("#creatorTwoFactorSetup").hidden=!!data.enabled;
+  $("#creatorTwoFactorDisableForm").hidden=!data.enabled;
+  $("#creatorTwoFactorPending").hidden=true;
+}
 async function loadScheduled(){
   const data=await api("/api/creator/scheduled-posts"),host=$("#creatorScheduledList");host.replaceChildren();
   (data.posts||[]).forEach(p=>item(host,p.body,new Date(p.scheduled_at).toLocaleString("fa-IR"),async()=>{if(!confirm("این پست زمان‌بندی‌شده لغو شود؟"))return;await api("/api/creator/scheduled-posts/"+encodeURIComponent(p.id),{method:"DELETE"});await loadScheduled();notify("زمان‌بندی لغو شد.")},"لغو"));
@@ -56,11 +63,25 @@ async function loadAnalytics(){
 }
 async function loadCreatorTools(){
   status("در حال دریافت اطلاعات...");
-  try{await Promise.all([loadPreferences(),loadScheduled(),loadChannels(),loadMusic(),loadSponsorship(),loadAnalytics()]);status("اطلاعات مرکز حرفه‌ای به‌روز شد.");}
+  try{await Promise.all([loadPreferences(),loadTwoFactor(),loadScheduled(),loadChannels(),loadMusic(),loadSponsorship(),loadAnalytics()]);status("اطلاعات مرکز حرفه‌ای به‌روز شد.");}
   catch(e){status(e.message,true)}
 }
 $("#creatorToolsOpen")?.addEventListener("click",()=>{$("#profileDialog")?.close();$("#creatorToolsDialog").showModal();loadCreatorTools()});
 $("#creatorToolsRefresh")?.addEventListener("click",loadCreatorTools);
+
+$("#creatorTwoFactorSetup")?.addEventListener("click",async()=>{
+  try{const data=await api("/api/security/2fa/setup",{method:"POST",body:"{}"});$("#creatorTwoFactorSecret").textContent=data.secret;$("#creatorTwoFactorPending").hidden=false;$("#creatorTwoFactorCode").focus();}
+  catch(err){status(err.message,true)}
+});
+$("#creatorTwoFactorEnableForm")?.addEventListener("submit",async e=>{
+  e.preventDefault();try{await api("/api/security/2fa/enable",{method:"POST",body:JSON.stringify({code:$("#creatorTwoFactorCode").value})});$("#creatorTwoFactorCode").value="";await loadTwoFactor();notify("تأیید دومرحله‌ای فعال شد.");}
+  catch(err){status(err.message,true)}
+});
+$("#creatorTwoFactorDisableForm")?.addEventListener("submit",async e=>{
+  e.preventDefault();try{await api("/api/security/2fa",{method:"DELETE",body:JSON.stringify({code:$("#creatorTwoFactorDisableCode").value})});$("#creatorTwoFactorDisableCode").value="";await loadTwoFactor();notify("تأیید دومرحله‌ای غیرفعال شد.");}
+  catch(err){status(err.message,true)}
+});
+
 $("#creatorPreferencesForm")?.addEventListener("submit",async e=>{
   e.preventDefault();const button=e.submitter;button.disabled=true;
   try{const mutedTopics=$("#creatorMutedTopics").value.split(",").map(x=>x.trim()).filter(Boolean);await api("/api/creator/preferences",{method:"PUT",body:JSON.stringify({personalized:$("#creatorPersonalized").checked,mutedTopics})});notify("تنظیمات پیشنهادها ذخیره شد.");}
