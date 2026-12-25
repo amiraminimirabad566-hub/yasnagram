@@ -235,6 +235,14 @@ export async function installCreatorTools(app, pool, requireUser) {
       ORDER BY c.created_at DESC LIMIT 50
     `,[req.user.id]);res.json({channels:rows})}catch(e){next(e)}
   });
+  app.get("/api/channels/discover", requireUser, async(req,res,next)=>{
+    try{const {rows}=await pool.query(`
+      SELECT c.id,c.title,c.description,u.username,(SELECT count(*)::int FROM broadcast_members m WHERE m.channel_id=c.id) members_count
+      FROM broadcast_channels c JOIN users u ON u.id=c.owner_id
+      WHERE c.owner_id<>$1 AND NOT EXISTS(SELECT 1 FROM broadcast_members mine WHERE mine.channel_id=c.id AND mine.user_id=$1)
+      ORDER BY c.created_at DESC LIMIT 50
+    `,[req.user.id]);res.json({channels:rows})}catch(e){next(e)}
+  });
   app.post("/api/channels", requireUser, async(req,res,next)=>{
     try{if(!validOrigin(req))return fail(res,403,"درخواست نامعتبر است.");const title=clean(req.body?.title,80),description=clean(req.body?.description,240);if(title.length<3)return fail(res,400,"نام کانال باید حداقل ۳ نویسه باشد.");const idValue=id();await pool.query("INSERT INTO broadcast_channels(id,owner_id,title,description) VALUES($1,$2,$3,$4)",[idValue,req.user.id,title,description]);await pool.query("INSERT INTO broadcast_members(channel_id,user_id,role) VALUES($1,$2,'owner')",[idValue,req.user.id]);res.status(201).json({ok:true,id:idValue})}catch(e){next(e)}
   });
