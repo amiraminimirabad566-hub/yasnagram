@@ -232,6 +232,8 @@ app.post("/api/auth/google",async(req,res,next)=>{try{
  let result=await pool.query("SELECT u.*,p.display_name,p.bio,p.avatar_url,p.website FROM users u LEFT JOIN profiles p ON p.user_id=u.id WHERE lower(u.email)=$1 AND u.is_active=true LIMIT 1",[email]);
  let user=result.rows[0];
  if(user){
+  const activeFactor=await pool.query("SELECT 1 FROM yasna_two_factor WHERE user_id=$1 AND enabled=true",[user.id]);
+  if(activeFactor.rowCount)return jsonError(res,403,"برای این حساب احراز هویت دومرحله‌ای فعال است؛ از ایمیل/شماره موبایل، رمز عبور و کد تأیید استفاده کن.");
   if(user.google_sub&&user.google_sub!==claims.sub)return jsonError(res,409,"این ایمیل به حساب گوگل دیگری متصل است.");
   await pool.query("UPDATE users SET google_sub=$1,email_verified_at=COALESCE(email_verified_at,now()) WHERE id=$2",[claims.sub,user.id]);
  }else{
