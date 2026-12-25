@@ -429,9 +429,9 @@ export async function installSocialFeatures(app, pool, requireUser) {
       const mediaType = clean(req.body?.mediaType,40);
       const encoded = clean(req.body?.mediaBase64,7*1024*1024);
       if (!body && !encoded) return fail(res,400,"متن یا تصویر پیام را وارد کن.");
-      if (encoded && (!["image/jpeg","image/png","image/webp"].includes(mediaType) || !/^[A-Za-z0-9+/]+={0,2}$/.test(encoded))) return fail(res,400,"فرمت تصویر پیام معتبر نیست.");
+      if (encoded && (!["image/jpeg","image/png","image/webp","audio/webm","audio/ogg","audio/mp4","audio/mpeg"].includes(mediaType) || !/^[A-Za-z0-9+/]+={0,2}$/.test(encoded))) return fail(res,400,"فرمت پیوست پیام معتبر نیست.");
       const media = encoded ? Buffer.from(encoded,"base64") : null;
-      if (media && (!media.length || media.length > 5*1024*1024)) return fail(res,413,"حجم تصویر پیام باید حداکثر ۵ مگابایت باشد.");
+      if (media && (!media.length || media.length > 5*1024*1024)) return fail(res,413,"حجم پیوست پیام باید حداکثر ۵ مگابایت باشد.");
       const member = await pool.query(`
         SELECT 1 FROM conversation_members mine
         JOIN conversation_members other ON other.conversation_id=mine.conversation_id AND other.user_id<>mine.user_id
@@ -611,6 +611,9 @@ export async function installSocialFeatures(app, pool, requireUser) {
           AND ($1::text IS NULL OR p.user_id<>$1)
           AND NOT EXISTS(SELECT 1 FROM blocks b WHERE $1::text IS NOT NULL AND ((b.blocker_id=$1 AND b.blocked_id=u.id) OR (b.blocker_id=u.id AND b.blocked_id=$1)))
           AND ($1::text IS NULL OR NOT EXISTS(SELECT 1 FROM post_views v WHERE v.post_id=p.id AND v.user_id=$1))
+          AND ($1::text IS NULL OR NOT EXISTS(SELECT 1 FROM yasna_hidden_posts hp WHERE hp.user_id=$1 AND hp.post_id=p.id))
+          AND ($1::text IS NULL OR COALESCE((SELECT yp.recommendations_enabled FROM yasna_preferences yp WHERE yp.user_id=$1),true)=true)
+          AND ($1::text IS NULL OR NOT EXISTS(SELECT 1 FROM post_hashtags ph JOIN yasna_preferences yp ON yp.user_id=$1 WHERE ph.post_id=p.id AND ph.tag=ANY(yp.muted_topics)))
         ORDER BY followed_author DESC,interest_score DESC,likes_count DESC,p.created_at DESC
         LIMIT 30
       `,[viewer]);
