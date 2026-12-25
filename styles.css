@@ -2784,3 +2784,21 @@ body.auth-pending,body.auth-gate{background:#fff!important;min-height:100dvh}
 .auth-gate-main .outline-button{min-height:43px;border:1px solid #e5ebf0;border-radius:10px;background:#fff;color:#52677b;font-size:12px}
 .auth-gate-main .auth-account-item{background:#fff}
 @media(max-width:520px){.auth-gate-shell{padding:34px 22px 24px}.auth-minimal-brand{margin-bottom:30px;font-size:25px}.auth-minimal-brand img{width:50px;height:50px}.auth-gate-main>h2{font-size:20px}}
+
+
+/* Desktop sidebar: icon-only navigation */
+@media (min-width: 1151px) {
+  .ig-layout { grid-template-columns: 88px minmax(0, 650px) 286px; gap: 30px; max-width: 1220px; }
+  .ig-left { padding-right: 8px; padding-left: 8px; align-items: stretch; }
+  .ig-brand { justify-content: center; padding: 0; }
+  .ig-brand > span:last-child { display: none; }
+  .ig-search { justify-content: center; padding: 0; }
+  .ig-search input { display: none; }
+  .ig-nav { gap: 8px; }
+  .ig-nav-item { min-height: 54px; justify-content: center; gap: 0; padding: 0; border-radius: 15px; }
+  .ig-nav-item b { display: none; }
+  .ig-nav-item > span { width: 32px; flex: 0 0 32px; }
+  .ig-nav-item > span svg { width: 27px; height: 27px; }
+  .ig-account { justify-content: center; padding: 16px 0; }
+  .ig-account-text, .ig-more, .ig-side-actions { display: none; }
+}
