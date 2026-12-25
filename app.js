@@ -123,8 +123,8 @@ async function refreshServerStories(){try{const response=await fetch("/api/stori
 function authMessage(message,isError=false){const el=$("#authStatus");if(el){el.textContent=message||"";el.classList.toggle("error",!!isError)}}
 function authView(mode="login"){
   const signedIn=!!state.user,adding=!!state.addingAccount;
-  $("#authTitle").textContent=signedIn&&!adding?"حساب‌های کاربری":"ورود به یسناگرام";
-  $("#authDescription").textContent=signedIn&&!adding?"بین حساب‌ها جابه‌جا شو یا حساب دیگری اضافه کن.":"برای ورود به حساب موجود یا ساخت حساب تازه، اطلاعاتت را وارد کن.";
+  $("#authTitle").textContent=signedIn&&!adding?"حساب‌های کاربری":mode==="register"?"حساب خودت را در یسناگرام بساز":"به یسناگرام خوش آمدی";
+  $("#authDescription").textContent=signedIn&&!adding?"بین حساب‌ها جابه‌جا شو یا حساب دیگری اضافه کن.":mode==="register"?"اطلاعاتت را وارد کن و به جامعه یسناگرام بپیوند.":"با ایمیل، شماره موبایل یا نام کاربری وارد حساب خودت شو.";
   $("#authTabs").hidden=signedIn&&!adding;
   $("#loginForm").hidden=(signedIn&&!adding)||mode!=="login";
   $("#registerForm").hidden=(signedIn&&!adding)||mode!=="register";
@@ -180,6 +180,9 @@ async function setupGoogleSignIn(){
 }
 function setUser(user){
   state.user=user||null;
+  document.body.classList.toggle("auth-ready",!!user);
+  document.body.classList.toggle("auth-gate",!user);
+  document.body.classList.remove("auth-pending");
   if(user){state.profile={name:user.displayName||user.username,bio:user.bio||""}}else{state.profile={name:"کاربر مهمان",bio:"عضو تازه یسناگرام"}}
   profile();render();authView();if(state.user){installHighlightsPanel();refreshMyHighlights()}else{$("#storyHighlightsPanel")?.remove()}
   $("#authOpen").textContent=user?"حساب من":"ورود / ثبت‌نام";$("#adminOpen").hidden=!(user&&user.isAdmin);$("#adminReelsOpen").hidden=!(user&&user.isAdmin);
@@ -189,8 +192,9 @@ async function checkSession(){
     const response=await fetch("/api/auth/me",{credentials:"same-origin",cache:"no-store"});
     const data=await response.json();
     state.authAvailable=response.status!==503;
-    if(data.authenticated&&data.user){setUser(data.user)}else{$("#authOpen").textContent="ورود / ثبت‌نام";authView("login")}
-  }catch(e){state.authAvailable=false;authView()}
+    if(data.authenticated&&data.user){setUser(data.user);if($("#authDialog")?.open)$("#authDialog").close()}
+    else{setUser(null);authView("register");if(!$("#authDialog")?.open)$("#authDialog")?.showModal()}
+  }catch(e){state.authAvailable=false;setUser(null);authView("register");authMessage("ارتباط با سرویس حساب برقرار نشد. پس از بررسی اتصال دوباره تلاش کن.",true);if(!$("#authDialog")?.open)$("#authDialog")?.showModal()}
 }
 
 function mapServerPost(p){return {id:p.id,userId:p.user_id,username:p.username,isVerified:!!p.is_verified,author:p.display_name||p.username,content:p.body,createdAt:Date.parse(p.created_at)||Date.now(),likes:p.likes_count||0,liked:!!p.liked,comments:[],commentsCount:p.comments_count||0,mediaType:p.media_type||null,mediaCount:Number(p.media_count||0),remote:true}}
@@ -286,6 +290,7 @@ async function reviewAdminReel(id,status,button){
 }
 
 function bind(){
+$("#authDialog")?.addEventListener("cancel",event=>{if(!state.user)event.preventDefault()});
 $("#authOpen")?.addEventListener("click",()=>{authView();$("#authDialog").showModal();if(state.authAvailable===null)checkSession()});
 
 $("#adminOpen")?.addEventListener("click",()=>{$("#adminDialog").showModal();loadAdminReports()});$("#refreshReports")?.addEventListener("click",loadAdminReports);$("#adminReelsOpen")?.addEventListener("click",()=>{$("#adminReelsDialog").showModal();loadAdminReels()});$("#refreshAdminReels")?.addEventListener("click",loadAdminReels);
