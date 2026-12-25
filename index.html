@@ -112,6 +112,16 @@
       <form id="creatorTwoFactorDisableForm" class="creator-inline-form" hidden><input id="creatorTwoFactorDisableCode" inputmode="numeric" maxlength="6" pattern="[0-9]{6}" placeholder="کد ۶ رقمی برای غیرفعال‌سازی" required><button class="outline-button" type="submit">غیرفعال‌سازی</button></form>
     </section>
     <section class="creator-tool-section">
+      <h3>نقشه دوستان · اشتراک‌گذاری فقط در سطح شهر</h3>
+      <p class="muted">موقعیت دقیق یا زنده ذخیره نمی‌شود. فقط نام شهری که خودت وارد می‌کنی برای دوستان دوطرفه نمایش داده می‌شود و هر زمان بخواهی می‌توانی خاموشش کنی.</p>
+      <form id="creatorMapForm" class="modal-form">
+        <label>نام شهر<input id="creatorMapCity" maxlength="80" placeholder="مثلاً ارومیه"></label>
+        <label class="privacy-setting"><input id="creatorMapEnabled" type="checkbox"> نمایش شهر من برای دوستان دوطرفه</label>
+        <button class="primary-button full" type="submit">ذخیره تنظیمات نقشه</button>
+      </form>
+      <div id="creatorMapFriends" class="creator-list"></div>
+    </section>
+    <section class="creator-tool-section">
       <h3>کنترل پیشنهادها</h3>
       <form id="creatorPreferencesForm" class="modal-form">
         <label class="privacy-setting"><input id="creatorPersonalized" type="checkbox" checked> پیشنهادهای شخصی‌سازی‌شده فعال باشد</label>
