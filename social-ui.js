@@ -75,7 +75,7 @@
   const requests=modal("requestsDialog","درخواست‌های دنبال‌کردن","درخواست‌های منتظر تأیید.");
   const requestList=el("div","social-results");requests.append(requestList);
   let activeConversation=null;
-  window.YasnaGramActiveConversation=()=>({id:activeConversation,name:threadTitle.textContent});
+  window.YasnaGramActiveConversation=()=>({id:activeConversation,name:threadTitle.textContent,memberCount:Number(conversationCache.find(item=>item.id===activeConversation)?.member_count||2)});
   function renderExplorePosts(posts,title="پست‌ها"){
     if(title)people.append(el("h3","explore-section-title",title));
     if(!posts?.length){people.append(el("p","muted","هنوز محتوای عمومی کافی وجود ندارد."));return;}
