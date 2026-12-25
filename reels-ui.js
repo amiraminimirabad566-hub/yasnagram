@@ -228,7 +228,7 @@
     const recorder=new MediaRecorder(combined,{mimeType,videoBitsPerSecond:2500000});
     const chunks=[];recorder.ondataavailable=event=>{if(event.data?.size)chunks.push(event.data);};
     const finished=new Promise((resolve,reject)=>{recorder.onerror=()=>reject(new Error("ساخت ویدئوی ویرایش‌شده ناموفق بود."));recorder.onstop=()=>resolve(new Blob(chunks,{type:"video/webm"}));});
-    await new Promise((resolve,reject)=>{video.onseeked=resolve;video.onerror=()=>reject(new Error("پرش به نقطه شروع ویدئو ناموفق بود."));video.currentTime=start;});
+    if(start>0)await new Promise((resolve,reject)=>{video.onseeked=resolve;video.onerror=()=>reject(new Error("پرش به نقطه شروع ویدئو ناموفق بود."));video.currentTime=start;});
     const filter=reelFilterCss(),overlay=$("#reelEditText").value.trim();
     let animation=0;
     const draw=()=>{ctx.filter=filter;ctx.drawImage(video,0,0,width,height);ctx.filter="none";if(overlay){ctx.direction="rtl";ctx.textAlign="center";ctx.font="bold "+Math.max(24,Math.round(width*.045))+"px sans-serif";ctx.lineWidth=5;ctx.strokeStyle="#000b";ctx.fillStyle="#fff";ctx.strokeText(overlay,width/2,height*.86,width*.88);ctx.fillText(overlay,width/2,height*.86,width*.88);}if(video.currentTime>=end||video.ended){cancelAnimationFrame(animation);if(recorder.state!=="inactive")recorder.stop();video.pause();return;}animation=requestAnimationFrame(draw);};
