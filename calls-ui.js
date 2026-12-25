@@ -90,9 +90,16 @@
     return {pc,local,remote};
   }
   async function sendCandidate(candidate){
-    if(!active?.id||!candidate)return;
-    try{await request("/api/calls/"+encodeURIComponent(active.id)+"/candidates",{method:"POST",body:JSON.stringify({candidate:candidate.toJSON?candidate.toJSON():candidate})});}
+    if(!active||!candidate)return;
+    const value=candidate.toJSON?candidate.toJSON():candidate;
+    if(!active.id){active.pendingCandidates.push(value);return;}
+    try{await request("/api/calls/"+encodeURIComponent(active.id)+"/candidates",{method:"POST",body:JSON.stringify({candidate:value})});}
     catch(e){setCallState(e.message);}
+  }
+  async function flushPendingCandidates(){
+    if(!active?.id||!active.pendingCandidates?.length)return;
+    const queued=active.pendingCandidates.splice(0);
+    for(const candidate of queued){try{await request("/api/calls/"+encodeURIComponent(active.id)+"/candidates",{method:"POST",body:JSON.stringify({candidate})});}catch(e){setCallState(e.message);}}
   }
   async function applyRemoteCandidates(items){
     if(!active?.pc?.remoteDescription)return;
@@ -130,12 +137,13 @@
     if(active)return;
     try{
       const media=await createPeer(callType);
-      active={...media,id:null,role:"caller",type:callType,name:conversation.name};
+      active={...media,id:null,role:"caller",type:callType,name:conversation.name,pendingCandidates:[]};
       showCall(conversation.name,callType,"در حال تماس گرفتن...");
       media.pc.onicecandidate=event=>{if(event.candidate)sendCandidate(event.candidate);};
       const offer=await media.pc.createOffer();await media.pc.setLocalDescription(offer);
       const result=await request("/api/conversations/"+encodeURIComponent(conversation.id)+"/calls",{method:"POST",body:JSON.stringify({callType,offer:media.pc.localDescription.toJSON()})});
       active.id=result.callId;
+      await flushPendingCandidates();
       startPolling();
       toast("در حال برقراری تماس...");
     }catch(e){await endCall(false);toast(e.name==="NotAllowedError"?"اجازه دسترسی به دوربین یا میکروفون داده نشد.":e.message||"شروع تماس ممکن نشد.");}
@@ -155,7 +163,11 @@
       const answer=await media.pc.createAnswer();await media.pc.setLocalDescription(answer);
       await request("/api/calls/"+encodeURIComponent(call.id)+"/answer",{method:"POST",body:JSON.stringify({answer:media.pc.localDescription.toJSON()})});
       incomingCall=null;startPolling();
-    }catch(e){await endCall(true);toast(e.name==="NotAllowedError"?"اجازه دسترسی به دوربین یا میکروفون داده نشد.":e.message||"پاسخ به تماس ممکن نشد.");}
+    }catch(e){
+      if(active)await endCall(true);
+      else{try{await request("/api/calls/"+encodeURIComponent(call.id)+"/decline",{method:"POST",body:"{}"});}catch{}incomingCall=null;incoming.hidden=true;}
+      toast(e.name==="NotAllowedError"?"اجازه دسترسی به دوربین یا میکروفون داده نشد.":e.message||"پاسخ به تماس ممکن نشد.");
+    }
   }
   acceptButton.onclick=acceptIncoming;
   declineButton.onclick=async()=>{
