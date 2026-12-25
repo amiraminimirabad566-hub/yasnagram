@@ -286,6 +286,27 @@ export async function installCreatorTools(app, pool, requireUser) {
   app.post("/api/live/:id/join", requireUser, async(req,res,next)=>{
     try{if(!validOrigin(req))return fail(res,403,"درخواست نامعتبر است.");const room=await pool.query("SELECT host_id FROM yasna_live_rooms WHERE id=$1 AND status='live'",[req.params.id]);if(!room.rowCount)return fail(res,404,"پخش زنده پایان یافته است.");if(room.rows[0].host_id!==req.user.id){const blocked=await pool.query("SELECT 1 FROM blocks WHERE (blocker_id=$1 AND blocked_id=$2) OR (blocker_id=$2 AND blocked_id=$1)",[req.user.id,room.rows[0].host_id]);if(blocked.rowCount)return fail(res,403,"این پخش در دسترس نیست.");}await pool.query("INSERT INTO yasna_live_members(room_id,user_id) VALUES($1,$2) ON CONFLICT DO NOTHING",[req.params.id,req.user.id]);res.json({ok:true})}catch(e){next(e)}
   });
+  app.get("/api/live/:id/members", requireUser, async(req,res,next)=>{
+    try{
+      const room=await pool.query("SELECT host_id,title FROM yasna_live_rooms WHERE id=$1 AND status='live'",[req.params.id]);
+      if(!room.rowCount)return fail(res,404,"پخش زنده پایان یافته است.");
+      const mine=await pool.query("SELECT 1 FROM yasna_live_members WHERE room_id=$1 AND user_id=$2",[req.params.id,req.user.id]);
+      if(!mine.rowCount)return fail(res,403,"ابتدا وارد پخش شو.");
+      const {rows}=await pool.query("SELECT u.id,u.username,p.display_name FROM yasna_live_members m JOIN users u ON u.id=m.user_id JOIN profiles p ON p.user_id=u.id WHERE m.room_id=$1 AND u.is_active=true",[req.params.id]);
+      res.json({host_id:room.rows[0].host_id,title:room.rows[0].title,members:rows});
+    }catch(e){next(e)}
+  });
+  app.delete("/api/live/:id/leave", requireUser, async(req,res,next)=>{
+    try{
+      if(!validOrigin(req))return fail(res,403,"درخواست نامعتبر است.");
+      const room=await pool.query("SELECT host_id FROM yasna_live_rooms WHERE id=$1 AND status='live'",[req.params.id]);
+      if(!room.rowCount)return res.json({ok:true});
+      if(room.rows[0].host_id===req.user.id)await pool.query("UPDATE yasna_live_rooms SET status='ended',ended_at=now() WHERE id=$1",[req.params.id]);
+      else await pool.query("DELETE FROM yasna_live_members WHERE room_id=$1 AND user_id=$2",[req.params.id,req.user.id]);
+      res.json({ok:true});
+    }catch(e){next(e)}
+  });
+
   app.get("/api/live/:id/chat", requireUser, async(req,res,next)=>{
     try{const m=await pool.query("SELECT 1 FROM yasna_live_members WHERE room_id=$1 AND user_id=$2",[req.params.id,req.user.id]);if(!m.rowCount)return fail(res,403,"ابتدا وارد پخش شو.");const {rows}=await pool.query("SELECT c.id,c.body,c.created_at,u.username FROM yasna_live_chat c JOIN users u ON u.id=c.user_id WHERE c.room_id=$1 ORDER BY c.created_at DESC LIMIT 100",[req.params.id]);res.json({messages:rows.reverse()})}catch(e){next(e)}
   });
