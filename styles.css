@@ -2209,6 +2209,13 @@ body {
 .message-sender-name{display:block;margin-bottom:5px;color:#1d4ed8;font-size:10px;font-weight:800}
 .message-body{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.8;font-size:13px;margin:0}
 .message-media{display:block;max-width:min(100%,340px);max-height:300px;object-fit:contain;border-radius:10px;margin-top:8px}
+ .message-audio{display:block;width:min(280px,100%);height:42px;margin-top:8px;border-radius:10px}
+ .message-voice-preview{grid-column:1/-1;display:grid;gap:8px;padding:10px;border:1px solid #bfdbfe;border-radius:14px;background:#eff6ff}
+ .message-voice-preview[hidden]{display:none!important}.message-voice-player{width:100%;height:40px}
+ .message-voice-actions{display:flex;align-items:center;gap:8px}.message-voice-actions .primary-button{min-height:34px;padding:7px 12px;font-size:11px}
+ .message-composer-icon.recording{background:#fee2e2;color:#b91c1c;animation:voice-pulse 1.1s ease-in-out infinite}
+ @keyframes voice-pulse{50%{box-shadow:0 0 0 6px #ef444422}}
+
 .message-send{display:grid;grid-template-columns:1fr;gap:8px;padding-top:10px;border-top:1px solid var(--line)}
 .message-composer-input{width:100%;min-height:44px;border:1px solid var(--line);border-radius:12px;padding:10px 13px;background:var(--surface,#fff);color:var(--text);font:inherit;font-size:13px;outline:none}
 .message-composer-input:focus,.thread-search:focus{border-color:#60a5fa;box-shadow:0 0 0 3px #3b82f61c}
