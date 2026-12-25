@@ -199,7 +199,7 @@ app.post("/api/auth/register",async(req,res,next)=>{try{
  }catch(e){next(e)}});
 app.post("/api/auth/login",async(req,res,next)=>{try{
  if(!originOk(req))return jsonError(res,403,"درخواست نامعتبر است.");
- const login=String(req.body.login||"").trim().toLowerCase(),password=String(req.body.password||"");if(!login||!password||login.length>254||password.length>128)return jsonError(res,400,"نام کاربری و رمز عبور را بررسی کن.");
+ const login=String(req.body.login||"").trim().toLowerCase().replace(/[\s()-]/g,""),password=String(req.body.password||"");if(!login||!password||login.length>254||password.length>128)return jsonError(res,400,"نام کاربری و رمز عبور را بررسی کن.");
  const ipHash=hash(req.ip||"unknown"),loginHash=hash(login);const {rows:attempts}=await pool.query("SELECT count(*)::int AS total FROM auth_attempts WHERE (ip_hash=$1 OR login_hash=$2) AND created_at>now()-interval '15 minutes'",[ipHash,loginHash]);if(attempts[0].total>=12)return jsonError(res,429,"تلاش‌های ورود بیش از حد مجاز است. بعداً دوباره تلاش کن.");
  await pool.query("INSERT INTO auth_attempts(id,ip_hash,login_hash) VALUES($1,$2,$3)",[crypto.randomUUID(),ipHash,loginHash]);
  const {rows}=await pool.query("SELECT u.*,p.display_name,p.bio,p.avatar_url,p.website FROM users u LEFT JOIN profiles p ON p.user_id=u.id WHERE (lower(u.username)= $1 OR lower(coalesce(u.email,''))=$1 OR u.phone=$1) AND u.is_active=true LIMIT 1",[login]);const u=rows[0];let ok=false;
