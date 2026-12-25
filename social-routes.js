@@ -429,9 +429,11 @@ export async function installSocialFeatures(app, pool, requireUser) {
       const mediaType = clean(req.body?.mediaType,40);
       const encoded = clean(req.body?.mediaBase64,7*1024*1024);
       if (!body && !encoded) return fail(res,400,"متن یا تصویر پیام را وارد کن.");
-      if (encoded && (!["image/jpeg","image/png","image/webp"].includes(mediaType) || !/^[A-Za-z0-9+/]+={0,2}$/.test(encoded))) return fail(res,400,"فرمت تصویر پیام معتبر نیست.");
+      const isAudio = mediaType.startsWith("audio/");
+      const validAudioType = /^audio\/(webm|ogg|mp4|mpeg)(;codecs=[a-z0-9._-]+)?$/i.test(mediaType);
+      if (encoded && (!(["image/jpeg","image/png","image/webp"].includes(mediaType) || validAudioType) || !/^[A-Za-z0-9+/]+={0,2}$/.test(encoded))) return fail(res,400,"فرمت فایل پیام معتبر نیست.");
       const media = encoded ? Buffer.from(encoded,"base64") : null;
-      if (media && (!media.length || media.length > 5*1024*1024)) return fail(res,413,"حجم تصویر پیام باید حداکثر ۵ مگابایت باشد.");
+      if (media && (!media.length || media.length > (isAudio ? 2*1024*1024 : 5*1024*1024))) return fail(res,413,isAudio ? "حجم پیام صوتی باید حداکثر ۲ مگابایت باشد." : "حجم تصویر پیام باید حداکثر ۵ مگابایت باشد.");
       const member = await pool.query(`
         SELECT 1 FROM conversation_members mine
         JOIN conversation_members other ON other.conversation_id=mine.conversation_id AND other.user_id<>mine.user_id
