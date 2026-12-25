@@ -99,6 +99,19 @@
     <p class="auth-status" id="creatorToolsStatus" role="status" aria-live="polite"></p>
     <div class="creator-metrics" id="creatorAnalytics"></div>
     <section class="creator-tool-section">
+      <h3>امنیت حساب · تأیید دومرحله‌ای</h3>
+      <p class="muted">با برنامه احراز هویت مانند Google Authenticator یا Aegis یک کد یک‌بارمصرف بساز.</p>
+      <p id="creatorTwoFactorStatus" class="auth-status">در حال بررسی وضعیت...</p>
+      <button class="outline-button full" id="creatorTwoFactorSetup" type="button">راه‌اندازی تأیید دومرحله‌ای</button>
+      <div id="creatorTwoFactorPending" hidden>
+        <p>این کلید را در برنامه احراز هویت وارد کن:</p>
+        <code id="creatorTwoFactorSecret" class="creator-secret"></code>
+        <p class="muted">پس از افزودن کلید، کد شش‌رقمی برنامه را وارد کن.</p>
+        <form id="creatorTwoFactorEnableForm" class="creator-inline-form"><input id="creatorTwoFactorCode" inputmode="numeric" maxlength="6" pattern="[0-9]{6}" placeholder="کد ۶ رقمی" required><button class="primary-button" type="submit">فعال‌سازی</button></form>
+      </div>
+      <form id="creatorTwoFactorDisableForm" class="creator-inline-form" hidden><input id="creatorTwoFactorDisableCode" inputmode="numeric" maxlength="6" pattern="[0-9]{6}" placeholder="کد ۶ رقمی برای غیرفعال‌سازی" required><button class="outline-button" type="submit">غیرفعال‌سازی</button></form>
+    </section>
+    <section class="creator-tool-section">
       <h3>کنترل پیشنهادها</h3>
       <form id="creatorPreferencesForm" class="modal-form">
         <label class="privacy-setting"><input id="creatorPersonalized" type="checkbox" checked> پیشنهادهای شخصی‌سازی‌شده فعال باشد</label>
