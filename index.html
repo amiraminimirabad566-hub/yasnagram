@@ -90,6 +90,76 @@
     <form method="dialog" class="modal-close"><button aria-label="بستن" class="close-button">×</button></form>
     <div class="modal-icon">◉</div><h2>نمایه تو</h2><p class="muted">نام و معرفی کوتاهت رو وارد کن.</p>
     <form id="profileForm" class="modal-form"><label>نام نمایشی<input id="nameInput" maxlength="32" placeholder="مثلاً یسنا" required></label><label>درباره من<textarea id="bioInput" maxlength="120" placeholder="چند کلمه درباره خودت..."></textarea></label><label>وب‌سایت یا لینک شخصی<input id="websiteInput" type="url" maxlength="200" placeholder="https://example.com" inputmode="url"></label><small class="muted">لینک باید با https:// یا http:// شروع شود.</small><label class="privacy-setting"><input id="privateProfileInput" type="checkbox"> خصوصی‌کردن حساب؛ فقط دنبال‌کننده‌های تأییدشده پست‌هایم را ببینند.</label><button class="primary-button full" type="submit">ذخیره تغییرات</button></form>
+    <button class="outline-button full creator-tools-launch" id="creatorToolsOpen" type="button">مرکز حرفه‌ای یسناگرام</button>
+  </dialog>
+  <dialog id="creatorToolsDialog" class="modal creator-tools-dialog">
+    <form method="dialog" class="modal-close"><button aria-label="بستن" class="close-button">×</button></form>
+    <div class="modal-icon">✦</div><h2>مرکز حرفه‌ای یسناگرام</h2>
+    <p class="muted">مدیریت آمار، زمان‌بندی، کانال‌ها، پیشنهادها و ابزارهای سازندگان محتوا</p>
+    <p class="auth-status" id="creatorToolsStatus" role="status" aria-live="polite"></p>
+    <div class="creator-metrics" id="creatorAnalytics"></div>
+    <section class="creator-tool-section">
+      <h3>کنترل پیشنهادها</h3>
+      <form id="creatorPreferencesForm" class="modal-form">
+        <label class="privacy-setting"><input id="creatorPersonalized" type="checkbox" checked> پیشنهادهای شخصی‌سازی‌شده فعال باشد</label>
+        <label>موضوعات کمتر نمایش داده شوند (با کاما جدا کن)<input id="creatorMutedTopics" maxlength="500" placeholder="مثلاً بازی، ورزش، اخبار"></label>
+        <button class="primary-button full" type="submit">ذخیره تنظیمات</button>
+      </form>
+    </section>
+    <section class="creator-tool-section">
+      <h3>زمان‌بندی انتشار پست</h3>
+      <form id="creatorScheduleForm" class="modal-form">
+        <label>متن پست<textarea id="creatorScheduleBody" maxlength="1200" required></textarea></label>
+        <label>زمان انتشار<input id="creatorScheduleAt" type="datetime-local" required></label>
+        <button class="primary-button full" type="submit">زمان‌بندی پست</button>
+      </form>
+      <div id="creatorScheduledList" class="creator-list"></div>
+    </section>
+    <section class="creator-tool-section">
+      <h3>کانال‌های پخش</h3>
+      <form id="creatorChannelForm" class="modal-form">
+        <label>نام کانال<input id="creatorChannelTitle" maxlength="80" required></label>
+        <label>توضیحات<input id="creatorChannelDescription" maxlength="240"></label>
+        <button class="primary-button full" type="submit">ساخت کانال</button>
+      </form>
+      <form id="creatorChannelJoinForm" class="creator-inline-form">
+        <input id="creatorChannelId" placeholder="شناسه کانال برای عضویت" required>
+        <button class="outline-button" type="submit">عضویت</button>
+      </form>
+      <div id="creatorChannelsList" class="creator-list"></div>
+    </section>
+    <section class="creator-tool-section">
+      <h3>نظرسنجی و آزمون استوری</h3>
+      <form id="creatorPollForm" class="modal-form">
+        <label>شناسه استوری فعال خودت<input id="creatorPollStoryId" required></label>
+        <label>نوع استیکر<select id="creatorPollType"><option value="poll">نظرسنجی</option><option value="quiz">آزمون</option></select></label>
+        <label>سؤال<input id="creatorPollQuestion" maxlength="180" required></label>
+        <label>گزینه‌ها (هر گزینه در یک خط)<textarea id="creatorPollOptions" rows="3" required></textarea></label>
+        <label>شماره پاسخ صحیح برای آزمون (از صفر)<input id="creatorPollCorrect" type="number" min="0" max="3" value="0"></label>
+        <button class="primary-button full" type="submit">افزودن به استوری</button>
+      </form>
+    </section>
+    <section class="creator-tool-section">
+      <h3>کتابخانه صوتی شخصی</h3>
+      <p class="muted">فقط فایل‌هایی را بارگذاری کن که خودت ساخته‌ای یا اجازه استفاده از آن‌ها را داری.</p>
+      <form id="creatorMusicForm" class="modal-form">
+        <label>نام قطعه<input id="creatorMusicTitle" maxlength="80"></label>
+        <label>فایل صوتی<input id="creatorMusicFile" type="file" accept="audio/mpeg,audio/mp4,audio/ogg,audio/wav,audio/webm" required></label>
+        <button class="primary-button full" type="submit">افزودن قطعه</button>
+      </form>
+      <div id="creatorMusicList" class="creator-list"></div>
+    </section>
+    <section class="creator-tool-section">
+      <h3>درخواست همکاری تبلیغاتی</h3>
+      <p class="muted">ثبت درخواست برای بررسی مدیر؛ این بخش هنوز پرداخت یا تسویه مالی انجام نمی‌دهد.</p>
+      <form id="creatorSponsorshipForm" class="modal-form">
+        <label>عنوان همکاری<input id="creatorSponsorTitle" maxlength="100" required></label>
+        <label>توضیحات<textarea id="creatorSponsorDescription" maxlength="500" required></textarea></label>
+        <button class="primary-button full" type="submit">ارسال درخواست همکاری</button>
+      </form>
+      <div id="creatorSponsorshipList" class="creator-list"></div>
+    </section>
+    <button class="outline-button full" id="creatorToolsRefresh" type="button">به‌روزرسانی مرکز حرفه‌ای</button>
   </dialog>
   <dialog id="storyDialog" class="modal story-editor-dialog">
     <form method="dialog" class="modal-close"><button aria-label="بستن" class="close-button">×</button></form>
@@ -194,5 +264,6 @@
   <script type="module" src="/app.js?v=minimal-auth-white-v1"></script>
   <script type="module" src="/social-ui.js?v=minimal-auth-white-v1"></script>
   <script type="module" src="/reels-ui.js?v=minimal-auth-white-v1"></script>
+  <script type="module" src="/creator-tools-ui.js?v=creator-tools-v1"></script>
 </body>
 </html>
