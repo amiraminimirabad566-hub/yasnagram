@@ -1,6 +1,7 @@
 (() => {
   const $ = (s, root=document) => root.querySelector(s);
   const el = (tag, cls, text) => { const n=document.createElement(tag); if(cls)n.className=cls; if(text!==undefined)n.textContent=text; return n; };
+  const iconSvg = name => ({heart:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.8 8.8c0 5.2-8.8 10.1-8.8 10.1S3.2 14 3.2 8.8A4.5 4.5 0 0 1 12 6.4a4.5 4.5 0 0 1 8.8 2.4Z"/></svg>',comment:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11.5a7.5 7.5 0 0 1-7.5 7.5H5l1.2-3A7.5 7.5 0 1 1 20 11.5Z"/></svg>',repost:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m17 2 4 4-4 4M3 11V9a3 3 0 0 1 3-3h15M7 22l-4-4 4-4m14-1v2a3 3 0 0 1-3 3H3"/></svg>',share:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m22 2-7 20-4-9-9-4Z"/><path d="M22 2 11 13"/></svg>'}[name]||'');
   const toast = msg => { const n=$("#toast"); if(n){n.textContent=msg;n.classList.add("show");setTimeout(()=>n.classList.remove("show"),2600);} };
   const style = document.createElement("style");
   style.textContent = `
@@ -115,7 +116,7 @@
         if(reel.liked)like.classList.add("liked");
         like.addEventListener("click",async()=>{
           if(!signedIn){toast("برای پسندیدن وارد حساب شو.");return;}
-          try{const d=await json("/api/reels/"+reel.id+"/likes",{method:reel.liked?"DELETE":"POST"});reel.liked=d.liked;reel.likes_count=d.likes;likeIcon.textContent=reel.liked?"♥":"♡";likeCount.textContent=String(d.likes);like.classList.toggle("liked",reel.liked);}catch(e){toast(e.message);}
+          try{const d=await json("/api/reels/"+reel.id+"/likes",{method:reel.liked?"DELETE":"POST"});reel.liked=d.liked;reel.likes_count=d.likes;likeIcon.innerHTML=iconSvg("heart");likeCount.textContent=String(d.likes);like.classList.toggle("liked",reel.liked);}catch(e){toast(e.message);}
         });
         const comment=el("button","reel-action-button",""),commentIcon=el("span","reel-action-icon","○"),commentCount=el("small","reel-action-count",String(reel.comments_count||0));comment.append(commentIcon,commentCount);comment.addEventListener("click",()=>showComments(card,reel));
         
@@ -125,7 +126,7 @@
         if(reel.source_reel_id){const source=el("small","reel-repost-attribution","ریمیکس از @"+(reel.source_username||"کاربر"));info.append(source);}
         if(reel.reposted_by_username){const attribution=el("small","reel-repost-attribution","بازنشر توسط @"+reel.reposted_by_username);info.append(attribution);}
         
-        const remix=el("button","reel-action-button reel-repost-action",""),remixIcon=el("span","reel-action-icon",reel.reposted?"↶":"⟳"),remixLabel=el("small","reel-action-count",String(reel.reposts_count||0));remix.append(remixIcon,remixLabel);remix.classList.toggle("reposted",!!reel.reposted);remix.addEventListener("click",async()=>{if(!signedIn){toast("برای بازنشر وارد حساب شو.");return;}try{const d=await json("/api/reels/"+encodeURIComponent(reel.id)+"/reposts",{method:reel.reposted?"DELETE":"POST"});reel.reposted=d.reposted;reel.reposts_count=d.reposts;remixIcon.textContent=reel.reposted?"↶":"⟳";remixLabel.textContent=String(d.reposts)+" بازنشر";remix.classList.toggle("reposted",reel.reposted);toast(reel.reposted?"ریلز بازنشر شد.":"بازنشر ریلز برداشته شد.");}catch(e){toast(e.message);}});actions.append(like,comment,remix,share);overlay.append(info,actions);card.append(video,overlay);root.append(card);
+        const remix=el("button","reel-action-button reel-repost-action",""),remixIcon=el("span","reel-action-icon",reel.reposted?"↶":"⟳"),remixLabel=el("small","reel-action-count",String(reel.reposts_count||0));remix.append(remixIcon,remixLabel);remix.classList.toggle("reposted",!!reel.reposted);remix.addEventListener("click",async()=>{if(!signedIn){toast("برای بازنشر وارد حساب شو.");return;}try{const d=await json("/api/reels/"+encodeURIComponent(reel.id)+"/reposts",{method:reel.reposted?"DELETE":"POST"});reel.reposted=d.reposted;reel.reposts_count=d.reposts;remixIcon.innerHTML=iconSvg("repost");remixLabel.textContent=String(d.reposts)+" بازنشر";remix.classList.toggle("reposted",reel.reposted);toast(reel.reposted?"ریلز بازنشر شد.":"بازنشر ریلز برداشته شد.");}catch(e){toast(e.message);}});actions.append(like,comment,remix,share);overlay.append(info,actions);card.append(video,overlay);root.append(card);
       });
       const observer=new IntersectionObserver(entries=>entries.forEach(entry=>{
         const v=$("video",entry.target);
