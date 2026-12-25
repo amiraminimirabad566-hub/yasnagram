@@ -127,7 +127,9 @@ async function canViewPost(postId, viewerId = null) {
 }
 async function initDb(){
  await pool.query(`
- CREATE TABLE IF NOT EXISTS users(id TEXT PRIMARY KEY,username VARCHAR(24) UNIQUE NOT NULL,email VARCHAR(254) UNIQUE,password_hash TEXT,is_admin BOOLEAN NOT NULL DEFAULT false,is_active BOOLEAN NOT NULL DEFAULT true,created_at TIMESTAMPTZ NOT NULL DEFAULT now());
+ CREATE TABLE IF NOT EXISTS users(id TEXT PRIMARY KEY,username VARCHAR(24) UNIQUE NOT NULL,email VARCHAR(254) UNIQUE,phone VARCHAR(16) UNIQUE,password_hash TEXT,is_admin BOOLEAN NOT NULL DEFAULT false,is_active BOOLEAN NOT NULL DEFAULT true,created_at TIMESTAMPTZ NOT NULL DEFAULT now());
+  ALTER TABLE users ADD COLUMN IF NOT EXISTS phone VARCHAR(16);
+  CREATE UNIQUE INDEX IF NOT EXISTS users_phone_unique ON users(phone) WHERE phone IS NOT NULL;
   ALTER TABLE users ALTER COLUMN password_hash DROP NOT NULL;
   ALTER TABLE users ADD COLUMN IF NOT EXISTS google_sub TEXT;
   CREATE UNIQUE INDEX IF NOT EXISTS users_google_sub_unique ON users(google_sub) WHERE google_sub IS NOT NULL;
@@ -184,21 +186,23 @@ app.get("/api/health",async(req,res)=>{try{await pool.query("SELECT 1");res.json
 app.get("/api/auth/config",(_req,res)=>res.json({googleClientId:process.env.GOOGLE_CLIENT_ID||null}));
 app.post("/api/auth/register",async(req,res,next)=>{try{
  if(!originOk(req))return jsonError(res,403,"درخواست نامعتبر است.");
- const username=String(req.body.username||"").trim().toLowerCase(),email=String(req.body.email||"").trim().toLowerCase(),password=String(req.body.password||"");
+ const username=String(req.body.username||"").trim().toLowerCase(),email=String(req.body.email||"").trim().toLowerCase(),phone=String(req.body.phone||"").trim().replace(/[\s()-]/g,""),password=String(req.body.password||"");
  if(!/^[a-z0-9_]{3,24}$/.test(username))return jsonError(res,400,"نام کاربری باید ۳ تا ۲۴ نویسه انگلیسی، عدد یا _ باشد.");
  if(email && (email.length>254||!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)))return jsonError(res,400,"ایمیل معتبر نیست.");
+ if(!email)return jsonError(res,400,"ایمیل را وارد کن.");
+ if(!/^\+[1-9]\d{7,14}$/.test(phone))return jsonError(res,400,"شماره موبایل را با کد کشور وارد کن؛ مثل +989121234567.");
  if(password.length<10||password.length>128)return jsonError(res,400,"رمز عبور باید حداقل ۱۰ نویسه باشد.");
  if(await findAccountSlot(req,null)===null)return jsonError(res,409,"حداکثر ۵ حساب می‌توانی هم‌زمان وارد نگه داری.");
  const id=crypto.randomUUID(),salt=crypto.randomBytes(16),derived=crypto.pbkdf2Sync(password,salt,310000,32,"sha256").toString("hex"),passwordHash=`pbkdf2-sha256$${salt.toString("hex")}$${derived}`;
- const client=await pool.connect();try{await client.query("BEGIN");await client.query("INSERT INTO users(id,username,email,password_hash) VALUES($1,$2,$3,$4)",[id,username,email||null,passwordHash]);await client.query("INSERT INTO profiles(user_id,display_name) VALUES($1,$2)",[id,username]);await client.query("COMMIT")}catch(e){await client.query("ROLLBACK");if(e.code==="23505")return jsonError(res,409,"این نام کاربری یا ایمیل قبلاً ثبت شده است.");throw e}finally{client.release()}
+ const client=await pool.connect();try{await client.query("BEGIN");await client.query("INSERT INTO users(id,username,email,phone,password_hash) VALUES($1,$2,$3,$4,$5)",[id,username,email,phone,passwordHash]);await client.query("INSERT INTO profiles(user_id,display_name) VALUES($1,$2)",[id,username]);await client.query("COMMIT")}catch(e){await client.query("ROLLBACK");if(e.code==="23505")return jsonError(res,409,"نام کاربری، ایمیل یا شماره موبایل قبلاً ثبت شده است.");throw e}finally{client.release()}
  const token=random();await pool.query("INSERT INTO sessions(id,user_id,token_hash,expires_at) VALUES($1,$2,$3,now()+interval '7 days')",[crypto.randomUUID(),id,hash(token)]);await saveAccountSession(req,res,id,token);const {rows}=await pool.query("SELECT u.*,p.display_name,p.bio,p.avatar_url,p.website FROM users u JOIN profiles p ON p.user_id=u.id WHERE u.id=$1",[id]);res.status(201).json({ok:true,user:publicUser(rows[0])});
  }catch(e){next(e)}});
 app.post("/api/auth/login",async(req,res,next)=>{try{
  if(!originOk(req))return jsonError(res,403,"درخواست نامعتبر است.");
- const login=String(req.body.login||"").trim().toLowerCase(),password=String(req.body.password||"");if(!login||!password||login.length>254||password.length>128)return jsonError(res,400,"نام کاربری و رمز عبور را بررسی کن.");
+ const login=String(req.body.login||"").trim().toLowerCase().replace(/[\s()-]/g,""),password=String(req.body.password||"");if(!login||!password||login.length>254||password.length>128)return jsonError(res,400,"نام کاربری و رمز عبور را بررسی کن.");
  const ipHash=hash(req.ip||"unknown"),loginHash=hash(login);const {rows:attempts}=await pool.query("SELECT count(*)::int AS total FROM auth_attempts WHERE (ip_hash=$1 OR login_hash=$2) AND created_at>now()-interval '15 minutes'",[ipHash,loginHash]);if(attempts[0].total>=12)return jsonError(res,429,"تلاش‌های ورود بیش از حد مجاز است. بعداً دوباره تلاش کن.");
  await pool.query("INSERT INTO auth_attempts(id,ip_hash,login_hash) VALUES($1,$2,$3)",[crypto.randomUUID(),ipHash,loginHash]);
- const {rows}=await pool.query("SELECT u.*,p.display_name,p.bio,p.avatar_url,p.website FROM users u LEFT JOIN profiles p ON p.user_id=u.id WHERE (lower(u.username)= $1 OR lower(coalesce(u.email,''))=$1) AND u.is_active=true LIMIT 1",[login]);const u=rows[0];let ok=false;
+ const {rows}=await pool.query("SELECT u.*,p.display_name,p.bio,p.avatar_url,p.website FROM users u LEFT JOIN profiles p ON p.user_id=u.id WHERE (lower(u.username)= $1 OR lower(coalesce(u.email,''))=$1 OR u.phone=$1) AND u.is_active=true LIMIT 1",[login]);const u=rows[0];let ok=false;
  if(u&&u.password_hash){const parts=u.password_hash.split("$");if(parts.length===3&&parts[0]==="pbkdf2-sha256"){const actual=crypto.pbkdf2Sync(password,Buffer.from(parts[1],"hex"),310000,32,"sha256").toString("hex");ok=crypto.timingSafeEqual(Buffer.from(actual,"hex"),Buffer.from(parts[2],"hex"))}}
  if(!ok)return jsonError(res,401,"نام کاربری یا رمز عبور اشتباه است.");
  await pool.query("DELETE FROM auth_attempts WHERE login_hash=$1",[loginHash]);if(await findAccountSlot(req,u.id)===null)return jsonError(res,409,"حداکثر ۵ حساب می‌توانی هم‌زمان وارد نگه داری.");const token=random();await pool.query("INSERT INTO sessions(id,user_id,token_hash,expires_at) VALUES($1,$2,$3,now()+interval '7 days')",[crypto.randomUUID(),u.id,hash(token)]);await saveAccountSession(req,res,u.id,token);res.json({ok:true,user:publicUser(u)});
