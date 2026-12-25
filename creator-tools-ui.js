@@ -143,7 +143,12 @@ async function leaveLiveRoom(){
   current.peers.forEach(peer=>peer.pc.close());current.peer?.pc.close();current.stream?.getTracks().forEach(track=>track.stop());
   $("#creatorLiveLocal").srcObject=null;$("#creatorLiveRemote").replaceChildren();$("#creatorLiveStage").hidden=true;$("#creatorLiveRooms").hidden=false;await loadLiveRooms();
 }
-async function loadAnalytics(){
+async function loadStories(){
+  const data=await api("/api/creator/stories"),host=$("#creatorStoriesList");host.replaceChildren();
+  (data.stories||[]).forEach(story=>item(host,story.text||"استوری بدون متن","شناسه: "+story.id,()=>{$("#creatorPollStoryId").value=story.id;notify("شناسه استوری انتخاب شد.")},"انتخاب"));
+  if(!host.children.length)host.textContent="استوری فعال خودت را ابتدا منتشر کن.";
+}
+
   const data=await api("/api/creator/analytics"),s=data.summary||{},host=$("#creatorAnalytics");
   host.replaceChildren();
   [["بازدیدها",s.views_count],["پسندها",s.likes_count],["دیدگاه‌ها",s.comments_count],["دنبال‌کنندگان",s.followers_count],["ریلز",s.reels_count]].forEach(([name,value])=>{
@@ -152,7 +157,7 @@ async function loadAnalytics(){
 }
 async function loadCreatorTools(){
   status("در حال دریافت اطلاعات...");
-  try{await Promise.all([loadPreferences(),loadTwoFactor(),loadMap(),loadScheduled(),loadChannels(),loadMusic(),loadSponsorship(),loadAnalytics(),loadLiveRooms()]);status("اطلاعات مرکز حرفه‌ای به‌روز شد.");}
+  try{await Promise.all([loadPreferences(),loadTwoFactor(),loadMap(),loadScheduled(),loadChannels(),loadMusic(),loadSponsorship(),loadAnalytics(),loadLiveRooms(),loadStories()]);status("اطلاعات مرکز حرفه‌ای به‌روز شد.");}
   catch(e){status(e.message,true)}
 }
 $("#creatorToolsOpen")?.addEventListener("click",()=>{$("#profileDialog")?.close();$("#creatorToolsDialog").showModal();loadCreatorTools()});
