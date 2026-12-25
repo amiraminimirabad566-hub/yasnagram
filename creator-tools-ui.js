@@ -36,8 +36,11 @@ async function loadScheduled(){
 }
 async function loadChannels(){
   const data=await api("/api/channels"),host=$("#creatorChannelsList");host.replaceChildren();
-  (data.channels||[]).forEach(c=>item(host,c.title,c.description+" · "+c.members_count+" عضو · شناسه: "+c.id,async()=>{const body=prompt("پیام جدید کانال را بنویس:");if(!body)return;await api("/api/channels/"+encodeURIComponent(c.id)+"/messages",{method:"POST",body:JSON.stringify({body})});notify("پیام کانال منتشر شد.")},"ارسال پیام"));
+  (data.channels||[]).forEach(channel=>item(host,channel.title,channel.description+" · "+channel.members_count+" عضو · شناسه: "+channel.id,async()=>{const body=prompt("پیام جدید کانال را بنویس:");if(!body)return;await api("/api/channels/"+encodeURIComponent(channel.id)+"/messages",{method:"POST",body:JSON.stringify({body})});notify("پیام کانال منتشر شد.")},"ارسال پیام"));
   if(!host.children.length)host.textContent="هنوز کانالی نساخته‌ای یا عضو کانالی نیستی.";
+  const discover=await api("/api/channels/discover"),discoverHost=$("#creatorChannelDiscoverList");discoverHost.replaceChildren();
+  (discover.channels||[]).forEach(channel=>item(discoverHost,channel.title,"@"+channel.username+" · "+channel.members_count+" عضو · "+channel.description,async()=>{await api("/api/channels/"+encodeURIComponent(channel.id)+"/join",{method:"POST",body:"{}"});await loadChannels();notify("عضویت در کانال انجام شد.")},"عضویت"));
+  if(!discoverHost.children.length)discoverHost.textContent="کانال تازه‌ای برای عضویت وجود ندارد.";
 }
 async function loadMusic(){
   const data=await api("/api/creator/music"),host=$("#creatorMusicList");host.replaceChildren();
