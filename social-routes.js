@@ -382,6 +382,15 @@ export async function installSocialFeatures(app, pool, requireUser) {
     } catch(e) { next(e); }
   });
 
+  app.get("/api/conversations/:id/members", requireUser, async(req,res,next)=>{
+    try{
+      const mine=await pool.query("SELECT 1 FROM conversation_members WHERE conversation_id=$1 AND user_id=$2",[req.params.id,req.user.id]);
+      if(!mine.rowCount)return fail(res,404,"گفت‌وگو پیدا نشد.");
+      const {rows}=await pool.query("SELECT u.id,u.username,p.display_name FROM conversation_members cm JOIN users u ON u.id=cm.user_id JOIN profiles p ON p.user_id=u.id WHERE cm.conversation_id=$1 AND u.is_active=true ORDER BY cm.user_id",[req.params.id]);
+      res.json({members:rows});
+    }catch(e){next(e)}
+  });
+
   app.get("/api/conversations/:id/messages", requireUser, async (req,res,next) => {
     try {
       const member = await pool.query("SELECT 1 FROM conversation_members WHERE conversation_id=$1 AND user_id=$2", [req.params.id,req.user.id]);
