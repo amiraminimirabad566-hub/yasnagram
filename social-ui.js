@@ -61,13 +61,14 @@
   ["😊","❤️","😂","👍","🎉","🙏"].forEach(emoji=>{const b=el("button","message-tool message-emoji",emoji);b.type="button";b.setAttribute("aria-label","افزودن "+emoji);b.onclick=()=>{messageInput.value+=emoji;messageInput.focus();};emojiTools.append(b);});
   const messageFile=el("input","message-image-input");messageFile.type="file";messageFile.accept="image/jpeg,image/png,image/webp";messageFile.setAttribute("aria-label","افزودن تصویر به پیام");
   const attach=el("label","message-attach","▧");attach.title="افزودن عکس";attach.setAttribute("aria-label","افزودن عکس");attach.append(messageFile);
-  const galleryButton=el("button","message-composer-icon","▣"),stickerButton=el("button","message-composer-icon","☺"),micButton=el("button","message-composer-icon","♩");galleryButton.type=stickerButton.type=micButton.type="button";galleryButton.title="گالری";stickerButton.title="استیکر و ایموجی";micButton.title="پیام صوتی";galleryButton.onclick=()=>messageFile.click();micButton.onclick=()=>toast("ضبط و ارسال پیام صوتی در مرحلهٔ بعد به پیام‌رسان اضافه می‌شود.");stickerButton.onclick=()=>{let panel=sendForm.querySelector(".message-sticker-panel");if(panel){panel.remove();return;}panel=el("div","message-sticker-panel");["😀","🥰","😂","✨","❤️","🔥","👏","🎉","👍","🙏","🌹","💙"].forEach(value=>{const b=el("button","message-sticker",value);b.type="button";b.onclick=()=>{messageInput.value+=value;messageInput.focus();panel.remove();};panel.append(b);});sendForm.insertBefore(panel,composerTools);};composerQuickTools.append(micButton,galleryButton,stickerButton);
+  const galleryButton=el("button","message-composer-icon","▣"),stickerButton=el("button","message-composer-icon","☺"),micButton=el("button","message-composer-icon","♩");galleryButton.type=stickerButton.type=micButton.type="button";galleryButton.title="گالری";stickerButton.title="استیکر و ایموجی";micButton.title="ضبط پیام صوتی";micButton.setAttribute("aria-label","شروع یا توقف ضبط پیام صوتی");galleryButton.onclick=()=>messageFile.click();stickerButton.onclick=()=>{let panel=sendForm.querySelector(".message-sticker-panel");if(panel){panel.remove();return;}panel=el("div","message-sticker-panel");["😀","🥰","😂","✨","❤️","🔥","👏","🎉","👍","🙏","🌹","💙"].forEach(value=>{const b=el("button","message-sticker",value);b.type="button";b.onclick=()=>{messageInput.value+=value;messageInput.focus();panel.remove();};panel.append(b);});sendForm.insertBefore(panel,composerTools);};composerQuickTools.append(micButton,galleryButton,stickerButton);
   const send=el("button","primary-button message-send-button","ارسال");send.type="submit";composerTools.append(emojiTools,composerQuickTools,send);
   const replyBanner=el("div","message-reply-banner");replyBanner.hidden=true;
   const cancelReply=el("button","message-tool","لغو");cancelReply.type="button";cancelReply.onclick=()=>{delete messageInput.dataset.replyTo;replyBanner.hidden=true;messageInput.placeholder="پیامت را بنویس...";};
   const replyLabel=el("span","","در حال پاسخ به پیام");replyBanner.append(replyLabel,cancelReply);
   const imagePreview=el("div","message-image-preview");imagePreview.hidden=true;
-  sendForm.append(replyBanner,messageInput,imagePreview,composerTools);
+  const voicePreview=el("div","message-voice-preview");voicePreview.hidden=true;
+  sendForm.append(replyBanner,messageInput,imagePreview,voicePreview,composerTools);
   thread.append(threadHeading,messageList,sendForm);threads.prepend(inboxHeader);messageLayout.append(messageRail,threads,thread);messages.append(messageLayout);
   const notifications=modal("notificationsDialog","اعلان‌ها","فعالیت‌های جدید حساب تو.");
   const notificationList=el("div","social-results");notifications.append(notificationList);
@@ -182,7 +183,11 @@
         if(!mine)bubble.append(el("small","message-sender-name",m.display_name||m.username||"عضو گفت‌وگو"));
         if(m.reply_to_id)bubble.append(el("small","message-reply-preview","پاسخ به: "+(m.reply_body||"پیام حذف‌شده")));
         if(m.deleted_at)bubble.append(el("p","message-deleted","این پیام حذف شده است."));else if(m.body)bubble.append(el("p","message-body",m.body));
-        if(m.media_type&&!m.deleted_at){const image=el("img","message-media");image.src="/api/conversations/"+encodeURIComponent(id)+"/messages/"+encodeURIComponent(m.id)+"/media";image.alt="تصویر پیام";image.loading="lazy";bubble.append(image);}
+        if(m.media_type&&!m.deleted_at){
+          const mediaUrl="/api/conversations/"+encodeURIComponent(id)+"/messages/"+encodeURIComponent(m.id)+"/media";
+          if(String(m.media_type).startsWith("audio/")){const audio=el("audio","message-audio");audio.controls=true;audio.preload="metadata";audio.src=mediaUrl;audio.setAttribute("aria-label","پیام صوتی");bubble.append(audio);}
+          else{const image=el("img","message-media");image.src=mediaUrl;image.alt="تصویر پیام";image.loading="lazy";bubble.append(image);}
+        }
         const footer=el("div","message-footer");footer.append(el("small","message-time",new Date(m.created_at).toLocaleTimeString("fa-IR",{hour:"2-digit",minute:"2-digit"})+(m.edited_at?" · ویرایش‌شده":"")));if(mine&&!m.deleted_at)footer.append(el("small","message-read-state",m.read_by_other?"✓✓ خوانده‌شده":"✓ ارسال‌شده"));bubble.append(footer);
         if(!m.deleted_at){
           const actions=el("div","message-actions"),reply=el("button","message-tool","پاسخ"),react=el("button","message-tool","واکنش"),copy=el("button","message-tool","کپی");reply.type=react.type=copy.type="button";
@@ -198,6 +203,44 @@
       });messageList.scrollTop=messageList.scrollHeight;
     }catch(e){toast(e.message);}
   }
+  let voiceRecorder=null,voiceStream=null,voiceChunks=[],voiceBlob=null,voiceTimer=null,voicePreviewUrl=null;
+  function clearVoicePreview(){if(voicePreviewUrl)URL.revokeObjectURL(voicePreviewUrl);voicePreviewUrl=null;voiceBlob=null;voicePreview.replaceChildren();voicePreview.hidden=true;micButton.textContent="♩";micButton.classList.remove("recording");micButton.disabled=false;}
+  async function sendVoiceMessage(){
+    if(!voiceBlob||!activeConversation)return;
+    const blob=voiceBlob,mimeType=String(blob.type||"audio/webm").split(";")[0].toLowerCase();
+    if(blob.size>5*1024*1024||!["audio/webm","audio/ogg","audio/mp4","audio/mpeg","audio/wav"].includes(mimeType)){toast("فرمت پیام صوتی معتبر نیست یا حجم آن بیش از ۵ مگابایت است.");return;}
+    const sendVoice=voicePreview.querySelector("[data-send-voice]");if(sendVoice)sendVoice.disabled=true;
+    try{
+      const encoded=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(String(reader.result).split(",")[1]||"");reader.onerror=reject;reader.readAsDataURL(blob);});
+      await request("/api/conversations/"+encodeURIComponent(activeConversation)+"/messages",{method:"POST",body:JSON.stringify({body:"",mediaType:mimeType,mediaBase64:encoded,replyToId:messageInput.dataset.replyTo||null})});
+      delete messageInput.dataset.replyTo;replyBanner.hidden=true;messageInput.placeholder="پیامت را بنویس...";clearVoicePreview();await loadMessages(activeConversation,threadTitle.textContent);await loadConversations();
+    }catch(err){toast(err.message);if(sendVoice)sendVoice.disabled=false;}
+  }
+  micButton.addEventListener("click",async()=>{
+    if(voiceRecorder?.state==="recording"){voiceRecorder.stop();return;}
+    if(voiceBlob){toast("ابتدا پیام صوتی آماده را ارسال یا لغو کن.");return;}
+    if(!activeConversation){toast("ابتدا یک گفت‌وگو انتخاب کن.");return;}
+    if(!navigator.mediaDevices?.getUserMedia||!window.MediaRecorder){toast("ضبط صدا در این مرورگر پشتیبانی نمی‌شود؛ از مرورگر به‌روز و اتصال امن استفاده کن.");return;}
+    micButton.disabled=true;
+    try{
+      voiceStream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true}});
+      const candidates=["audio/webm;codecs=opus","audio/ogg;codecs=opus","audio/mp4"],chosen=candidates.find(type=>MediaRecorder.isTypeSupported?.(type));
+      voiceRecorder=chosen?new MediaRecorder(voiceStream,{mimeType:chosen}):new MediaRecorder(voiceStream);voiceChunks=[];
+      voiceRecorder.ondataavailable=event=>{if(event.data?.size)voiceChunks.push(event.data);};
+      voiceRecorder.onerror=()=>{clearTimeout(voiceTimer);voiceStream?.getTracks().forEach(t=>t.stop());voiceStream=null;voiceRecorder=null;micButton.disabled=false;micButton.textContent="♩";micButton.classList.remove("recording");toast("ضبط پیام صوتی با خطا روبه‌رو شد.");};
+      voiceRecorder.onstop=()=>{
+        clearTimeout(voiceTimer);voiceStream?.getTracks().forEach(t=>t.stop());voiceStream=null;
+        const type=voiceRecorder?.mimeType||voiceChunks[0]?.type||"audio/webm";voiceBlob=new Blob(voiceChunks,{type});voiceRecorder=null;micButton.disabled=false;micButton.textContent="♩";micButton.classList.remove("recording");
+        if(!voiceBlob.size||voiceBlob.size>5*1024*1024){clearVoicePreview();toast("ضبط خالی بود یا حجم آن از ۵ مگابایت بیشتر شد.");return;}
+        voicePreview.replaceChildren();voicePreviewUrl=URL.createObjectURL(voiceBlob);
+        const player=el("audio","message-voice-player");player.controls=true;player.src=voicePreviewUrl;
+        const actions=el("div","message-voice-actions"),sendVoice=el("button","primary-button","ارسال پیام صوتی"),cancelVoice=el("button","message-tool","لغو");
+        sendVoice.type=cancelVoice.type="button";sendVoice.dataset.sendVoice="true";sendVoice.onclick=sendVoiceMessage;cancelVoice.onclick=clearVoicePreview;actions.append(sendVoice,cancelVoice);voicePreview.append(player,actions);voicePreview.hidden=false;
+      };
+      voiceRecorder.start(250);micButton.disabled=false;micButton.textContent="■";micButton.classList.add("recording");toast("ضبط شروع شد؛ برای پایان دوباره روی میکروفون بزن.");
+      voiceTimer=setTimeout(()=>{if(voiceRecorder?.state==="recording"){voiceRecorder.stop();toast("ضبط پس از ۶۰ ثانیه متوقف شد.");}},60000);
+    }catch(err){voiceStream?.getTracks().forEach(t=>t.stop());voiceStream=null;voiceRecorder=null;micButton.disabled=false;micButton.textContent="♩";toast(err.name==="NotAllowedError"?"اجازه استفاده از میکروفون داده نشد.":"دسترسی به میکروفون ممکن نیست.");}
+  });
   messageFile.addEventListener("change",()=>{
     if(imagePreviewUrl)URL.revokeObjectURL(imagePreviewUrl);imagePreviewUrl=null;imagePreview.replaceChildren();const file=messageFile.files?.[0];if(!file){imagePreview.hidden=true;return;}
     if(!["image/jpeg","image/png","image/webp"].includes(file.type)||file.size>5*1024*1024){messageFile.value="";imagePreview.hidden=true;toast("تصویر باید JPG، PNG یا WebP و حداکثر ۵ مگابایت باشد.");return;}
@@ -205,7 +248,7 @@
   });
   setInterval(()=>{if(messages.open&&signedIn()){loadConversations();if(activeConversation)loadMessages(activeConversation,threadTitle.textContent);}},10000);
   sendForm.addEventListener("submit",async e=>{
-    e.preventDefault();const body=messageInput.value.trim(),file=messageFile.files?.[0];if((!body&&!file)||!activeConversation)return;
+    e.preventDefault();const body=messageInput.value.trim(),file=messageFile.files?.[0];if((!body&&!file)||!activeConversation)return;if(voiceRecorder?.state==="recording"||voiceBlob){toast("ابتدا ضبط یا پیام صوتی آماده را تعیین تکلیف کن.");return;}
     if(file&&(!["image/jpeg","image/png","image/webp"].includes(file.type)||file.size>5*1024*1024)){toast("تصویر پیام باید JPG، PNG یا WebP و حداکثر ۵ مگابایت باشد.");return;}
     send.disabled=true;send.textContent="در حال ارسال...";
     try{let mediaBase64="";if(file)mediaBase64=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(String(reader.result).split(",")[1]||"");reader.onerror=reject;reader.readAsDataURL(file)});
