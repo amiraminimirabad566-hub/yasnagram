@@ -11,7 +11,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
   <link rel="icon" type="image/svg+xml" href="/assets/yasna-mark.svg">
   <link rel="stylesheet" href="/styles.css?v=desktop-icons-only-v2">
-  <link rel="stylesheet" href="/calls.css?v=webrtc-calls-v1">
+  <link rel="stylesheet" href="/calls.css?v=webrtc-calls-v2">
 </head>
 <body class="auth-pending">
   <div class="ig-layout" id="home">
@@ -171,6 +171,7 @@
         <form id="loginForm" class="modal-form">
           <label>ایمیل، شماره موبایل یا نام کاربری<input id="loginIdentity" autocomplete="username" maxlength="254" required></label>
           <label>رمز عبور<input id="loginPassword" type="password" autocomplete="current-password" minlength="10" maxlength="128" required></label>
+          <label>کد تأیید دومرحله‌ای (در صورت فعال‌بودن)<input id="loginOtp" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" placeholder="کد ۶ رقمی"></label>
           <button class="primary-button full" type="submit">ورود</button><button class="outline-button full" id="forgotPasswordButton" type="button">فراموشی رمز عبور</button>
         </form>
         <form id="registerForm" class="modal-form" hidden>
@@ -192,9 +193,10 @@
     <button type="button" class="mobile-tab" data-open-social="explore" aria-label="جست‌وجو و کاوش"><span><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M20.2 20.2 15.8 15.8M17 10.5a6.5 6.5 0 1 1-13 0 6.5 6.5 0 0 1 13 0Z"/></svg></span><small>کاوش</small></button>
     <button type="button" class="mobile-tab" id="mobileProfile" aria-label="پروفایل"><span><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M20 21a8 8 0 0 0-16 0M12 12a4.2 4.2 0 1 0 0-8.4 4.2 4.2 0 0 0 0 8.4Z"/></svg></span><small>پروفایل</small></button>
   </footer>
-  <script type="module" src="/app.js?v=minimal-auth-white-v1"></script>
+  <script type="module" src="/app.js?v=advanced-suite-v1"></script>
   <script type="module" src="/social-ui.js?v=voice-messages-v1"></script>
-  <script type="module" src="/calls-ui.js?v=webrtc-calls-v1"></script>
-  <script type="module" src="/reels-ui.js?v=minimal-auth-white-v1"></script>
+  <script type="module" src="/reels-ui.js?v=advanced-suite-v1"></script>
+  <script type="module" src="/advanced-ui.js?v=advanced-suite-v1"></script>
+  <script type="module" src="/calls-ui.js?v=webrtc-calls-v2"></script>
 </body>
 </html>
