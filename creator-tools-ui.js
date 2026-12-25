@@ -60,6 +60,89 @@ async function loadMap(){
   (data.friends||[]).forEach(friend=>item(host,friend.display_name||friend.username,friend.city));
   if(!host.children.length)host.textContent="هنوز دوستی شهرش را با تو به اشتراک نگذاشته است.";
 }
+let liveState=null,liveSignalTimer=null,liveMemberTimer=null,liveChatTimer=null;
+async function loadLiveRooms(){
+  const data=await api("/api/live"),host=$("#creatorLiveRooms");host.replaceChildren();
+  (data.rooms||[]).forEach(room=>item(host,room.title,"میزبان: @"+room.username+" · بیننده: "+room.viewers,()=>joinLiveRoom(room),"ورود به پخش"));
+  if(!host.children.length)host.textContent="در حال حاضر پخش زنده‌ای وجود ندارد.";
+}
+async function liveSignal(roomId,recipientId,payload){
+  await api("/api/live/"+encodeURIComponent(roomId)+"/signals",{method:"POST",body:JSON.stringify({recipientId,payload})});
+}
+function makeLivePeer(roomId,targetId,hostMode){
+  const pc=new RTCPeerConnection({iceServers:[{urls:"stun:stun.l.google.com:19302"}]});
+  pc.onicecandidate=event=>{if(event.candidate)liveSignal(roomId,targetId,event.candidate.toJSON().then?{}:{type:"candidate",candidate:event.candidate.toJSON()}).catch(()=>{});};
+  pc.ontrack=event=>{
+    if(hostMode)return;
+    const host=$("#creatorLiveRemote");host.replaceChildren();
+    const video=document.createElement("video");video.autoplay=true;video.playsInline=true;video.controls=false;video.srcObject=event.streams[0];host.append(video);video.play().catch(()=>{});
+  };
+  return pc;
+}
+async function hostConnectViewer(member){
+  if(!liveState||!liveState.isHost||liveState.peers.has(member.id))return;
+  const pc=makeLivePeer(liveState.id,member.id,true);liveState.peers.set(member.id,{pc,pending:[]});
+  liveState.stream.getTracks().forEach(track=>pc.addTrack(track,liveState.stream));
+  const offer=await pc.createOffer();await pc.setLocalDescription(offer);await liveSignal(liveState.id,member.id,{type:"offer",sdp:pc.localDescription});
+}
+async function pollLiveSignals(){
+  if(!liveState)return;
+  try{
+    const data=await api("/api/live/"+encodeURIComponent(liveState.id)+"/signals?after="+liveState.after);
+    for(const signal of data.signals||[]){
+      liveState.after=Math.max(liveState.after,Number(signal.id)||0);
+      const payload=signal.payload||{};
+      if(liveState.isHost){
+        const peer=liveState.peers.get(signal.sender_id);if(!peer)continue;
+        if(payload.type==="answer"&&!peer.pc.remoteDescription){await peer.pc.setRemoteDescription(payload.sdp);for(const candidate of peer.pending.splice(0))await peer.pc.addIceCandidate(candidate).catch(()=>{});}
+        else if(payload.type==="candidate"&&payload.candidate){if(peer.pc.remoteDescription)await peer.pc.addIceCandidate(payload.candidate).catch(()=>{});else peer.pending.push(payload.candidate);}
+      }else{
+        if(payload.type==="offer"&&!liveState.peer){
+          const pc=makeLivePeer(liveState.id,liveState.hostId,false);liveState.peer={pc,pending:[]};
+          await pc.setRemoteDescription(payload.sdp);for(const candidate of liveState.peer.pending.splice(0))await pc.addIceCandidate(candidate).catch(()=>{});
+          const answer=await pc.createAnswer();await pc.setLocalDescription(answer);await liveSignal(liveState.id,liveState.hostId,{type:"answer",sdp:pc.localDescription});
+        }else if(payload.type==="candidate"&&payload.candidate){
+          if(liveState.peer?.pc.remoteDescription)await liveState.peer.pc.addIceCandidate(payload.candidate).catch(()=>{});else if(liveState.peer)liveState.peer.pending.push(payload.candidate);else liveState.earlyCandidates.push(payload.candidate);
+        }
+      }
+    }
+  }catch(error){/* polling retries */}
+}
+async function loadLiveChat(){
+  if(!liveState)return;
+  try{const data=await api("/api/live/"+encodeURIComponent(liveState.id)+"/chat"),host=$("#creatorLiveChat");host.replaceChildren();(data.messages||[]).forEach(m=>item(host,"@"+m.username,m.body));host.scrollTop=host.scrollHeight;}
+  catch(error){status(error.message,true)}
+}
+async function enterLiveRoom(room,isHost){
+  const stage=$("#creatorLiveStage");stage.hidden=false;$("#creatorLiveRooms").hidden=true;
+  const members=await api("/api/live/"+encodeURIComponent(room.id)+"/members");
+  let stream=null;
+  if(isHost){stream=await navigator.mediaDevices.getUserMedia({audio:true,video:true});$("#creatorLiveLocal").srcObject=stream;$("#creatorLiveLocal").hidden=false;}
+  else{$("#creatorLiveLocal").hidden=true;}
+  liveState={id:room.id,isHost,hostId:members.host_id,stream,peers:new Map(),peer:null,after:0,earlyCandidates:[]};
+  $("#creatorLiveStatus").textContent=isHost?"پخش زنده فعال است؛ در انتظار بیننده...":"وارد پخش شدی؛ در حال اتصال به میزبان...";
+  if(isHost){
+    for(const member of members.members||[])if(member.id!==window.__yasnaOwnId)await hostConnectViewer(member);
+    liveMemberTimer=setInterval(async()=>{if(!liveState?.isHost)return;try{const current=await api("/api/live/"+encodeURIComponent(liveState.id)+"/members");for(const member of current.members||[])if(member.id!==window.__yasnaOwnId)await hostConnectViewer(member);}catch{}},1800);
+  }
+  liveSignalTimer=setInterval(pollLiveSignals,800);liveChatTimer=setInterval(loadLiveChat,3000);await loadLiveChat();
+}
+async function startLiveRoom(event){
+  event.preventDefault();const button=event.submitter;button.disabled=true;
+  try{if(!navigator.mediaDevices?.getUserMedia||!window.RTCPeerConnection)throw new Error("پخش زنده در این مرورگر پشتیبانی نمی‌شود.");const data=await api("/api/live",{method:"POST",body:JSON.stringify({title:$("#creatorLiveTitle").value})});$("#creatorLiveTitle").value="";await enterLiveRoom({id:data.id},true);notify("پخش زنده شروع شد.");}
+  catch(error){status(error.message,true)}finally{button.disabled=false}
+}
+async function joinLiveRoom(room){
+  try{if(!navigator.mediaDevices?.getUserMedia||!window.RTCPeerConnection)throw new Error("تماشای زنده در این مرورگر پشتیبانی نمی‌شود.");await api("/api/live/"+encodeURIComponent(room.id)+"/join",{method:"POST",body:"{}"});await enterLiveRoom(room,false);}
+  catch(error){status(error.message,true)}
+}
+async function leaveLiveRoom(){
+  const current=liveState;if(!current)return;liveState=null;
+  [liveSignalTimer,liveMemberTimer,liveChatTimer].forEach(timer=>{if(timer)clearInterval(timer)});liveSignalTimer=liveMemberTimer=liveChatTimer=null;
+  try{await api("/api/live/"+encodeURIComponent(current.id)+"/leave",{method:"DELETE"})}catch{}
+  current.peers.forEach(peer=>peer.pc.close());current.peer?.pc.close();current.stream?.getTracks().forEach(track=>track.stop());
+  $("#creatorLiveLocal").srcObject=null;$("#creatorLiveRemote").replaceChildren();$("#creatorLiveStage").hidden=true;$("#creatorLiveRooms").hidden=false;await loadLiveRooms();
+}
 async function loadAnalytics(){
   const data=await api("/api/creator/analytics"),s=data.summary||{},host=$("#creatorAnalytics");
   host.replaceChildren();
@@ -69,12 +152,15 @@ async function loadAnalytics(){
 }
 async function loadCreatorTools(){
   status("در حال دریافت اطلاعات...");
-  try{await Promise.all([loadPreferences(),loadTwoFactor(),loadMap(),loadScheduled(),loadChannels(),loadMusic(),loadSponsorship(),loadAnalytics()]);status("اطلاعات مرکز حرفه‌ای به‌روز شد.");}
+  try{await Promise.all([loadPreferences(),loadTwoFactor(),loadMap(),loadScheduled(),loadChannels(),loadMusic(),loadSponsorship(),loadAnalytics(),loadLiveRooms()]);status("اطلاعات مرکز حرفه‌ای به‌روز شد.");}
   catch(e){status(e.message,true)}
 }
 $("#creatorToolsOpen")?.addEventListener("click",()=>{$("#profileDialog")?.close();$("#creatorToolsDialog").showModal();loadCreatorTools()});
 $("#creatorToolsRefresh")?.addEventListener("click",loadCreatorTools);
 
+$("#creatorLiveForm")?.addEventListener("submit",startLiveRoom);
+$("#creatorLiveLeave")?.addEventListener("click",leaveLiveRoom);
+$("#creatorLiveChatForm")?.addEventListener("submit",async e=>{e.preventDefault();if(!liveState)return;try{await api("/api/live/"+encodeURIComponent(liveState.id)+"/chat",{method:"POST",body:JSON.stringify({body:$("#creatorLiveChatInput").value})});$("#creatorLiveChatInput").value="";await loadLiveChat();}catch(error){status(error.message,true)}});
 $("#creatorTwoFactorSetup")?.addEventListener("click",async()=>{
   try{const data=await api("/api/security/2fa/setup",{method:"POST",body:"{}"});$("#creatorTwoFactorSecret").textContent=data.secret;$("#creatorTwoFactorPending").hidden=false;$("#creatorTwoFactorCode").focus();}
   catch(err){status(err.message,true)}
