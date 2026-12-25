@@ -19,6 +19,11 @@ function isSameOrigin(req) {
 }
 
 async function askClaude({ system, messages, maxTokens = 800 }) {
+  if (process.env.ANTHROPIC_MINORS_SAFEGUARDS_READY !== "true") {
+    const error = new Error("فعال‌سازی Claude تا تکمیل بررسی سنی، پالایش محتوا، پایش و الزامات حریم خصوصی کاربران کم‌سن غیرفعال است.");
+    error.status = 503;
+    throw error;
+  }
   const apiKey = process.env.ANTHROPIC_API_KEY;
   if (!apiKey) {
     const error = new Error("اتصال Claude هنوز کامل نشده است؛ کلید API باید در تنظیمات امن سرور ثبت شود.");
@@ -76,6 +81,10 @@ const BASE_SYSTEM = [
 ].join(" ");
 
 export async function installAiFeatures(app, pool, requireUser) {
+  app.get("/api/ai/status", requireUser, (req, res) => {
+    res.json({ enabled: process.env.ANTHROPIC_MINORS_SAFEGUARDS_READY === "true" && !!process.env.ANTHROPIC_API_KEY });
+  });
+
   app.post("/api/ai/assist", requireUser, async (req, res) => {
     try {
       if (!isSameOrigin(req)) return res.status(403).json({ error: "درخواست نامعتبر است." });
