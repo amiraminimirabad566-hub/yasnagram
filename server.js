@@ -217,6 +217,7 @@ app.post("/api/auth/login",async(req,res,next)=>{try{
  const {rows}=await pool.query("SELECT u.*,p.display_name,p.bio,p.avatar_url,p.website FROM users u LEFT JOIN profiles p ON p.user_id=u.id WHERE (lower(u.username)= $1 OR lower(coalesce(u.email,''))=$1 OR u.phone=$1) AND u.is_active=true LIMIT 1",[login]);const u=rows[0];let ok=false;
  if(u&&u.password_hash){const parts=u.password_hash.split("$");if(parts.length===3&&parts[0]==="pbkdf2-sha256"){const actual=crypto.pbkdf2Sync(password,Buffer.from(parts[1],"hex"),310000,32,"sha256").toString("hex");ok=crypto.timingSafeEqual(Buffer.from(actual,"hex"),Buffer.from(parts[2],"hex"))}}
  if(!ok)return jsonError(res,401,"نام کاربری یا رمز عبور اشتباه است.");
+ if(u.totp_enabled){const challengeToken=random();await pool.query("INSERT INTO auth_2fa_challenges(id,user_id,token_hash,expires_at) VALUES($1,$2,$3,now()+interval '5 minutes')",[crypto.randomUUID(),u.id,hash(challengeToken)]);return res.json({ok:true,twoFactorRequired:true,challengeToken});}
  await pool.query("DELETE FROM auth_attempts WHERE login_hash=$1",[loginHash]);if(await findAccountSlot(req,u.id)===null)return jsonError(res,409,"حداکثر ۵ حساب می‌توانی هم‌زمان وارد نگه داری.");const token=random();await pool.query("INSERT INTO sessions(id,user_id,token_hash,expires_at) VALUES($1,$2,$3,now()+interval '7 days')",[crypto.randomUUID(),u.id,hash(token)]);await saveAccountSession(req,res,u.id,token);res.json({ok:true,user:publicUser(u)});
  }catch(e){next(e)}});
 app.post("/api/auth/google",async(req,res,next)=>{try{
@@ -703,7 +704,7 @@ await initDb();
 const adminUsername=String(process.env.ADMIN_USERNAME||"").trim().toLowerCase();
 if(adminUsername){const promoted=await pool.query("UPDATE users SET is_admin=true WHERE lower(username)=$1 RETURNING username",[adminUsername]);console.log(promoted.rowCount?`Admin account enabled: ${adminUsername}`:`Admin account not found yet: ${adminUsername}`)}
 await installSocialFeatures(app, pool, requireUser);
- await installCreatorFeatures(app, pool, requireUser);
+ await installCreatorFeatures(app, pool, requireUser, {hash,random,saveAccountSession,publicUser,originOk,findAccountSlot});
 await installReelFeatures(app, pool, requireUser);
 app.get("*",(req,res)=>res.sendFile(path.join(ROOT,"dist","index.html")));
 app.use((err,req,res,next)=>{console.error("request_error",err?.message||"unknown");if(res.headersSent)return next(err);res.status(500).json({error:"خطای داخلی سرور رخ داد. کمی بعد دوباره تلاش کن."})});
