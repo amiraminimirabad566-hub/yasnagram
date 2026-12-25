@@ -191,6 +191,7 @@ async function setupGoogleSignIn(){
 }
 function setUser(user){
   state.user=user||null;
+  window.yasnaCurrentUser=state.user;
   document.body.classList.toggle("auth-ready",!!user);
   document.body.classList.toggle("auth-gate",!user);
   document.body.classList.remove("auth-pending");
@@ -421,6 +422,8 @@ $("#storyForm")?.addEventListener("submit",async e=>{
   const combinedText=[caption,overlayText&&!file?overlayText:""].filter(Boolean).join(" · ").slice(0,160);
   const response=await fetch("/api/stories",{method:"POST",credentials:"same-origin",headers:{"content-type":"application/json"},body:JSON.stringify({text:combinedText,mediaType,mediaBase64,audience,musicType:music?.type||"",musicBase64})});
   const data=await response.json();if(!response.ok)throw new Error(data.error||"انتشار استوری انجام نشد.");
+  const pollQuestion=$("#storyPollQuestion")?.value.trim()||"",pollOptions=[$("#storyPollOption1")?.value.trim(),$("#storyPollOption2")?.value.trim(),$("#storyPollOption3")?.value.trim(),$("#storyPollOption4")?.value.trim()].filter(Boolean);
+  if(data.story?.id&&pollQuestion&&pollOptions.length>=2){try{const pollResponse=await fetch("/api/stories/"+encodeURIComponent(data.story.id)+"/poll",{method:"POST",credentials:"same-origin",headers:{"content-type":"application/json"},body:JSON.stringify({question:pollQuestion,options:pollOptions})});const pollData=await pollResponse.json();if(!pollResponse.ok)throw new Error(pollData.error||"نظرسنجی ذخیره نشد.");}catch(pollError){toast("استوری منتشر شد، اما نظرسنجی ذخیره نشد: "+pollError.message);}}
   $("#storyDialog").close();resetStoryEditor();
   if(data.status==="pending")toast(data.message||"استوری برای بررسی نگه داشته شد.");else{await refreshServerStories();toast(audience==="close_friends"?"استوری برای دوستان نزدیک منتشر شد.":"استوری برای ۲۴ ساعت منتشر شد.");}
  }catch(err){toast(err.message||"انتشار استوری انجام نشد.");}
