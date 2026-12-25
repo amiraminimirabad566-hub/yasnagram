@@ -5,8 +5,13 @@ const fail=(res,status,error)=>res.status(status).json({error});
 const clean=(value,max=1200)=>typeof value==="string"?value.trim().slice(0,max):"";
 const validOrigin=req=>!!req.get("origin")&&req.get("origin")===`${req.protocol}://${req.get("host")}`;
 
-export async function installCreatorFeatures(app,pool,requireUser){
+export async function installCreatorFeatures(app,pool,requireUser,auth={}){
+ const {hash,random,saveAccountSession,publicUser,originOk,findAccountSlot}=auth;
  await pool.query(`
+  ALTER TABLE users ADD COLUMN IF NOT EXISTS totp_secret TEXT;
+  ALTER TABLE users ADD COLUMN IF NOT EXISTS totp_enabled BOOLEAN NOT NULL DEFAULT false;
+  CREATE TABLE IF NOT EXISTS auth_2fa_challenges(id TEXT PRIMARY KEY,user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,token_hash TEXT UNIQUE NOT NULL,expires_at TIMESTAMPTZ NOT NULL,attempts SMALLINT NOT NULL DEFAULT 0,created_at TIMESTAMPTZ NOT NULL DEFAULT now());
+  CREATE INDEX IF NOT EXISTS auth_2fa_challenges_expiry_idx ON auth_2fa_challenges(expires_at);
   CREATE TABLE IF NOT EXISTS creator_scheduled_posts(
    id TEXT PRIMARY KEY,user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
    body VARCHAR(1200) NOT NULL,publish_at TIMESTAMPTZ NOT NULL,
@@ -49,6 +54,30 @@ export async function installCreatorFeatures(app,pool,requireUser){
    created_at TIMESTAMPTZ NOT NULL DEFAULT now(),PRIMARY KEY(poll_id,user_id)
   );
  `);
+
+
+ const base32Encode=buffer=>{const alphabet="ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";let bits=0,value=0,out="";for(const byte of buffer){value=(value<<8)|byte;bits+=8;while(bits>=5){out+=alphabet[(value>>>(bits-5))&31];bits-=5;}}if(bits)out+=alphabet[(value<<(5-bits))&31];return out;};
+ const base32Decode=value=>{const alphabet="ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";let bits=0,buffer=0,out=[];for(const char of String(value).toUpperCase().replace(/=+$/,"")){const index=alphabet.indexOf(char);if(index<0)throw new Error("secret_invalid");buffer=(buffer<<5)|index;bits+=5;if(bits>=8){out.push((buffer>>>(bits-8))&255);bits-=8;}}return Buffer.from(out);};
+ const totpKey=()=>process.env.YASNAGRAM_TOTP_KEY?crypto.createHash("sha256").update(process.env.YASNAGRAM_TOTP_KEY).digest():null;
+ const encryptTotp=secret=>{const key=totpKey();if(!key)throw new Error("totp_key_missing");const iv=crypto.randomBytes(12),cipher=crypto.createCipheriv("aes-256-gcm",key,iv),data=Buffer.concat([cipher.update(secret,"utf8"),cipher.final()]);return [iv.toString("hex"),cipher.getAuthTag().toString("hex"),data.toString("hex")].join(".");};
+ const decryptTotp=value=>{const key=totpKey();if(!key)throw new Error("totp_key_missing");const [iv,tag,data]=String(value||"").split(".");const decipher=crypto.createDecipheriv("aes-256-gcm",key,Buffer.from(iv,"hex"));decipher.setAuthTag(Buffer.from(tag,"hex"));return Buffer.concat([decipher.update(Buffer.from(data,"hex")),decipher.final()]).toString("utf8");};
+ const verifyTotp=(secret,code)=>{if(!/^\d{6}$/.test(String(code||"")))return false;const key=base32Decode(secret),now=Math.floor(Date.now()/30000);for(let step=-1;step<=1;step++){const counter=Buffer.alloc(8);counter.writeBigUInt64BE(BigInt(now+step));const digest=crypto.createHmac("sha1",key).update(counter).digest(),offset=digest[digest.length-1]&15;const value=(digest.readUInt32BE(offset)&0x7fffffff)%1000000;if(String(value).padStart(6,"0")===String(code))return true;}return false;};
+ app.get("/api/auth/2fa/status",requireUser,async(req,res,next)=>{try{const {rows}=await pool.query("SELECT totp_enabled FROM users WHERE id=$1",[req.user.id]);res.json({enabled:!!rows[0]?.totp_enabled,configured:!!totpKey()});}catch(e){next(e)}});
+ app.post("/api/auth/2fa/setup",requireUser,async(req,res,next)=>{try{if(!originOk(req))return fail(res,403,"درخواست نامعتبر است.");if(!totpKey())return fail(res,503,"برای فعال‌سازی، مدیر باید کلید YASNAGRAM_TOTP_KEY را در تنظیمات سرور ثبت کند.");const secret=base32Encode(crypto.randomBytes(20));await pool.query("UPDATE users SET totp_secret=$1,totp_enabled=false WHERE id=$2",[encryptTotp(secret),req.user.id]);const label=encodeURIComponent("YasnaGram:"+req.user.username),issuer=encodeURIComponent("YasnaGram"),uri="otpauth://totp/"+label+"?secret="+secret+"&issuer="+issuer+"&algorithm=SHA1&digits=6&period=30";res.json({ok:true,secret,otpauthUri:uri});}catch(e){next(e)}});
+ app.post("/api/auth/2fa/enable",requireUser,async(req,res,next)=>{try{if(!originOk(req))return fail(res,403,"درخواست نامعتبر است.");const found=await pool.query("SELECT totp_secret FROM users WHERE id=$1",[req.user.id]);if(!found.rows[0]?.totp_secret)return fail(res,400,"ابتدا راه‌اندازی احراز هویت دومرحله‌ای را انجام بده.");if(!verifyTotp(decryptTotp(found.rows[0].totp_secret),req.body.code))return fail(res,400,"کد تأیید معتبر نیست.");await pool.query("UPDATE users SET totp_enabled=true WHERE id=$1",[req.user.id]);res.json({ok:true,enabled:true});}catch(e){next(e)}});
+ app.post("/api/auth/2fa/disable",requireUser,async(req,res,next)=>{try{if(!originOk(req))return fail(res,403,"درخواست نامعتبر است.");const found=await pool.query("SELECT password_hash,totp_secret,totp_enabled FROM users WHERE id=$1",[req.user.id]);const u=found.rows[0];if(!u?.totp_enabled)return res.json({ok:true,enabled:false});const password=String(req.body.password||""),parts=String(u.password_hash||"").split("$");if(parts.length!==3||parts[0]!=="pbkdf2-sha256")return fail(res,401,"تأیید رمز عبور ممکن نیست.");const actual=crypto.pbkdf2Sync(password,Buffer.from(parts[1],"hex"),310000,32,"sha256").toString("hex");if(!password||!crypto.timingSafeEqual(Buffer.from(actual,"hex"),Buffer.from(parts[2],"hex")))return fail(res,401,"رمز عبور درست نیست.");if(!verifyTotp(decryptTotp(u.totp_secret),req.body.code))return fail(res,401,"کد دومرحله‌ای درست نیست.");await pool.query("UPDATE users SET totp_enabled=false,totp_secret=NULL WHERE id=$1",[req.user.id]);res.json({ok:true,enabled:false});}catch(e){next(e)}});
+ app.post("/api/auth/login/2fa",async(req,res,next)=>{try{
+  if(!originOk(req))return fail(res,403,"درخواست نامعتبر است.");const token=String(req.body.challengeToken||""),code=String(req.body.code||"");if(token.length<30)return fail(res,400,"درخواست ورود منقضی شده است.");
+  const client=await pool.connect();try{await client.query("BEGIN");const challenge=await client.query("SELECT id,user_id,attempts FROM auth_2fa_challenges WHERE token_hash=$1 AND expires_at>now() FOR UPDATE",[hash(token)]);if(!challenge.rowCount){await client.query("ROLLBACK");return fail(res,401,"درخواست ورود منقضی شده است؛ دوباره وارد شو.");}
+   if(challenge.rows[0].attempts>=5){await client.query("DELETE FROM auth_2fa_challenges WHERE id=$1",[challenge.rows[0].id]);await client.query("COMMIT");return fail(res,429,"تعداد تلاش‌ها بیش از حد مجاز است.");}
+   const user=await client.query("SELECT u.*,p.display_name,p.bio,p.avatar_url,p.website FROM users u LEFT JOIN profiles p ON p.user_id=u.id WHERE u.id=$1 AND u.is_active=true",[challenge.rows[0].user_id]);
+   if(!user.rowCount||!user.rows[0].totp_enabled||!verifyTotp(decryptTotp(user.rows[0].totp_secret),code)){await client.query("UPDATE auth_2fa_challenges SET attempts=attempts+1 WHERE id=$1",[challenge.rows[0].id]);await client.query("COMMIT");return fail(res,401,"کد دومرحله‌ای درست نیست.");}
+   await client.query("DELETE FROM auth_2fa_challenges WHERE id=$1",[challenge.rows[0].id]);await client.query("COMMIT");
+   if(await findAccountSlot(req,user.rows[0].id)===null)return fail(res,409,"حداکثر ۵ حساب می‌توانی هم‌زمان وارد نگه داری.");
+   const sessionToken=random();await pool.query("INSERT INTO sessions(id,user_id,token_hash,expires_at) VALUES($1,$2,$3,now()+interval '7 days')",[crypto.randomUUID(),user.rows[0].id,hash(sessionToken)]);await saveAccountSession(req,res,user.rows[0].id,sessionToken);
+   res.json({ok:true,user:publicUser(user.rows[0])});
+  }catch(e){await client.query("ROLLBACK").catch(()=>{});throw e}finally{client.release()}
+ }catch(e){next(e)}});
 
  async function canViewStory(storyId,viewerId){
   const found=await pool.query("SELECT s.user_id,s.audience,p.is_private FROM stories s JOIN profiles p ON p.user_id=s.user_id WHERE s.id=$1 AND s.expires_at>now()",[storyId]);
