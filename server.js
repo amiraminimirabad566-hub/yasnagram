@@ -5,7 +5,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { installSocialFeatures } from "./social-routes.js";
 import { installReelFeatures } from "./reel-routes.js";
-import { installCreatorTools } from "./creator-tools.js";
+import { installCreatorTools, verifyTotp } from "./creator-tools.js";
 
 const { Pool } = pg;
 const app = express();
@@ -217,8 +217,25 @@ app.post("/api/auth/login",async(req,res,next)=>{try{
  const {rows}=await pool.query("SELECT u.*,p.display_name,p.bio,p.avatar_url,p.website FROM users u LEFT JOIN profiles p ON p.user_id=u.id WHERE (lower(u.username)= $1 OR lower(coalesce(u.email,''))=$1 OR u.phone=$1) AND u.is_active=true LIMIT 1",[login]);const u=rows[0];let ok=false;
  if(u&&u.password_hash){const parts=u.password_hash.split("$");if(parts.length===3&&parts[0]==="pbkdf2-sha256"){const actual=crypto.pbkdf2Sync(password,Buffer.from(parts[1],"hex"),310000,32,"sha256").toString("hex");ok=crypto.timingSafeEqual(Buffer.from(actual,"hex"),Buffer.from(parts[2],"hex"))}}
  if(!ok)return jsonError(res,401,"نام کاربری یا رمز عبور اشتباه است.");
+ const factor=await pool.query("SELECT secret FROM user_totp WHERE user_id=$1 AND enabled=true",[u.id]);
+ if(factor.rowCount){
+  const challenge=random();await pool.query("INSERT INTO auth_login_challenges(token_hash,user_id,expires_at) VALUES($1,$2,now()+interval '5 minutes')",[hash(challenge),u.id]);
+  return res.json({ok:true,twoFactorRequired:true,challengeToken:challenge});
+ }
  await pool.query("DELETE FROM auth_attempts WHERE login_hash=$1",[loginHash]);if(await findAccountSlot(req,u.id)===null)return jsonError(res,409,"حداکثر ۵ حساب می‌توانی هم‌زمان وارد نگه داری.");const token=random();await pool.query("INSERT INTO sessions(id,user_id,token_hash,expires_at) VALUES($1,$2,$3,now()+interval '7 days')",[crypto.randomUUID(),u.id,hash(token)]);await saveAccountSession(req,res,u.id,token);res.json({ok:true,user:publicUser(u)});
  }catch(e){next(e)}});
+app.post("/api/auth/verify-2fa",async(req,res,next)=>{try{
+ if(!originOk(req))return jsonError(res,403,"درخواست نامعتبر است.");
+ const token=String(req.body.challengeToken||""),code=String(req.body.code||"");
+ if(!token||token.length>200)return jsonError(res,400,"درخواست تأیید معتبر نیست.");
+ const challenge=await pool.query("SELECT c.user_id,t.secret FROM auth_login_challenges c JOIN user_totp t ON t.user_id=c.user_id AND t.enabled=true JOIN users u ON u.id=c.user_id AND u.is_active=true WHERE c.token_hash=$1 AND c.expires_at>now()",[hash(token)]);
+ if(!challenge.rowCount||!verifyTotp(challenge.rows[0].secret,code))return jsonError(res,401,"کد دومرحله‌ای اشتباه است یا مهلت آن تمام شده است.");
+ const userId=challenge.rows[0].user_id;await pool.query("DELETE FROM auth_login_challenges WHERE token_hash=$1",[hash(token)]);
+ if(await findAccountSlot(req,userId)===null)return jsonError(res,409,"حداکثر ۵ حساب می‌توانی هم‌زمان وارد نگه داری.");
+ const tokenValue=random();await pool.query("INSERT INTO sessions(id,user_id,token_hash,expires_at) VALUES($1,$2,$3,now()+interval '7 days')",[crypto.randomUUID(),userId,hash(tokenValue)]);await saveAccountSession(req,res,userId,tokenValue);
+ const {rows}=await pool.query("SELECT u.*,p.display_name,p.bio,p.avatar_url,p.website FROM users u LEFT JOIN profiles p ON p.user_id=u.id WHERE u.id=$1",[userId]);
+ res.json({ok:true,user:publicUser(rows[0])});
+}catch(e){next(e)}});
 app.post("/api/auth/google",async(req,res,next)=>{try{
  if(!originOk(req))return jsonError(res,403,"درخواست نامعتبر است.");
  const clientId=process.env.GOOGLE_CLIENT_ID;if(!clientId)return jsonError(res,503,"ورود با گوگل هنوز در تنظیمات سرور فعال نشده است.");
