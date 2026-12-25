@@ -44,8 +44,10 @@ export async function installCreatorTools(app, pool, requireUser) {
       token_hash TEXT PRIMARY KEY,
       user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
       expires_at TIMESTAMPTZ NOT NULL,
+      attempts SMALLINT NOT NULL DEFAULT 0,
       created_at TIMESTAMPTZ NOT NULL DEFAULT now()
     );
+    ALTER TABLE auth_login_challenges ADD COLUMN IF NOT EXISTS attempts SMALLINT NOT NULL DEFAULT 0;
     CREATE INDEX IF NOT EXISTS auth_login_challenges_expiry_idx ON auth_login_challenges(expires_at);
     CREATE TABLE IF NOT EXISTS recommendation_preferences(
       user_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
