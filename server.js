@@ -5,6 +5,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { installSocialFeatures } from "./social-routes.js";
 import { installReelFeatures } from "./reel-routes.js";
+import { installCreatorTools } from "./creator-tools.js";
 
 const { Pool } = pg;
 const app = express();
@@ -703,6 +704,7 @@ const adminUsername=String(process.env.ADMIN_USERNAME||"").trim().toLowerCase();
 if(adminUsername){const promoted=await pool.query("UPDATE users SET is_admin=true WHERE lower(username)=$1 RETURNING username",[adminUsername]);console.log(promoted.rowCount?`Admin account enabled: ${adminUsername}`:`Admin account not found yet: ${adminUsername}`)}
 await installSocialFeatures(app, pool, requireUser);
 await installReelFeatures(app, pool, requireUser);
+await installCreatorTools(app, pool, requireUser);
 app.get("*",(req,res)=>res.sendFile(path.join(ROOT,"dist","index.html")));
 app.use((err,req,res,next)=>{console.error("request_error",err?.message||"unknown");if(res.headersSent)return next(err);res.status(500).json({error:"خطای داخلی سرور رخ داد. کمی بعد دوباره تلاش کن."})});
 app.listen(PORT,"0.0.0.0",()=>console.log(`YasnaGram listening on ${PORT}`));
