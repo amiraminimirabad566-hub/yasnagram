@@ -61,7 +61,7 @@ async function editor(){
  c.append(file.wrap,audio.wrap,caption.wrap,overlay.wrap,from.wrap,to.wrap,filter,volume.wrap,preview,btn("پردازش و ارسال ریلز",async()=>{
   const source=file.input.files[0];if(!source)return toast("ویدئو را انتخاب کن.");
   if(!["video/mp4","video/webm"].includes(source.type)||source.size>100*1024*1024)return toast("ویدئو باید MP4 یا WebM و حداکثر ۱۰۰ مگابایت باشد.");
-  if(!window.MediaRecorder||!window.RTCPeerConnection&&false||!HTMLCanvasElement.prototype.captureStream)return toast("ویرایش ویدئو در این مرورگر پشتیبانی نمی‌شود.");
+  if(!window.MediaRecorder||!HTMLCanvasElement.prototype.captureStream)return toast("ویرایش ویدئو در این مرورگر پشتیبانی نمی‌شود.");
   const button=c.querySelector("button");button.disabled=true;let audioContext=null,recorder=null,video=null,music=null,stream=null,sourceUrl=null,musicUrl=null,animation=0;
   try{
    sourceUrl=URL.createObjectURL(source);video=document.createElement("video");video.src=sourceUrl;video.preload="auto";video.playsInline=true;
