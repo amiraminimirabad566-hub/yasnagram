@@ -60,6 +60,8 @@
         <label>پایان برش (ثانیه)<input id="reelTrimEnd" type="number" min="0" step="0.1" placeholder="پایان ویدئو"></label>
         <label>فیلتر<select id="reelEditFilter"><option value="none">بدون فیلتر</option><option value="contrast(1.15) saturate(1.2)">شفاف و پررنگ</option><option value="grayscale(1)">سیاه‌وسفید</option><option value="sepia(.7)">گرم</option><option value="brightness(1.12) saturate(.85)">روشن</option></select></label>
         <label>متن روی ویدئو<input id="reelEditText" maxlength="80" placeholder="متن کوتاه (اختیاری)"></label>
+        <label>موسیقی شخصی<select id="reelMusicSelect"><option value="">بدون موسیقی جدید</option></select></label>
+        <label>صدای موسیقی<input id="reelMusicVolume" type="range" min="0" max="1" step="0.05" value="0.25"></label>
       </div>
       <textarea id="reelCaption" maxlength="180" rows="2" placeholder="برای ویدئوت توضیح بنویس..."></textarea>
       <small>ابزار ویرایش: برش، فیلتر و متن روی ویدئو. خروجی ویرایش‌شده WebM است؛ MP4 یا WebM اولیه حداکثر ۱۰۰ مگابایت.</small>
@@ -98,10 +100,15 @@
   $("#reelAutoplaySound").addEventListener("change",event=>{autoplayMuted=!event.target.checked;dialog.querySelectorAll(".reel-card video").forEach(video=>video.muted=autoplayMuted);toast(autoplayMuted?"پخش خودکار بی‌صدا شد.":"پخش خودکار با صدا فعال شد.");});
   $("#reelClose").addEventListener("click",()=>{dialog.close();nav?.querySelector(".reel-nav-button")?.classList.remove("active");nav?.querySelector('[data-filter="all"]')?.classList.add("active");});
   dialog.addEventListener("click",e=>{if(e.target===dialog){dialog.close();}});
+  async function loadReelMusicLibrary(){
+    const select=$("#reelMusicSelect");select.replaceChildren(new Option("بدون موسیقی جدید",""));
+    try{const response=await fetch("/api/creator/music",{credentials:"same-origin"});if(!response.ok)return;const data=await response.json();(data.tracks||[]).forEach(track=>select.add(new Option(track.title, "/api/creator/music/"+encodeURIComponent(track.id)+"/audio")));}
+    catch{}
+  }
   $("#reelUploadOpen").addEventListener("click",()=>{
     if(!signedIn){toast("برای ساخت ریلز ابتدا وارد حساب شو.");$("#authOpen")?.click();return;}
     activeRemixSource=null;$("#reelCaption").placeholder="برای ویدئوت توضیح بنویس...";
-    $("#reelUpload").hidden=!$("#reelUpload").hidden;
+    $("#reelUpload").hidden=!$("#reelUpload").hidden;if(!$("#reelUpload").hidden)loadReelMusicLibrary();
   });
 
   async function loadFeed(){
@@ -210,7 +217,7 @@
     reelPreview.style.filter=reelFilterCss();
   });
   $("#reelEditFilter").addEventListener("change",()=>{reelPreview.style.filter=reelFilterCss();});
-  async function renderEditedReel(file){
+  async function renderEditedReel(file,musicUrl=""){
     const start=Math.max(0,Number($("#reelTrimStart").value)||0);
     const requestedEnd=Number($("#reelTrimEnd").value);
     const sourceUrl=URL.createObjectURL(file),video=document.createElement("video");
@@ -221,8 +228,13 @@
     if(!video.captureStream&&!video.mozCaptureStream){URL.revokeObjectURL(sourceUrl);throw new Error("مرورگر برای خروجی گرفتن ویدئوی ویرایش‌شده به captureStream نیاز دارد.");}
     const width=Math.min(1080,video.videoWidth||720),height=Math.round(width*(video.videoHeight||1280)/(video.videoWidth||720));
     const canvas=document.createElement("canvas");canvas.width=width;canvas.height=height;
-    const ctx=canvas.getContext("2d");const canvasStream=canvas.captureStream(30),sourceStream=(video.captureStream||video.mozCaptureStream).call(video);
-    const combined=new MediaStream([...canvasStream.getVideoTracks(),...sourceStream.getAudioTracks()]);
+    const ctx=canvas.getContext("2d"),canvasStream=canvas.captureStream(30);
+    const AudioContextClass=window.AudioContext||window.webkitAudioContext;if(!AudioContextClass){URL.revokeObjectURL(sourceUrl);throw new Error("ویرایش صدا در این مرورگر پشتیبانی نمی‌شود.");}
+    const audioContext=new AudioContextClass(),audioDestination=audioContext.createMediaStreamDestination(),videoSource=audioContext.createMediaElementSource(video),originalGain=audioContext.createGain();
+    originalGain.gain.value=1;videoSource.connect(originalGain);originalGain.connect(audioDestination);
+    let musicElement=null,musicSource=null,musicGain=null;
+    if(musicUrl){musicElement=new Audio(musicUrl);musicElement.crossOrigin="same-origin";musicElement.loop=true;musicSource=audioContext.createMediaElementSource(musicElement);musicGain=audioContext.createGain();musicGain.gain.value=Number($("#reelMusicVolume").value)||0;musicSource.connect(musicGain);musicGain.connect(audioDestination);}
+    const combined=new MediaStream([...canvasStream.getVideoTracks(),...audioDestination.stream.getAudioTracks()]);
     const mimeType=["video/webm;codecs=vp9,opus","video/webm;codecs=vp8,opus","video/webm"].find(type=>MediaRecorder.isTypeSupported(type));
     if(!mimeType){URL.revokeObjectURL(sourceUrl);throw new Error("ضبط خروجی WebM در این مرورگر پشتیبانی نمی‌شود.");}
     const recorder=new MediaRecorder(combined,{mimeType,videoBitsPerSecond:2500000});
@@ -232,8 +244,8 @@
     const filter=reelFilterCss(),overlay=$("#reelEditText").value.trim();
     let animation=0;
     const draw=()=>{ctx.filter=filter;ctx.drawImage(video,0,0,width,height);ctx.filter="none";if(overlay){ctx.direction="rtl";ctx.textAlign="center";ctx.font="bold "+Math.max(24,Math.round(width*.045))+"px sans-serif";ctx.lineWidth=5;ctx.strokeStyle="#000b";ctx.fillStyle="#fff";ctx.strokeText(overlay,width/2,height*.86,width*.88);ctx.fillText(overlay,width/2,height*.86,width*.88);}if(video.currentTime>=end||video.ended){cancelAnimationFrame(animation);if(recorder.state!=="inactive")recorder.stop();video.pause();return;}animation=requestAnimationFrame(draw);};
-    recorder.start(250);await video.play();draw();
-    const blob=await finished;cancelAnimationFrame(animation);combined.getTracks().forEach(track=>track.stop());video.removeAttribute("src");URL.revokeObjectURL(sourceUrl);
+    recorder.start(250);await audioContext.resume();await video.play();if(musicElement)await musicElement.play();draw();
+    const blob=await finished;cancelAnimationFrame(animation);combined.getTracks().forEach(track=>track.stop());musicElement?.pause();musicElement?.removeAttribute("src");await audioContext.close().catch(()=>{});video.removeAttribute("src");URL.revokeObjectURL(sourceUrl);
     if(!blob.size)throw new Error("خروجی ویدئو خالی است.");return new File([blob],"yasnagram-edited.webm",{type:"video/webm"});
   }
   $("#reelUploadSubmit").addEventListener("click",async()=>{
@@ -247,7 +259,7 @@
     uploadStatus.textContent="در حال آماده‌سازی ویدئو...";
     try{
       const start=Number($("#reelTrimStart").value)||0,end=Number($("#reelTrimEnd").value)||0,hasEdits=start>0||($("#reelTrimEnd").value!==""&&end>0&&reelPreview.duration&&end<reelPreview.duration)||reelFilterCss()!=="none"||!!$("#reelEditText").value.trim();
-      const uploadFile=hasEdits?await renderEditedReel(file):file;
+      const musicUrl=$("#reelMusicSelect").value||"",uploadFile=(hasEdits||musicUrl)?await renderEditedReel(file,musicUrl):file;
       if(uploadFile.size>100*1024*1024)throw new Error("حجم خروجی ویدئوی ویرایش‌شده از ۱۰۰ مگابایت بیشتر شد.");
       button.textContent="در حال ارسال...";
       uploadStatus.textContent="در حال اتصال به سرور...";
@@ -273,7 +285,7 @@
         xhr.send(uploadFile);
       });
       uploadProgress.value=100;uploadStatus.textContent="ارسال کامل شد؛ در انتظار بررسی مدیر.";
-      $("#reelFile").value="";if(reelPreviewUrl)URL.revokeObjectURL(reelPreviewUrl);reelPreviewUrl=null;reelPreview.removeAttribute("src");reelPreview.hidden=true;$("#reelCaption").value="";$("#reelEditText").value="";$("#reelTrimStart").value="0";$("#reelTrimEnd").value="";$("#reelEditFilter").value="none";$("#reelUpload").hidden=true;activeRemixSource=null;$("#reelCaption").placeholder="برای ویدئوت توضیح بنویس...";
+      $("#reelFile").value="";if(reelPreviewUrl)URL.revokeObjectURL(reelPreviewUrl);reelPreviewUrl=null;reelPreview.removeAttribute("src");reelPreview.hidden=true;$("#reelCaption").value="";$("#reelEditText").value="";$("#reelTrimStart").value="0";$("#reelTrimEnd").value="";$("#reelEditFilter").value="none";$("#reelMusicSelect").value="";$("#reelMusicVolume").value="0.25";$("#reelUpload").hidden=true;activeRemixSource=null;$("#reelCaption").placeholder="برای ویدئوت توضیح بنویس...";
       toast(data.message||"ریلز برای بررسی ارسال شد.");
       if(isAdmin)await loadPending();
     }catch(e){toast(e.message);uploadStatus.textContent=e.message;}
