@@ -54,6 +54,12 @@ async function loadSponsorship(){
   (data.requests||[]).forEach(r=>item(host,r.title,"وضعیت: "+r.status+" · "+new Date(r.created_at).toLocaleDateString("fa-IR")));
   if(!host.children.length)host.textContent="درخواستی ثبت نشده است.";
 }
+async function loadMap(){
+  const data=await api("/api/creator/map");$("#creatorMapCity").value=data.mine.city||"";$("#creatorMapEnabled").checked=!!data.mine.enabled;
+  const host=$("#creatorMapFriends");host.replaceChildren();
+  (data.friends||[]).forEach(friend=>item(host,friend.display_name||friend.username,friend.city));
+  if(!host.children.length)host.textContent="هنوز دوستی شهرش را با تو به اشتراک نگذاشته است.";
+}
 async function loadAnalytics(){
   const data=await api("/api/creator/analytics"),s=data.summary||{},host=$("#creatorAnalytics");
   host.replaceChildren();
@@ -63,7 +69,7 @@ async function loadAnalytics(){
 }
 async function loadCreatorTools(){
   status("در حال دریافت اطلاعات...");
-  try{await Promise.all([loadPreferences(),loadTwoFactor(),loadScheduled(),loadChannels(),loadMusic(),loadSponsorship(),loadAnalytics()]);status("اطلاعات مرکز حرفه‌ای به‌روز شد.");}
+  try{await Promise.all([loadPreferences(),loadTwoFactor(),loadMap(),loadScheduled(),loadChannels(),loadMusic(),loadSponsorship(),loadAnalytics()]);status("اطلاعات مرکز حرفه‌ای به‌روز شد.");}
   catch(e){status(e.message,true)}
 }
 $("#creatorToolsOpen")?.addEventListener("click",()=>{$("#profileDialog")?.close();$("#creatorToolsDialog").showModal();loadCreatorTools()});
@@ -82,6 +88,10 @@ $("#creatorTwoFactorDisableForm")?.addEventListener("submit",async e=>{
   catch(err){status(err.message,true)}
 });
 
+$("#creatorMapForm")?.addEventListener("submit",async e=>{
+  e.preventDefault();try{await api("/api/creator/map",{method:"PUT",body:JSON.stringify({city:$("#creatorMapCity").value,enabled:$("#creatorMapEnabled").checked})});await loadMap();notify("تنظیمات نقشه ذخیره شد.");}
+  catch(err){status(err.message,true)}
+});
 $("#creatorPreferencesForm")?.addEventListener("submit",async e=>{
   e.preventDefault();const button=e.submitter;button.disabled=true;
   try{const mutedTopics=$("#creatorMutedTopics").value.split(",").map(x=>x.trim()).filter(Boolean);await api("/api/creator/preferences",{method:"PUT",body:JSON.stringify({personalized:$("#creatorPersonalized").checked,mutedTopics})});notify("تنظیمات پیشنهادها ذخیره شد.");}
