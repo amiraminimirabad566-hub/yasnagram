@@ -1,12 +1,52 @@
 import crypto from "node:crypto";
 
 const id = () => crypto.randomUUID();
+const BASE32="ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
+function base32Encode(buffer){
+ let bits=0,value=0,out="";
+ for(const byte of buffer){value=(value<<8)|byte;bits+=8;while(bits>=5){out+=BASE32[(value>>>(bits-5))&31];bits-=5}}
+ if(bits)out+=BASE32[(value<<(5-bits))&31];
+ return out;
+}
+function base32Decode(text){
+ let bits=0,value=0,out=[];
+ for(const char of String(text).replace(/=+$/,"").toUpperCase()){
+  const index=BASE32.indexOf(char);if(index<0)throw new Error("Invalid authenticator secret");
+  value=(value<<5)|index;bits+=5;if(bits>=8){out.push((value>>>(bits-8))&255);bits-=8}
+ }
+ return Buffer.from(out);
+}
+function totp(secret,time=Date.now()){
+ const counter=BigInt(Math.floor(time/30000)),buffer=Buffer.alloc(8);buffer.writeBigUInt64BE(counter);
+ const digest=crypto.createHmac("sha1",base32Decode(secret)).update(buffer).digest(),offset=digest[digest.length-1]&15;
+ const binary=((digest[offset]&127)<<24)|((digest[offset+1]&255)<<16)|((digest[offset+2]&255)<<8)|(digest[offset+3]&255);
+ return String(binary%1000000).padStart(6,"0");
+}
+export function verifyTotp(secret,code){
+ const value=String(code||"").replace(/\s/g,"");if(!/^\d{6}$/.test(value))return false;
+ const now=Date.now();return [-30000,0,30000].some(delta=>crypto.timingSafeEqual(Buffer.from(totp(secret,now+delta)),Buffer.from(value)));
+}
+
 const clean = (value, max = 4000) => typeof value === "string" ? value.trim().slice(0, max) : "";
 const fail = (res, status, error) => res.status(status).json({ error });
 const validOrigin = req => !!req.get("origin") && req.get("origin") === `${req.protocol}://${req.get("host")}`;
 
 export async function installCreatorTools(app, pool, requireUser) {
   await pool.query(`
+    CREATE TABLE IF NOT EXISTS user_totp(
+      user_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+      secret TEXT NOT NULL,
+      pending_secret TEXT,
+      enabled BOOLEAN NOT NULL DEFAULT false,
+      updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+    );
+    CREATE TABLE IF NOT EXISTS auth_login_challenges(
+      token_hash TEXT PRIMARY KEY,
+      user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      expires_at TIMESTAMPTZ NOT NULL,
+      created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+    );
+    CREATE INDEX IF NOT EXISTS auth_login_challenges_expiry_idx ON auth_login_challenges(expires_at);
     CREATE TABLE IF NOT EXISTS recommendation_preferences(
       user_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
       personalized BOOLEAN NOT NULL DEFAULT true,
@@ -127,6 +167,19 @@ export async function installCreatorTools(app, pool, requireUser) {
       created_at TIMESTAMPTZ NOT NULL DEFAULT now()
     );
   `);
+
+  app.get("/api/security/2fa", requireUser, async(req,res,next)=>{
+    try{const {rows}=await pool.query("SELECT enabled FROM user_totp WHERE user_id=$1",[req.user.id]);res.json({enabled:!!rows[0]?.enabled})}catch(e){next(e)}
+  });
+  app.post("/api/security/2fa/setup", requireUser, async(req,res,next)=>{
+    try{if(!validOrigin(req))return fail(res,403,"درخواست نامعتبر است.");const secret=base32Encode(crypto.randomBytes(20));await pool.query("INSERT INTO user_totp(user_id,secret,pending_secret,enabled) VALUES($1,'',$2,false) ON CONFLICT(user_id) DO UPDATE SET pending_secret=EXCLUDED.pending_secret,updated_at=now()",[req.user.id,secret]);const label=encodeURIComponent("YasnaGram:"+req.user.username);const issuer=encodeURIComponent("YasnaGram");res.json({secret,otpauthUrl:"otpauth://totp/"+label+"?secret="+secret+"&issuer="+issuer+"&algorithm=SHA1&digits=6&period=30"})}catch(e){next(e)}
+  });
+  app.post("/api/security/2fa/enable", requireUser, async(req,res,next)=>{
+    try{if(!validOrigin(req))return fail(res,403,"درخواست نامعتبر است.");const {rows}=await pool.query("SELECT pending_secret FROM user_totp WHERE user_id=$1",[req.user.id]);if(!rows[0]?.pending_secret)return fail(res,400,"ابتدا راه‌اندازی تأیید دومرحله‌ای را شروع کن.");if(!verifyTotp(rows[0].pending_secret,req.body?.code))return fail(res,400,"کد برنامه احراز هویت درست نیست.");await pool.query("UPDATE user_totp SET secret=pending_secret,pending_secret=NULL,enabled=true,updated_at=now() WHERE user_id=$1",[req.user.id]);res.json({ok:true,enabled:true})}catch(e){next(e)}
+  });
+  app.delete("/api/security/2fa", requireUser, async(req,res,next)=>{
+    try{if(!validOrigin(req))return fail(res,403,"درخواست نامعتبر است.");const {rows}=await pool.query("SELECT secret,enabled FROM user_totp WHERE user_id=$1",[req.user.id]);if(!rows[0]?.enabled)return fail(res,400,"تأیید دومرحله‌ای فعال نیست.");if(!verifyTotp(rows[0].secret,req.body?.code))return fail(res,400,"کد برنامه احراز هویت درست نیست.");await pool.query("DELETE FROM user_totp WHERE user_id=$1",[req.user.id]);res.json({ok:true,enabled:false})}catch(e){next(e)}
+  });
 
   app.get("/api/creator/preferences", requireUser, async (req,res,next) => {
     try {
