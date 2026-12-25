@@ -132,6 +132,7 @@
   async function startCall(callType){
     const conversation=window.YasnaGramActiveConversation?.();
     if(!conversation?.id){toast("ابتدا یک گفت‌وگوی خصوصی را انتخاب کن.");return;}
+    if(Number(conversation.memberCount)!==2){toast("تماس فقط در گفت‌وگوی دونفره فعال است.");return;}
     if(!signedIn()){toast("برای تماس ابتدا وارد حساب شو.");return;}
     if(!window.isSecureContext||!navigator.mediaDevices?.getUserMedia||!window.RTCPeerConnection){toast("تماس فقط در مرورگر به‌روز و اتصال امن HTTPS پشتیبانی می‌شود.");return;}
     if(active)return;
