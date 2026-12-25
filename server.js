@@ -259,6 +259,8 @@ app.post("/api/auth/google",async(req,res,next)=>{try{
   result=await pool.query("SELECT u.*,p.display_name,p.bio,p.avatar_url,p.website FROM users u LEFT JOIN profiles p ON p.user_id=u.id WHERE u.id=$1",[id]);user=result.rows[0];
  }
  if(await findAccountSlot(req,user.id)===null)return jsonError(res,409,"حداکثر ۵ حساب می‌توانی هم‌زمان وارد نگه داری.");
+ const factor=await pool.query("SELECT secret FROM user_totp WHERE user_id=$1 AND enabled=true",[user.id]);
+ if(factor.rowCount){const challenge=random();await pool.query("INSERT INTO auth_login_challenges(token_hash,user_id,expires_at) VALUES($1,$2,now()+interval '5 minutes')",[hash(challenge),user.id]);return res.json({ok:true,twoFactorRequired:true,challengeToken:challenge});}
  const token=random();await pool.query("INSERT INTO sessions(id,user_id,token_hash,expires_at) VALUES($1,$2,$3,now()+interval '7 days')",[crypto.randomUUID(),user.id,hash(token)]);await saveAccountSession(req,res,user.id,token);
  const fresh=await pool.query("SELECT u.*,p.display_name,p.bio,p.avatar_url,p.website FROM users u LEFT JOIN profiles p ON p.user_id=u.id WHERE u.id=$1",[user.id]);res.json({ok:true,user:publicUser(fresh.rows[0])});
 }catch(e){next(e)}});
@@ -426,6 +428,7 @@ app.get("/api/posts",async(req,res,next)=>{try{
  AND (p.user_id=$1 OR (p.visibility='public' AND pr.is_private=false)
  OR EXISTS(SELECT 1 FROM follows f WHERE f.follower_id=$1 AND f.followed_id=u.id AND f.status='accepted'))
  AND NOT EXISTS(SELECT 1 FROM blocks b WHERE (b.blocker_id=$1 AND b.blocked_id=u.id) OR (b.blocker_id=u.id AND b.blocked_id=$1))
+ AND NOT EXISTS(SELECT 1 FROM recommendation_preferences rp,unnest(rp.muted_topics) topic WHERE rp.user_id=$1 AND topic<>'' AND p.body ILIKE '%'||topic||'%')
  ${cursorClause}
  ORDER BY p.created_at DESC,p.id DESC LIMIT $${params.length}`,params);
  const hasMore=rows.length>limit,posts=hasMore?rows.slice(0,limit):rows,last=posts[posts.length-1];
