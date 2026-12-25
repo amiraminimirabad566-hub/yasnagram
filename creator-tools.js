@@ -63,6 +63,8 @@ export async function installCreatorTools(app, pool, requireUser) {
       created_at TIMESTAMPTZ NOT NULL DEFAULT now()
     );
     CREATE INDEX IF NOT EXISTS scheduled_posts_due_idx ON scheduled_posts(scheduled_at) WHERE status='scheduled';
+    ALTER TABLE scheduled_posts ADD COLUMN IF NOT EXISTS media_type VARCHAR(40);
+    ALTER TABLE scheduled_posts ADD COLUMN IF NOT EXISTS media_data BYTEA;
     CREATE TABLE IF NOT EXISTS broadcast_channels(
       id TEXT PRIMARY KEY,
       owner_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
@@ -209,10 +211,11 @@ export async function installCreatorTools(app, pool, requireUser) {
   app.post("/api/creator/scheduled-posts", requireUser, async(req,res,next)=>{
     try{
       if(!validOrigin(req))return fail(res,403,"درخواست نامعتبر است.");
-      const body=clean(req.body?.body,1200),date=new Date(req.body?.scheduledAt);
-      if(!body)return fail(res,400,"متن پست را وارد کن.");
+      const body=clean(req.body?.body,1200),date=new Date(req.body?.scheduledAt),mediaType=clean(req.body?.mediaType,40),encoded=clean(req.body?.mediaBase64,3*1024*1024);
+      if(!body&&!encoded)return fail(res,400,"متن یا تصویر پست را وارد کن.");
       if(Number.isNaN(date.getTime())||date.getTime()<Date.now()+60000||date.getTime()>Date.now()+90*24*60*60*1000)return fail(res,400,"زمان انتشار باید حداقل یک دقیقه و حداکثر ۹۰ روز بعد باشد.");
-      const {rows}=await pool.query("INSERT INTO scheduled_posts(id,user_id,body,scheduled_at) VALUES($1,$2,$3,$4) RETURNING id,body,scheduled_at,status",[id(),req.user.id,body,date]);
+      let media=null;if(encoded){if(!["image/jpeg","image/png","image/webp"].includes(mediaType)||!/^[A-Za-z0-9+/]+={0,2}$/.test(encoded))return fail(res,400,"فرمت تصویر معتبر نیست.");media=Buffer.from(encoded,"base64");if(!media.length||media.length>2*1024*1024)return fail(res,413,"حجم تصویر باید حداکثر ۲ مگابایت باشد.");}
+      const {rows}=await pool.query("INSERT INTO scheduled_posts(id,user_id,body,scheduled_at,media_type,media_data) VALUES($1,$2,$3,$4,$5,$6) RETURNING id,body,scheduled_at,status",[id(),req.user.id,body,date,media?mediaType:null,media]);
       res.status(201).json({ok:true,post:rows[0]});
     }catch(e){next(e)}
   });
@@ -373,10 +376,11 @@ export async function installCreatorTools(app, pool, requireUser) {
     const client=await pool.connect();
     try{
       await client.query("BEGIN");
-      const due=await client.query("SELECT id,user_id,body FROM scheduled_posts WHERE status='scheduled' AND scheduled_at<=now() ORDER BY scheduled_at ASC FOR UPDATE SKIP LOCKED LIMIT 10");
+      const due=await client.query("SELECT id,user_id,body,media_type,media_data FROM scheduled_posts WHERE status='scheduled' AND scheduled_at<=now() ORDER BY scheduled_at ASC FOR UPDATE SKIP LOCKED LIMIT 10");
       for(const item of due.rows){
         const postId=id();
-        await client.query("INSERT INTO posts(id,user_id,body,status,visibility) VALUES($1,$2,$3,'published','public')",[postId,item.user_id,item.body]);
+        await client.query("INSERT INTO posts(id,user_id,body,status,visibility,media_type,media_data) VALUES($1,$2,$3,'published','public',$4,$5)",[postId,item.user_id,item.body,item.media_type,item.media_data]);
+        if(item.media_data&&item.media_type)await client.query("INSERT INTO post_media(post_id,position,media_type,media_data) VALUES($1,0,$2,$3)",[postId,item.media_type,item.media_data]);
         await client.query("UPDATE scheduled_posts SET status='published',published_post_id=$1 WHERE id=$2",[postId,item.id]);
       }
       await client.query("COMMIT");
