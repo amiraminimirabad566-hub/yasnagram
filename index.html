@@ -152,6 +152,23 @@
       <div id="creatorChannelsList" class="creator-list"></div>
     </section>
     <section class="creator-tool-section">
+      <h3>پخش زنده یسناگرام</h3>
+      <p class="muted">پخش زنده مستقیم بین مرورگرهاست؛ برای اتصال پایدار در همه شبکه‌ها ممکن است سرور TURN لازم باشد.</p>
+      <form id="creatorLiveForm" class="creator-inline-form">
+        <input id="creatorLiveTitle" maxlength="100" placeholder="عنوان پخش زنده" required>
+        <button class="primary-button" type="submit">شروع پخش</button>
+      </form>
+      <div id="creatorLiveRooms" class="creator-list"></div>
+      <div id="creatorLiveStage" class="creator-live-stage" hidden>
+        <p id="creatorLiveStatus" class="auth-status">در حال اتصال...</p>
+        <video id="creatorLiveLocal" autoplay muted playsinline></video>
+        <div id="creatorLiveRemote" class="creator-live-remote"></div>
+        <div id="creatorLiveChat" class="creator-list"></div>
+        <form id="creatorLiveChatForm" class="creator-inline-form"><input id="creatorLiveChatInput" maxlength="500" placeholder="پیام در پخش زنده..." required><button class="outline-button" type="submit">ارسال</button></form>
+        <button class="danger-button full" id="creatorLiveLeave" type="button">خروج / پایان پخش</button>
+      </div>
+    </section>
+    <section class="creator-tool-section">
       <h3>نظرسنجی و آزمون استوری</h3>
       <form id="creatorPollForm" class="modal-form">
         <label>شناسه استوری فعال خودت<input id="creatorPollStoryId" required></label>
