@@ -2867,3 +2867,40 @@ body.auth-pending,body.auth-gate{background:#fff!important;min-height:100dvh}
 .account-delete-warning{margin:0;color:#9f3342;font-size:12px;line-height:1.9}
 .danger-button{min-height:44px;padding:9px 14px;border:0;border-radius:10px;background:#b83245;color:#fff;font-size:12px;font-weight:800;cursor:pointer}
 .danger-button:disabled{opacity:.6;cursor:wait}
+
+
+/* YasnaGram Claude assistant */
+.composer-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.ai-caption-button{border-color:#cfe6f5;color:#087fbd;background:#f7fcff}
+.yasna-ai-dialog{width:min(680px,calc(100vw - 24px));max-width:680px;max-height:min(88vh,780px);padding:22px;border:1px solid var(--line);border-radius:18px;background:var(--surface);color:var(--text);box-shadow:0 24px 80px #10243a30}
+.yasna-ai-dialog::backdrop{background:#10243a80;backdrop-filter:blur(3px)}
+.yasna-ai-heading{display:flex;align-items:center;gap:13px;margin:0 0 12px}
+.yasna-ai-mark{width:48px;height:48px;display:grid;place-items:center;border-radius:15px;background:#e8f5fc;color:#087fbd;font-size:28px}
+.yasna-ai-heading h2{margin:0;font-size:19px}
+.yasna-ai-heading p{margin:3px 0 0;color:var(--muted);font-size:12px}
+.yasna-ai-note{margin:0 0 16px;padding:10px 12px;border-radius:9px;background:var(--hover);color:var(--muted);font-size:11px;line-height:1.9}
+.yasna-ai-tabs{display:flex;gap:7px;padding-bottom:12px;border-bottom:1px solid var(--line)}
+.yasna-ai-tab{min-height:38px;padding:7px 15px;border:0;border-radius:9px;background:transparent;color:var(--muted);font-size:12px}
+.yasna-ai-tab.active{background:var(--soft);color:var(--primary);font-weight:800}
+.yasna-ai-panel{padding-top:14px}
+.yasna-ai-chat-messages{display:flex;flex-direction:column;gap:9px;min-height:170px;max-height:42vh;overflow:auto;padding:5px 2px 12px}
+.yasna-ai-message{max-width:88%;padding:10px 13px;border-radius:13px;font-size:13px;line-height:1.95;white-space:pre-wrap;overflow-wrap:anywhere}
+.yasna-ai-message.user{align-self:flex-start;background:var(--soft)}
+.yasna-ai-message.assistant{align-self:flex-end;background:var(--hover)}
+.yasna-ai-chat-composer{display:flex;align-items:flex-end;gap:8px}
+.yasna-ai-input{display:block;width:100%;min-width:0;resize:vertical;padding:12px;border:1px solid var(--line);border-radius:11px;background:var(--bg);color:var(--text);font:inherit;font-size:13px;line-height:1.8;outline:none}
+.yasna-ai-input:focus,.yasna-ai-report-id:focus{border-color:var(--primary)}
+.yasna-ai-chat-composer .yasna-ai-input{flex:1;min-height:54px}
+.yasna-ai-tool-buttons{display:flex;gap:8px;flex-wrap:wrap;margin:11px 0}
+.yasna-ai-output{margin-top:12px;padding:13px;border:1px solid var(--line);border-radius:11px;background:var(--hover);font-size:13px;line-height:2;white-space:pre-wrap;overflow-wrap:anywhere}
+.yasna-ai-review-panel{margin-top:18px;padding-top:15px;border-top:1px solid var(--line)}
+.yasna-ai-review-panel h3{margin:0 0 10px;font-size:14px}
+.yasna-ai-report-id{width:100%;min-height:42px;padding:9px 11px;border:1px solid var(--line);border-radius:9px;background:var(--bg);color:var(--text);outline:none;font:inherit;font-size:12px;margin-bottom:8px}
+.yasna-ai-review-panel .outline-button{width:100%}
+@media(max-width:600px){
+ .yasna-ai-dialog{width:calc(100vw - 16px);max-height:90vh;padding:15px;border-radius:14px}
+ .yasna-ai-chat-composer{align-items:stretch;flex-direction:column}
+ .yasna-ai-chat-composer .primary-button{width:100%}
+ .composer-actions{width:100%;justify-content:space-between}
+ .composer-actions .primary-button,.composer-actions .ai-caption-button{flex:1}
+}

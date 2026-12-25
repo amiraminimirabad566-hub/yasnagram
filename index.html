@@ -22,6 +22,7 @@
         <button class="ig-nav-item" data-open-social="explore" type="button" aria-label="کاوش" title="کاوش"><span><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M20.2 20.2 15.8 15.8M17 10.5a6.5 6.5 0 1 1-13 0 6.5 6.5 0 0 1 13 0Z"/></svg></span><b>کاوش</b></button>
         <button class="ig-nav-item reel-nav-button" type="button" aria-label="ریلز" title="ریلز"><span><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 4.5h16v15H4zM4 9h16M8 4.5l3 4.5M15 4.5l3 4.5M10 12.2l5 2.8-5 2.8z"/></svg></span><b>ریلز</b></button>
         <button class="ig-nav-item" data-open-social="messages" type="button" aria-label="پیام‌ها" title="پیام‌ها"><span><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M2.8 4.8 21.2 2.9 15 21.1l-3.7-7.4zM21.2 2.9l-9.9 10.8"/></svg></span><b>پیام‌ها</b></button>
+        <button class="ig-nav-item" data-open-ai type="button" aria-label="دستیار هوشمند" title="دستیار هوشمند"><span><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m12 2 1.8 6.2L20 10l-6.2 1.8L12 18l-1.8-6.2L4 10l6.2-1.8L12 2Z M19 16l.9 2.1L22 19l-2.1.9L19 22l-.9-2.1L16 19l2.1-.9L19 16Z"/></svg></span><b>دستیار هوشمند</b></button>
         <button class="ig-nav-item" data-open-social="notifications" type="button" aria-label="اعلان‌ها" title="اعلان‌ها"><span><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M20.8 8.8c0 5.2-8.8 11-8.8 11s-8.8-5.8-8.8-11A4.8 4.8 0 0 1 12 5.6a4.8 4.8 0 0 1 8.8 3.2Z"/></svg></span><b>اعلان‌ها</b></button>
         <button class="ig-nav-item" data-focus-composer type="button" aria-label="ساخت پست" title="ساخت پست"><span><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 5v14M5 12h14"/></svg></span><b>ساخت پست</b></button>
         <button class="ig-nav-item" data-open-social="requests" type="button" aria-label="درخواست‌ها" title="درخواست‌ها"><span><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M16 20v-1.5a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4V20M10 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7ZM17 8h4M19 6v4"/></svg></span><b>درخواست‌ها</b></button>
@@ -63,7 +64,7 @@
         <form id="postForm">
           <textarea id="postInput" maxlength="1200" placeholder="یک فکر خوب، یک اتفاق قشنگ یا یک ایده تازه بنویس..."></textarea>
           <div class="post-media-tools"><label class="media-pick" for="postMediaInput">▧ افزودن عکس<input id="postMediaInput" type="file" accept="image/jpeg,image/png,image/webp" multiple></label><span id="mediaFileName">تا ۴ عکس · هر عکس حداکثر ۲ مگابایت</span></div>
-          <div class="composer-bottom"><span id="charCount">۰ / ۱۲۰۰</span><button class="primary-button" type="submit">انتشار پست <span>↗</span></button></div>
+          <div class="composer-bottom"><span id="charCount">۰ / ۱۲۰۰</span><div class="composer-actions"><button class="outline-button ai-caption-button" id="aiCaptionButton" type="button">✦ کمک Claude برای کپشن</button><button class="primary-button" type="submit">انتشار پست <span>↗</span></button></div></div>
         </form>
       </section>
 
@@ -190,11 +191,13 @@
     <button type="button" class="mobile-tab" data-reels-open aria-label="ریلز"><span><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 4.5h16v15H4zM4 9h16M8 4.5l3 4.5M15 4.5l3 4.5M10 12.2l5 2.8-5 2.8z"/></svg></span><small>ریلز</small></button>
     <button type="button" class="mobile-tab" data-open-social="messages" aria-label="پیام‌ها"><span><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M2.8 4.8 21.2 2.9 15 21.1l-3.7-7.4zM21.2 2.9l-9.9 10.8"/></svg></span><small>پیام‌ها</small></button>
     <button type="button" class="mobile-tab" data-open-social="explore" aria-label="جست‌وجو و کاوش"><span><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M20.2 20.2 15.8 15.8M17 10.5a6.5 6.5 0 1 1-13 0 6.5 6.5 0 0 1 13 0Z"/></svg></span><small>کاوش</small></button>
+    <button type="button" class="mobile-tab" data-open-ai aria-label="دستیار هوشمند"><span>✦</span><small>هوش مصنوعی</small></button>
     <button type="button" class="mobile-tab" id="mobileProfile" aria-label="پروفایل"><span><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M20 21a8 8 0 0 0-16 0M12 12a4.2 4.2 0 1 0 0-8.4 4.2 4.2 0 0 0 0 8.4Z"/></svg></span><small>پروفایل</small></button>
   </footer>
   <script type="module" src="/app.js?v=advanced-suite-v1"></script>
   <script type="module" src="/social-ui.js?v=voice-messages-v1"></script>
   <script type="module" src="/reels-ui.js?v=advanced-suite-v1"></script>
   <script type="module" src="/advanced-ui.js?v=advanced-suite-v1"></script>
+  <script type="module" src="/ai-ui.js?v=claude-ai-v1"></script>
 </body>
 </html>
