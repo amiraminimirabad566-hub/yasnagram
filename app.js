@@ -184,7 +184,7 @@ async function setupGoogleSignIn(){
   if(!window.google?.accounts?.id&&!googleAuthLoading){googleAuthLoading=true;await new Promise((resolve,reject)=>{const script=document.createElement("script");script.src="https://accounts.google.com/gsi/client";script.async=true;script.defer=true;script.onload=resolve;script.onerror=reject;document.head.append(script)});}
   if(!window.google?.accounts?.id)throw new Error("سرویس ورود گوگل بارگذاری نشد.");
   window.google.accounts.id.initialize({client_id:config.googleClientId,callback:async response=>{
-   try{authMessage("در حال تأیید حساب گوگل...");const data=await authRequest("/api/auth/google",{credential:response.credential});state.addingAccount=false;setUser(data.user);$("#authDialog").close();toast("با حساب گوگل وارد شدی.");}
+   try{authMessage("در حال تأیید حساب گوگل...");let data;try{data=await authRequest("/api/auth/google",{credential:response.credential});}catch(error){if(!error.message.includes("کد شش‌رقمی"))throw error;const otp=prompt("برای این حساب، کد ۶ رقمی برنامه احراز هویت را وارد کن:");if(!otp)throw error;data=await authRequest("/api/auth/google",{credential:response.credential,otp:otp.trim()});}state.addingAccount=false;setUser(data.user);$("#authDialog").close();toast("با حساب گوگل وارد شدی.");}
    catch(error){authMessage(error.message,true);}
   }});
   host.replaceChildren();window.google.accounts.id.renderButton(host,{type:"standard",theme:"outline",size:"large",shape:"pill",text:"continue_with",locale:"fa",width:280});host.hidden=false;if(divider)divider.hidden=false;
