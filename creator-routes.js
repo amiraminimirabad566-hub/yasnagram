@@ -50,11 +50,19 @@ export async function installCreatorFeatures(app,pool,requireUser){
   );
  `);
 
+ async function canViewStory(storyId,viewerId){
+  const found=await pool.query("SELECT s.user_id,s.audience,p.is_private FROM stories s JOIN profiles p ON p.user_id=s.user_id WHERE s.id=$1 AND s.expires_at>now()",[storyId]);
+  if(!found.rowCount)return false;const story=found.rows[0];if(story.user_id===viewerId)return true;
+  const blocked=await pool.query("SELECT 1 FROM blocks WHERE (blocker_id=$1 AND blocked_id=$2) OR (blocker_id=$2 AND blocked_id=$1)",[viewerId,story.user_id]);if(blocked.rowCount)return false;
+  if(story.audience==="close_friends"){const friend=await pool.query("SELECT 1 FROM close_friends WHERE owner_id=$1 AND friend_id=$2",[story.user_id,viewerId]);return !!friend.rowCount;}
+  if(story.is_private){const follow=await pool.query("SELECT 1 FROM follows WHERE follower_id=$1 AND followed_id=$2 AND status='accepted'",[viewerId,story.user_id]);return !!follow.rowCount;}
+  return story.audience==="public";
+ }
  async function publishDue(){
   const client=await pool.connect();
   try{
    await client.query("BEGIN");
-   const due=await client.query("SELECT id,user_id,body FROM creator_scheduled_posts WHERE status='scheduled' AND publish_at<=now() ORDER BY publish_at FOR UPDATE SKIP LOCKED LIMIT 10");
+   const due=await client.query("SELECT id,user_id,body FROM creator_scheduled_posts WHERE status='scheduled' AND publish_at<=now() ORDER BY publish_at LIMIT 10 FOR UPDATE SKIP LOCKED");
    for(const item of due.rows){
     const postId=id();
     await client.query("INSERT INTO posts(id,user_id,body,visibility,status) VALUES($1,$2,$3,'public','published')",[postId,item.user_id,item.body]);
@@ -93,7 +101,6 @@ export async function installCreatorFeatures(app,pool,requireUser){
     (SELECT count(*)::int FROM broadcast_channel_members m WHERE m.channel_id=c.id) member_count,
     EXISTS(SELECT 1 FROM broadcast_channel_members mine WHERE mine.channel_id=c.id AND mine.user_id=$1) subscribed
    FROM broadcast_channels c JOIN users u ON u.id=c.owner_id
-   WHERE c.owner_id=$1 OR EXISTS(SELECT 1 FROM broadcast_channel_members mine WHERE mine.channel_id=c.id AND mine.user_id=$1)
    ORDER BY c.created_at DESC LIMIT 100
   `,[req.user.id]);res.json({channels:rows});
  }catch(e){next(e)}});
@@ -148,6 +155,7 @@ export async function installCreatorFeatures(app,pool,requireUser){
   res.status(201).json({ok:true,poll:rows[0]});
  }catch(e){next(e)}});
  app.get("/api/stories/:id/poll",requireUser,async(req,res,next)=>{try{
+  if(!await canViewStory(req.params.id,req.user.id))return fail(res,404,"استوری پیدا نشد.");
   const {rows}=await pool.query(`
    SELECT p.id,p.question,p.options,p.owner_id,
     COALESCE((SELECT json_agg(json_build_object('option_index',v.option_index,'total',v.total) ORDER BY v.option_index) FROM (SELECT option_index,count(*)::int total FROM story_poll_votes WHERE poll_id=p.id GROUP BY option_index) v),'[]'::json) results,
@@ -160,6 +168,7 @@ export async function installCreatorFeatures(app,pool,requireUser){
  }catch(e){next(e)}});
  app.post("/api/stories/:id/poll/vote",requireUser,async(req,res,next)=>{try{
   if(!validOrigin(req))return fail(res,403,"درخواست نامعتبر است.");
+  if(!await canViewStory(req.params.id,req.user.id))return fail(res,404,"استوری پیدا نشد.");
   const index=Number(req.body?.optionIndex);if(!Number.isInteger(index)||index<0||index>3)return fail(res,400,"گزینه انتخاب‌شده معتبر نیست.");
   const poll=await pool.query("SELECT p.id,p.options,s.user_id FROM story_polls p JOIN stories s ON s.id=p.story_id WHERE p.story_id=$1 AND s.expires_at>now()",[req.params.id]);if(!poll.rowCount)return fail(res,404,"نظرسنجی پیدا نشد.");
   if(index>=poll.rows[0].options.length)return fail(res,400,"این گزینه وجود ندارد.");
