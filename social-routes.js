@@ -305,6 +305,145 @@ export async function installSocialFeatures(app, pool, requireUser) {
     } catch(e) { next(e); }
   });
 
+
+  // One-to-one WebRTC voice/video calls. Signaling is authenticated and scoped
+  // to the two members of an existing private conversation.
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS voice_calls(
+      id TEXT PRIMARY KEY,
+      conversation_id TEXT NOT NULL REFERENCES conversations(id) ON DELETE CASCADE,
+      caller_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      callee_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      call_type VARCHAR(8) NOT NULL CHECK(call_type IN ('audio','video')),
+      status VARCHAR(16) NOT NULL DEFAULT 'ringing' CHECK(status IN ('ringing','active','declined','ended','missed')),
+      offer JSONB NOT NULL,
+      answer JSONB,
+      created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+      updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+      ended_at TIMESTAMPTZ
+    );
+    CREATE INDEX IF NOT EXISTS voice_calls_callee_status_idx ON voice_calls(callee_id,status,created_at DESC);
+    CREATE INDEX IF NOT EXISTS voice_calls_conversation_created_idx ON voice_calls(conversation_id,created_at DESC);
+    CREATE UNIQUE INDEX IF NOT EXISTS voice_calls_one_live_per_conversation
+      ON voice_calls(conversation_id) WHERE status IN ('ringing','active');
+    CREATE TABLE IF NOT EXISTS voice_call_candidates(
+      id TEXT PRIMARY KEY,
+      call_id TEXT NOT NULL REFERENCES voice_calls(id) ON DELETE CASCADE,
+      sender_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      candidate JSONB NOT NULL,
+      created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+    );
+    CREATE INDEX IF NOT EXISTS voice_call_candidates_call_idx ON voice_call_candidates(call_id,created_at);
+  `);
+
+  const validCallDescription = value =>
+    value && typeof value === "object" &&
+    ["offer","answer"].includes(value.type) &&
+    typeof value.sdp === "string" && value.sdp.length > 0 && value.sdp.length <= 24000
+      ? { type:value.type, sdp:value.sdp } : null;
+
+  app.get("/api/calls/incoming", requireUser, async (req,res,next) => {
+    try {
+      await pool.query("UPDATE voice_calls SET status='missed',ended_at=now(),updated_at=now() WHERE callee_id=$1 AND status='ringing' AND created_at<now()-interval '45 seconds'",[req.user.id]);
+      const { rows } = await pool.query(`
+        SELECT c.id,c.conversation_id,c.call_type,c.created_at,
+          u.username,p.display_name caller_name
+        FROM voice_calls c
+        JOIN users u ON u.id=c.caller_id
+        JOIN profiles p ON p.user_id=u.id
+        WHERE c.callee_id=$1 AND c.status='ringing'
+          AND NOT EXISTS(SELECT 1 FROM blocks b WHERE (b.blocker_id=$1 AND b.blocked_id=c.caller_id) OR (b.blocker_id=c.caller_id AND b.blocked_id=$1))
+        ORDER BY c.created_at DESC LIMIT 1
+      `,[req.user.id]);
+      res.json({ call:rows[0]||null });
+    } catch(e) { next(e); }
+  });
+
+  app.post("/api/conversations/:id/calls", requireUser, async (req,res,next) => {
+    try {
+      if(!validOrigin(req)) return fail(res,403,"درخواست نامعتبر است.");
+      const callType=req.body?.callType==="video"?"video":req.body?.callType==="audio"?"audio":"";
+      const offer=validCallDescription(req.body?.offer);
+      if(!callType||!offer||offer.type!=="offer") return fail(res,400,"اطلاعات شروع تماس معتبر نیست.");
+      const members=await pool.query(`
+        SELECT cm.user_id FROM conversation_members cm
+        WHERE cm.conversation_id=$1 ORDER BY cm.user_id
+      `,[req.params.id]);
+      if(members.rowCount!==2||!members.rows.some(m=>m.user_id===req.user.id)) return fail(res,403,"تماس فقط در گفت‌وگوی خصوصی دونفره امکان‌پذیر است.");
+      const calleeId=members.rows.find(m=>m.user_id!==req.user.id)?.user_id;
+      const blocked=await pool.query("SELECT 1 FROM blocks WHERE (blocker_id=$1 AND blocked_id=$2) OR (blocker_id=$2 AND blocked_id=$1)",[req.user.id,calleeId]);
+      if(blocked.rowCount) return fail(res,403,"به‌دلیل تنظیمات مسدودسازی امکان تماس وجود ندارد.");
+      await pool.query("UPDATE voice_calls SET status='missed',ended_at=now(),updated_at=now() WHERE conversation_id=$1 AND status='ringing' AND created_at<now()-interval '45 seconds'",[req.params.id]);
+      const active=await pool.query("SELECT id FROM voice_calls WHERE conversation_id=$1 AND status IN ('ringing','active') LIMIT 1",[req.params.id]);
+      if(active.rowCount) return fail(res,409,"در این گفت‌وگو تماس دیگری در جریان است.");
+      const callId=id();
+      await pool.query("INSERT INTO voice_calls(id,conversation_id,caller_id,callee_id,call_type,offer) VALUES($1,$2,$3,$4,$5,$6::jsonb)",[callId,req.params.id,req.user.id,calleeId,callType,JSON.stringify(offer)]);
+      res.status(201).json({ok:true,callId,status:"ringing"});
+    } catch(e) { if(e.code==="23505") return fail(res,409,"در این گفت‌وگو تماس دیگری در جریان است."); next(e); }
+  });
+
+  app.get("/api/calls/:id", requireUser, async (req,res,next) => {
+    try {
+      const result=await pool.query(`
+        SELECT id,conversation_id,caller_id,callee_id,call_type,status,offer,answer,created_at
+        FROM voice_calls WHERE id=$1 AND (caller_id=$2 OR callee_id=$2)
+      `,[req.params.id,req.user.id]);
+      if(!result.rowCount) return fail(res,404,"تماس پیدا نشد.");
+      const call=result.rows[0];
+      if(call.status==="ringing"&&new Date(call.created_at).getTime()<Date.now()-45000){
+        await pool.query("UPDATE voice_calls SET status='missed',ended_at=now(),updated_at=now() WHERE id=$1 AND status='ringing'",[call.id]);
+        call.status="missed";
+      }
+      const candidates=await pool.query("SELECT id,candidate FROM voice_call_candidates WHERE call_id=$1 AND sender_id<>$2 ORDER BY created_at ASC LIMIT 256",[call.id,req.user.id]);
+      res.json({call,candidates:candidates.rows});
+    } catch(e) { next(e); }
+  });
+
+  app.post("/api/calls/:id/answer", requireUser, async (req,res,next) => {
+    try {
+      if(!validOrigin(req)) return fail(res,403,"درخواست نامعتبر است.");
+      const answer=validCallDescription(req.body?.answer);
+      if(!answer||answer.type!=="answer") return fail(res,400,"پاسخ تماس معتبر نیست.");
+      const result=await pool.query("UPDATE voice_calls SET answer=$1::jsonb,status='active',updated_at=now() WHERE id=$2 AND callee_id=$3 AND status='ringing' AND created_at>now()-interval '45 seconds' RETURNING id",[JSON.stringify(answer),req.params.id,req.user.id]);
+      if(!result.rowCount) return fail(res,409,"این تماس دیگر در دسترس نیست.");
+      res.json({ok:true,status:"active"});
+    } catch(e) { next(e); }
+  });
+
+  app.post("/api/calls/:id/candidates", requireUser, async (req,res,next) => {
+    try {
+      if(!validOrigin(req)) return fail(res,403,"درخواست نامعتبر است.");
+      const c=req.body?.candidate;
+      if(!c||typeof c!=="object"||typeof c.candidate!=="string"||!c.candidate.length||c.candidate.length>4096||
+         (c.sdpMid!==null&&c.sdpMid!==undefined&&typeof c.sdpMid!=="string")||
+         (c.sdpMLineIndex!==null&&c.sdpMLineIndex!==undefined&&!Number.isInteger(c.sdpMLineIndex))) return fail(res,400,"داده اتصال تماس معتبر نیست.");
+      const member=await pool.query("SELECT id FROM voice_calls WHERE id=$1 AND (caller_id=$2 OR callee_id=$2) AND status IN ('ringing','active')",[req.params.id,req.user.id]);
+      if(!member.rowCount) return fail(res,404,"تماس فعال پیدا نشد.");
+      const count=await pool.query("SELECT count(*)::int total FROM voice_call_candidates WHERE call_id=$1",[req.params.id]);
+      if(count.rows[0].total>=256) return fail(res,429,"تعداد داده‌های اتصال این تماس بیش از حد مجاز است.");
+      await pool.query("INSERT INTO voice_call_candidates(id,call_id,sender_id,candidate) VALUES($1,$2,$3,$4::jsonb)",[id(),req.params.id,req.user.id,JSON.stringify({candidate:c.candidate,sdpMid:c.sdpMid??null,sdpMLineIndex:c.sdpMLineIndex??null,usernameFragment:c.usernameFragment??null})]);
+      res.status(201).json({ok:true});
+    } catch(e) { next(e); }
+  });
+
+  app.post("/api/calls/:id/decline", requireUser, async (req,res,next) => {
+    try {
+      if(!validOrigin(req)) return fail(res,403,"درخواست نامعتبر است.");
+      const result=await pool.query("UPDATE voice_calls SET status='declined',ended_at=now(),updated_at=now() WHERE id=$1 AND callee_id=$2 AND status='ringing' RETURNING id",[req.params.id,req.user.id]);
+      if(!result.rowCount) return fail(res,404,"تماس ورودی پیدا نشد.");
+      res.json({ok:true});
+    } catch(e) { next(e); }
+  });
+
+  app.post("/api/calls/:id/end", requireUser, async (req,res,next) => {
+    try {
+      if(!validOrigin(req)) return fail(res,403,"درخواست نامعتبر است.");
+      const result=await pool.query("UPDATE voice_calls SET status='ended',ended_at=now(),updated_at=now() WHERE id=$1 AND (caller_id=$2 OR callee_id=$2) AND status IN ('ringing','active') RETURNING id",[req.params.id,req.user.id]);
+      if(!result.rowCount) return fail(res,404,"تماس فعالی پیدا نشد.");
+      res.json({ok:true});
+    } catch(e) { next(e); }
+  });
+
   app.get("/api/conversations", requireUser, async (req,res,next) => {
     try {
       const { rows } = await pool.query(`
