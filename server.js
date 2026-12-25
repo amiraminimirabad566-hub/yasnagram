@@ -228,8 +228,10 @@ app.post("/api/auth/verify-2fa",async(req,res,next)=>{try{
  if(!originOk(req))return jsonError(res,403,"درخواست نامعتبر است.");
  const token=String(req.body.challengeToken||""),code=String(req.body.code||"");
  if(!token||token.length>200)return jsonError(res,400,"درخواست تأیید معتبر نیست.");
- const challenge=await pool.query("SELECT c.user_id,t.secret FROM auth_login_challenges c JOIN user_totp t ON t.user_id=c.user_id AND t.enabled=true JOIN users u ON u.id=c.user_id AND u.is_active=true WHERE c.token_hash=$1 AND c.expires_at>now()",[hash(token)]);
- if(!challenge.rowCount||!verifyTotp(challenge.rows[0].secret,code))return jsonError(res,401,"کد دومرحله‌ای اشتباه است یا مهلت آن تمام شده است.");
+ const challenge=await pool.query("SELECT c.user_id,c.attempts,t.secret FROM auth_login_challenges c JOIN user_totp t ON t.user_id=c.user_id AND t.enabled=true JOIN users u ON u.id=c.user_id AND u.is_active=true WHERE c.token_hash=$1 AND c.expires_at>now()",[hash(token)]);
+ if(!challenge.rowCount)return jsonError(res,401,"درخواست تأیید پیدا نشد یا مهلت آن تمام شده است.");
+ if(challenge.rows[0].attempts>=8){await pool.query("DELETE FROM auth_login_challenges WHERE token_hash=$1",[hash(token)]);return jsonError(res,429,"تعداد تلاش‌های کد دومرحله‌ای بیش از حد مجاز است؛ دوباره وارد شو.");}
+ if(!verifyTotp(challenge.rows[0].secret,code)){await pool.query("UPDATE auth_login_challenges SET attempts=attempts+1 WHERE token_hash=$1",[hash(token)]);return jsonError(res,401,"کد دومرحله‌ای اشتباه است.");}
  const userId=challenge.rows[0].user_id;await pool.query("DELETE FROM auth_login_challenges WHERE token_hash=$1",[hash(token)]);
  if(await findAccountSlot(req,userId)===null)return jsonError(res,409,"حداکثر ۵ حساب می‌توانی هم‌زمان وارد نگه داری.");
  const tokenValue=random();await pool.query("INSERT INTO sessions(id,user_id,token_hash,expires_at) VALUES($1,$2,$3,now()+interval '7 days')",[crypto.randomUUID(),userId,hash(tokenValue)]);await saveAccountSession(req,res,userId,tokenValue);
