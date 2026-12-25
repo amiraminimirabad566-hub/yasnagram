@@ -2812,3 +2812,23 @@ body.auth-pending,body.auth-gate{background:#fff!important;min-height:100dvh}
     background: var(--surface); box-shadow: var(--shadow);
   }
 }
+
+
+/* Refined, minimal authentication screen */
+.auth-minimal-brand{gap:10px;margin-bottom:32px;color:#087db5;font-size:28px;font-weight:900;letter-spacing:-.8px;transition:opacity .18s ease}
+.auth-minimal-brand:hover{opacity:.88}
+.auth-minimal-brand img{width:58px;height:58px;object-fit:contain}
+.auth-gate-main>h2{margin-bottom:18px;font-size:23px;line-height:1.5;letter-spacing:-.25px}
+.auth-gate-main .auth-tabs{margin-bottom:18px;padding:4px;border:1px solid #e9eef3;border-radius:12px;background:#f7f9fb}
+.auth-gate-main .auth-tab{min-height:44px;border-radius:9px;transition:background .16s ease,color .16s ease,box-shadow .16s ease}
+.auth-gate-main .modal-form{gap:15px}
+.auth-gate-main .modal-form label{gap:8px;color:#34475b;font-size:12px;font-weight:750}
+.auth-gate-main .modal-form input{min-height:49px;border:1px solid #e1e7ed;border-radius:11px;background:#fff;box-shadow:0 1px 2px #142b3c05;transition:border-color .16s ease,box-shadow .16s ease}
+.auth-gate-main .modal-form input:hover{border-color:#c8d4df}
+.auth-gate-main .modal-form input:focus{border-color:#1688bf;box-shadow:0 0 0 3px #1688bf18}
+.auth-gate-main .primary-button{min-height:49px;border-radius:11px;background:#087db5;transition:background .16s ease,transform .16s ease}
+.auth-gate-main .primary-button:hover{background:#066b9d;transform:translateY(-1px)}
+.auth-gate-main .primary-button:disabled{opacity:.72;cursor:wait;transform:none}
+.auth-gate-main .auth-status{min-height:20px;line-height:1.8}
+.auth-gate-main .auth-status.error{color:#c23d51}
+@media(max-width:520px){.auth-minimal-brand{margin-bottom:28px;font-size:26px}.auth-minimal-brand img{width:54px;height:54px}.auth-gate-main>h2{font-size:21px}}
