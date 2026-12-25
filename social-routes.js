@@ -751,6 +751,9 @@ export async function installSocialFeatures(app, pool, requireUser) {
           AND ($1::text IS NULL OR p.user_id<>$1)
           AND NOT EXISTS(SELECT 1 FROM blocks b WHERE $1::text IS NOT NULL AND ((b.blocker_id=$1 AND b.blocked_id=u.id) OR (b.blocker_id=u.id AND b.blocked_id=$1)))
           AND ($1::text IS NULL OR NOT EXISTS(SELECT 1 FROM post_views v WHERE v.post_id=p.id AND v.user_id=$1))
+          AND ($1::text IS NULL OR NOT EXISTS(SELECT 1 FROM yasna_hidden_posts hp WHERE hp.user_id=$1 AND hp.post_id=p.id))
+          AND ($1::text IS NULL OR COALESCE((SELECT yp.recommendations_enabled FROM yasna_preferences yp WHERE yp.user_id=$1),true)=true)
+          AND ($1::text IS NULL OR NOT EXISTS(SELECT 1 FROM post_hashtags ph JOIN yasna_preferences yp ON yp.user_id=$1 WHERE ph.post_id=p.id AND ph.tag=ANY(yp.muted_topics)))
         ORDER BY followed_author DESC,interest_score DESC,likes_count DESC,p.created_at DESC
         LIMIT 30
       `,[viewer]);
