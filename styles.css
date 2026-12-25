@@ -2885,3 +2885,8 @@ body.auth-pending,body.auth-gate{background:#fff!important;min-height:100dvh}
 .yasna-call-audio{width:100%;margin:12px 0}
 .yasna-call-controls{display:flex;justify-content:center;gap:10px;margin-top:14px}
 .message-audio,.message-voice-preview{display:block;width:min(280px,100%);max-width:100%;margin:8px 0}
+
+.creator-live-stage{margin-top:14px;padding:12px;border:1px solid var(--line);border-radius:14px;background:var(--surface)}
+.creator-live-stage video{display:block;width:100%;max-height:42dvh;object-fit:contain;background:#101820;border-radius:12px;margin:10px auto}
+.creator-live-remote{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:8px}
+.creator-live-remote video{margin:0}
