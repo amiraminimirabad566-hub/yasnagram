@@ -75,7 +75,7 @@
     callSignalTimer=setInterval(async()=>{
       if(!activeRtcCall)return;
       try{
-        const data=await request("/api/calls/"+encodeURIComponent(activeRtcCall.id)+"/signals?after="+activeRtcCall.after);
+        const callInfo=await request("/api/calls/"+encodeURIComponent(activeRtcCall.id));if(["declined","ended"].includes(callInfo.call?.status)){callStatus.textContent=callInfo.call.status==="declined"?"تماس رد شد.":"تماس پایان یافت.";setTimeout(()=>{if(activeRtcCall)endActiveCall("ended")},1200);return;}const data=await request("/api/calls/"+encodeURIComponent(activeRtcCall.id)+"/signals?after="+activeRtcCall.after);
         for(const signal of data.signals||[]){
           activeRtcCall.after=Math.max(activeRtcCall.after,Number(signal.id)||0);
           const payload=signal.payload||{},pc=activeRtcCall.pc;
@@ -110,7 +110,7 @@
     if(!navigator.mediaDevices?.getUserMedia||!window.RTCPeerConnection)return toast("تماس در این مرورگر پشتیبانی نمی‌شود.");
     try{
       const data=await request("/api/conversations/"+encodeURIComponent(activeConversation)+"/members");
-      const other=(data.members||[]).find(member=>String(member.id)!==String(window.__yasnaOwnId||window.__yasnagramUserId));
+      const other=(data.members||[])[0];
       if(!other)return toast("عضو دیگری برای تماس در این گفت‌وگو پیدا نشد.");
       const created=await request("/api/calls",{method:"POST",body:JSON.stringify({username:other.username,type})});
       await prepareCall(null,created.call.id,type,"caller");
@@ -146,7 +146,7 @@
       voiceRecorder.onstop=()=>{
         const blob=new Blob(voiceChunks,{type:voiceRecorder.mimeType||"audio/webm"});
         if(blob.size>5*1024*1024){toast("حجم پیام صوتی بیش از ۵ مگابایت است.");voiceFile=null;}
-        else{voiceFile=new File([blob],"voice-note.webm",{type:blob.type||"audio/webm"});imagePreview.replaceChildren();const audio=el("audio","message-voice-preview");audio.controls=true;audio.src=URL.createObjectURL(blob);const remove=el("button","message-tool","حذف پیام صوتی");remove.type="button";remove.onclick=()=>{voiceFile=null;imagePreview.hidden=true;imagePreview.replaceChildren();};imagePreview.append(audio,remove);imagePreview.hidden=false;toast("پیام صوتی آماده ارسال است.");}
+        else{const rawType=voiceRecorder.mimeType||blob.type||"audio/webm",normalizedType=rawType.startsWith("audio/ogg")?"audio/ogg":rawType.startsWith("audio/mp4")?"audio/mp4":"audio/webm";voiceFile=new File([blob],"voice-note."+normalizedType.split("/")[1],{type:normalizedType});imagePreview.replaceChildren();const audio=el("audio","message-voice-preview");audio.controls=true;audio.src=URL.createObjectURL(blob);const remove=el("button","message-tool","حذف پیام صوتی");remove.type="button";remove.onclick=()=>{voiceFile=null;imagePreview.hidden=true;imagePreview.replaceChildren();};imagePreview.append(audio,remove);imagePreview.hidden=false;toast("پیام صوتی آماده ارسال است.");}
         voiceStream?.getTracks().forEach(track=>track.stop());voiceStream=null;micButton.textContent="♩";if(voiceTimer)clearTimeout(voiceTimer);
       };
       voiceRecorder.start();micButton.textContent="■";toast("در حال ضبط؛ برای پایان دوباره دکمه میکروفون را بزن.");
