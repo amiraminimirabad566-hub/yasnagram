@@ -277,6 +277,34 @@ app.post("/api/auth/logout",async(req,res,next)=>{try{
  else res.cookie("yasnagram_active_slot",String(nextSlot),cookieOptions);
  res.json({ok:true,active_slot:nextSlot});
 }catch(e){next(e)}});
+app.delete("/api/auth/account",async(req,res,next)=>{try{
+ if(!originOk(req))return jsonError(res,403,"درخواست نامعتبر است.");
+ const user=await currentUser(req);if(!user)return jsonError(res,401,"ابتدا وارد حساب شو.");
+ const confirmUsername=String(req.body.username||"").trim().toLowerCase();
+ if(confirmUsername!==String(user.username).toLowerCase())return jsonError(res,400,"برای تأیید حذف، نام کاربری را دقیق وارد کن.");
+ const found=await pool.query("SELECT password_hash FROM users WHERE id=$1 AND is_active=true",[user.id]);
+ if(!found.rowCount)return jsonError(res,404,"حساب پیدا نشد.");
+ const passwordHash=found.rows[0].password_hash;
+ if(passwordHash){
+  const password=String(req.body.password||"");if(!password||password.length>128)return jsonError(res,400,"رمز عبور فعلی را وارد کن.");
+  const parts=passwordHash.split("$");if(parts.length!==3||parts[0]!=="pbkdf2-sha256")return jsonError(res,401,"تأیید رمز عبور این حساب ممکن نیست.");
+  const actual=crypto.pbkdf2Sync(password,Buffer.from(parts[1],"hex"),310000,32,"sha256").toString("hex");
+  if(!crypto.timingSafeEqual(Buffer.from(actual,"hex"),Buffer.from(parts[2],"hex")))return jsonError(res,401,"رمز عبور فعلی درست نیست.");
+ }
+ const slotsToClear=[];
+ for(let slot=0;slot<5;slot++){
+  const token=readCookie(req,"yasnagram_session_"+slot);if(!token)continue;
+  const session=await pool.query("SELECT user_id FROM sessions WHERE token_hash=$1 AND expires_at>now()",[hash(token)]);
+  if(session.rows[0]?.user_id===user.id)slotsToClear.push(slot);
+ }
+ await pool.query("DELETE FROM users WHERE id=$1",[user.id]);
+ for(const slot of slotsToClear)res.clearCookie("yasnagram_session_"+slot,{...cookieOptions,maxAge:0});
+ let nextSlot=null;for(let slot=0;slot<5;slot++){if(!slotsToClear.includes(slot)&&await accountTokenForSlot(req,slot)){nextSlot=slot;break}}
+ if(nextSlot===null)res.clearCookie("yasnagram_active_slot",{...cookieOptions,maxAge:0});
+ else res.cookie("yasnagram_active_slot",String(nextSlot),cookieOptions);
+ res.clearCookie("yasnagram_session",{...cookieOptions,maxAge:0});
+ res.json({ok:true,active_slot:nextSlot});
+}catch(e){next(e)}});
 app.get("/api/profile",requireUser,async(req,res)=>res.json({user:publicUser(req.user)}));
 app.get("/api/account/sessions",requireUser,async(req,res,next)=>{try{
  const slot=accountSlot(req),token=slot===null?readCookie(req,"yasnagram_session"):readCookie(req,"yasnagram_session_"+slot),currentHash=token?hash(token):"";

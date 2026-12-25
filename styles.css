@@ -2851,3 +2851,12 @@ body.auth-pending,body.auth-gate{background:#fff!important;min-height:100dvh}
   .ig-nav-item > span svg { width: 27px; height: 27px; }
   .ig-account { justify-content: center; padding: 14px 0; }
 }
+
+/* Keep account management reachable while the desktop rail stays icon-only */
+.account-avatar-button{appearance:none;cursor:pointer;border:0;padding:0;font:inherit;transition:transform .16s ease,box-shadow .16s ease}
+.account-avatar-button:hover,.account-avatar-button:focus-visible{transform:scale(1.06);box-shadow:0 0 0 3px #087fbd22;outline:none}
+.account-delete-toggle{margin-top:12px;color:#b43b4b;border-color:#f0cbd1}
+.account-delete-form{margin-top:12px;padding:12px;border:1px solid #f0cbd1;border-radius:12px;background:#fffafa}
+.account-delete-warning{margin:0;color:#9f3342;font-size:12px;line-height:1.9}
+.danger-button{min-height:44px;padding:9px 14px;border:0;border-radius:10px;background:#b83245;color:#fff;font-size:12px;font-weight:800;cursor:pointer}
+.danger-button:disabled{opacity:.6;cursor:wait}

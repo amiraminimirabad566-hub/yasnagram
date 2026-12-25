@@ -303,6 +303,7 @@ async function reviewAdminReel(id,status,button){
 function bind(){
 $("#authDialog")?.addEventListener("cancel",event=>{if(!state.user)event.preventDefault()});
 $("#authOpen")?.addEventListener("click",()=>{authView();$("#authDialog").showModal();if(state.authAvailable===null)checkSession()});
+$("#headerAvatar")?.addEventListener("click",()=>{authView();$("#authDialog").showModal();if(state.authAvailable===null)checkSession()});
 
 $("#adminOpen")?.addEventListener("click",()=>{$("#adminDialog").showModal();loadAdminReports()});$("#refreshReports")?.addEventListener("click",loadAdminReports);$("#adminReelsOpen")?.addEventListener("click",()=>{$("#adminReelsDialog").showModal();loadAdminReels()});$("#refreshAdminReels")?.addEventListener("click",loadAdminReels);
 document.querySelectorAll("[data-auth-mode]").forEach(b=>b.addEventListener("click",()=>authView(b.dataset.authMode)));
@@ -315,6 +316,22 @@ $("#loginForm")?.addEventListener("submit",async e=>{e.preventDefault();const fo
 $("#registerForm")?.addEventListener("submit",async e=>{e.preventDefault();const button=e.submitter;button.disabled=true;authMessage("در حال ساخت حساب...");try{const data=await authRequest("/api/auth/register",{username:$("#registerUsername").value.trim(),email:$("#registerEmail").value.trim(),phone:$("#registerPhone").value.trim(),password:$("#registerPassword").value});state.addingAccount=false;setUser(data.user);$("#registerPassword").value="";$("#authDialog").close();toast("حسابت ساخته شد.")}catch(err){authMessage(err.message,true)}finally{button.disabled=false}});
 $("#logoutButton")?.addEventListener("click",async()=>{try{await authRequest("/api/auth/logout",{});state.addingAccount=false;await checkSession();if(!state.user){authView("login");$("#authDialog").showModal();toast("از حساب خارج شدی.")}else{await refreshServerPosts();toast("حساب بعدی فعال شد.")}}catch(err){authMessage(err.message,true)}});
 $("#addAccountButton")?.addEventListener("click",()=>{state.addingAccount=true;authView("login");$("#loginIdentity").focus()});
+$("#showDeleteAccount")?.addEventListener("click",()=>{$("#deleteAccountForm").hidden=false;$("#deleteAccountUsername").value="";$("#deleteAccountPassword").value="";$("#deleteAccountUsername").focus()});
+$("#cancelDeleteAccount")?.addEventListener("click",()=>{$("#deleteAccountForm").hidden=true;$("#deleteAccountPassword").value=""});
+$("#deleteAccountForm")?.addEventListener("submit",async e=>{
+ e.preventDefault();
+ if(!state.user)return authMessage("ابتدا وارد حساب شو.",true);
+ if(!confirm("حذف دائمی حساب @"+state.user.username+" و تمام اطلاعات وابسته به آن؟ این کار قابل بازگشت نیست."))return;
+ const button=e.submitter||e.currentTarget.querySelector('button[type="submit"]');button.disabled=true;authMessage("در حال حذف امن حساب...");
+ try{
+  const response=await fetch("/api/auth/account",{method:"DELETE",credentials:"same-origin",headers:{"content-type":"application/json"},body:JSON.stringify({username:$("#deleteAccountUsername").value.trim(),password:$("#deleteAccountPassword").value})});
+  const data=await response.json().catch(()=>({}));if(!response.ok)throw new Error(data.error||"حذف حساب انجام نشد.");
+  state.addingAccount=false;await checkSession();
+  if(state.user){await refreshServerPosts();await refreshAccountSwitcher();toast("حساب حذف شد؛ حساب دیگر فعال شد.");}
+  else{authView("register");if(!$("#authDialog").open)$("#authDialog").showModal();toast("حساب و اطلاعات وابسته به آن حذف شد.");}
+ }catch(err){authMessage(err.message,true);}
+ finally{button.disabled=false;}
+});
 document.querySelectorAll("[data-auth-mode]").forEach(button=>button.addEventListener("click",()=>authView(button.dataset.authMode)));
 $("#postForm")?.addEventListener("submit",async e=>{e.preventDefault();const v=$("#postInput").value.trim(),files=Array.from($("#postMediaInput")?.files||[]);if(!v&&!files.length)return;if(!state.user){toast("برای انتشار پست ابتدا وارد حساب شو.");$("#authDialog").showModal();authView("login");return}if(bad(v))return toast("این محتوا با قوانین ایمنی سازگار نیست.");if(files.length>4)return toast("حداکثر ۴ عکس برای هر پست مجاز است.");if(files.some(f=>!["image/jpeg","image/png","image/webp"].includes(f.type)||f.size>2*1024*1024)||files.reduce((n,f)=>n+f.size,0)>8*1024*1024)return toast("هر عکس حداکثر ۲ مگابایت و مجموع عکس‌ها حداکثر ۸ مگابایت باشد.");const submit=e.submitter;submit.disabled=true;try{const mediaItems=await Promise.all(files.map(file=>new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve({mediaType:file.type,mediaBase64:String(reader.result).split(",")[1]||""});reader.onerror=reject;reader.readAsDataURL(file)})));const response=await fetch("/api/posts",{method:"POST",credentials:"same-origin",headers:{"content-type":"application/json"},body:JSON.stringify({body:v,mediaItems})});const data=await response.json().catch(()=>({}));if(!response.ok)throw new Error(data.error||"انتشار پست انجام نشد.");$("#postInput").value="";$("#postMediaInput").value="";$("#mediaFileName").textContent="تا ۴ عکس · هر عکس حداکثر ۲ مگابایت";$("#charCount").textContent="۰ / ۱۲۰۰";state.filter="all";if(data.status==="pending")toast(data.message||"پست برای بررسی نگه داشته شد.");else{await refreshServerPosts();toast("پست در یسناگرام منتشر شد.")}}catch(err){toast(err.message)}finally{submit.disabled=false}});
 $("#postInput")?.addEventListener("input",e=>$("#charCount").textContent=fa(e.target.value.length)+" / ۱۲۰۰");
