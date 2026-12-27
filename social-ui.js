@@ -216,15 +216,19 @@
   let voiceRecorder=null,voiceStream=null,voiceChunks=[],voiceBlob=null,voiceTimer=null,voicePreviewUrl=null;
   function clearVoicePreview(){if(voicePreviewUrl)URL.revokeObjectURL(voicePreviewUrl);voicePreviewUrl=null;voiceBlob=null;voicePreview.replaceChildren();voicePreview.hidden=true;micButton.textContent="♩";micButton.classList.remove("recording");micButton.disabled=false;}
   async function sendVoiceMessage(){
-    if(!voiceBlob||!activeConversation)return;
+    const sendVoice=voicePreview.querySelector("[data-send-voice]");
+    if(!voiceBlob){toast("ابتدا پیام صوتی را ضبط کن.");return;}
+    if(!activeConversation){toast("ابتدا یک گفت‌وگو انتخاب کن.");return;}
     const blob=voiceBlob,mimeType=String(blob.type||"audio/webm").split(";")[0].toLowerCase();
     if(blob.size>5*1024*1024||!["audio/webm","audio/ogg","audio/mp4","audio/mpeg","audio/wav"].includes(mimeType)){toast("فرمت پیام صوتی معتبر نیست یا حجم آن بیش از ۵ مگابایت است.");return;}
-    const sendVoice=voicePreview.querySelector("[data-send-voice]");if(sendVoice)sendVoice.disabled=true;
+    if(sendVoice){sendVoice.disabled=true;sendVoice.textContent="در حال ارسال…";}
     try{
-      const encoded=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(String(reader.result).split(",")[1]||"");reader.onerror=reject;reader.readAsDataURL(blob);});
-      await request("/api/conversations/"+encodeURIComponent(activeConversation)+"/messages",{method:"POST",body:JSON.stringify({body:"",mediaType:mimeType,mediaBase64:encoded,replyToId:messageInput.dataset.replyTo||null})});
-      delete messageInput.dataset.replyTo;replyBanner.hidden=true;messageInput.placeholder="پیامت را بنویس...";clearVoicePreview();await loadMessages(activeConversation,threadTitle.textContent);await loadConversations();
-    }catch(err){toast(err.message);if(sendVoice)sendVoice.disabled=false;}
+      const encoded=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(String(reader.result).split(",")[1]||"");reader.onerror=()=>reject(new Error("خواندن فایل صوتی ناموفق بود."));reader.readAsDataURL(blob);});
+      if(!encoded)throw new Error("فایل صوتی خالی است؛ دوباره ضبط کن.");
+      await request("/api/conversations/"+encodeURIComponent(activeConversation)+"/messages",{method:"POST",body:JSON.stringify({body:"",mediaType,mimeType,mediaBase64:encoded,replyToId:messageInput.dataset.replyTo||null})});
+      delete messageInput.dataset.replyTo;replyBanner.hidden=true;messageInput.placeholder="پیامت را بنویس...";clearVoicePreview();
+      await loadMessages(activeConversation,threadTitle.textContent);await loadConversations();toast("پیام صوتی ارسال شد.");
+    }catch(err){toast(err.message||"ارسال پیام صوتی ناموفق بود.");if(sendVoice){sendVoice.disabled=false;sendVoice.textContent="تلاش دوباره برای ارسال";}}
   }
   micButton.addEventListener("click",async()=>{
     if(voiceRecorder?.state==="recording"){voiceRecorder.stop();return;}
