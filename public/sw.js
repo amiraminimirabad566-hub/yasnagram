@@ -1,7 +1,16 @@
 const CACHE_PREFIX = "yasnagram-pwa-";
-const CACHE_VERSION = "v1";
+const CACHE_VERSION = "v2";
 const CACHE_NAME = CACHE_PREFIX + CACHE_VERSION;
-const CORE_ASSETS = ["/", "/index.html", "/offline.html", "/manifest.webmanifest", "/assets/yasna-mark.svg", "/icons/icon-192.png", "/icons/icon-512.png", "/icons/apple-touch-icon.png"];
+const CORE_ASSETS = [
+  "/",
+  "/index.html",
+  "/offline.html",
+  "/manifest.webmanifest",
+  "/assets/yasna-mark.svg",
+  "/icons/icon-192.png",
+  "/icons/icon-512.png",
+  "/icons/apple-touch-icon.png"
+];
 
 self.addEventListener("install", event => {
   event.waitUntil((async () => {
@@ -14,7 +23,11 @@ self.addEventListener("install", event => {
 self.addEventListener("activate", event => {
   event.waitUntil((async () => {
     const names = await caches.keys();
-    await Promise.all(names.filter(name => name.startsWith(CACHE_PREFIX) && name !== CACHE_NAME).map(name => caches.delete(name)));
+    await Promise.all(
+      names
+        .filter(name => name.startsWith(CACHE_PREFIX) && name !== CACHE_NAME)
+        .map(name => caches.delete(name))
+    );
     await self.clients.claim();
   })());
 });
@@ -22,6 +35,7 @@ self.addEventListener("activate", event => {
 self.addEventListener("fetch", event => {
   const request = event.request;
   if (request.method !== "GET") return;
+
   const url = new URL(request.url);
   if (url.origin !== self.location.origin || url.pathname.startsWith("/api/")) return;
 
@@ -35,7 +49,12 @@ self.addEventListener("fetch", event => {
         }
         return response;
       } catch {
-        return (await caches.match("/index.html")) || (await caches.match("/offline.html"));
+        return (await caches.match("/index.html")) ||
+          (await caches.match("/offline.html")) ||
+          new Response("اتصال اینترنت برقرار نیست.", {
+            status: 503,
+            headers: { "Content-Type": "text/plain; charset=utf-8" }
+          });
       }
     })());
     return;
@@ -43,19 +62,25 @@ self.addEventListener("fetch", event => {
 
   const isStatic = /\.(?:js|css|svg|png|webp|ico|webmanifest|woff2?)$/i.test(url.pathname);
   if (!isStatic) return;
+
   event.respondWith((async () => {
     const cache = await caches.open(CACHE_NAME);
     const cached = await cache.match(request);
-    const network = fetch(request).then(response => {
-      if (response && response.ok && response.type === "basic" && !/private|no-store/i.test(response.headers.get("Cache-Control") || "")) {
-        cache.put(request, response.clone());
+    if (cached) return cached;
+
+    try {
+      const response = await fetch(request);
+      if (
+        response &&
+        response.ok &&
+        response.type === "basic" &&
+        !/private|no-store/i.test(response.headers.get("Cache-Control") || "")
+      ) {
+        await cache.put(request, response.clone());
       }
       return response;
-    }).catch(() => null);
-    if (cached) {
-      event.waitUntil(network);
-      return cached;
+    } catch {
+      return new Response("", { status: 504, statusText: "Offline" });
     }
-    return (await network) || new Response("", {status: 504, statusText: "Offline"});
   })());
 });
