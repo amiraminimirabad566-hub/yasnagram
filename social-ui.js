@@ -225,7 +225,7 @@
     try{
       const encoded=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(String(reader.result).split(",")[1]||"");reader.onerror=()=>reject(new Error("خواندن فایل صوتی ناموفق بود."));reader.readAsDataURL(blob);});
       if(!encoded)throw new Error("فایل صوتی خالی است؛ دوباره ضبط کن.");
-      await request("/api/conversations/"+encodeURIComponent(activeConversation)+"/messages",{method:"POST",body:JSON.stringify({body:"",mediaType,mimeType,mediaBase64:encoded,replyToId:messageInput.dataset.replyTo||null})});
+      await request("/api/conversations/"+encodeURIComponent(activeConversation)+"/messages",{method:"POST",body:JSON.stringify({body:"",mediaType,mediaBase64:encoded,replyToId:messageInput.dataset.replyTo||null})});
       delete messageInput.dataset.replyTo;replyBanner.hidden=true;messageInput.placeholder="پیامت را بنویس...";clearVoicePreview();
       await loadMessages(activeConversation,threadTitle.textContent);await loadConversations();toast("پیام صوتی ارسال شد.");
     }catch(err){toast(err.message||"ارسال پیام صوتی ناموفق بود.");if(sendVoice){sendVoice.disabled=false;sendVoice.textContent="تلاش دوباره برای ارسال";}}
