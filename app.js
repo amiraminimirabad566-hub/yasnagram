@@ -374,7 +374,7 @@ $("#deleteAccountForm")?.addEventListener("submit",async e=>{
  finally{button.disabled=false;}
 });
 document.querySelectorAll("[data-auth-mode]").forEach(button=>button.addEventListener("click",()=>authView(button.dataset.authMode)));
-$("#postForm")?.addEventListener("submit",async e=>{e.preventDefault();const v=$("#postInput").value.trim(),files=Array.from($("#postMediaInput")?.files||[]);if(!v&&!files.length)return;if(!state.user){toast("برای انتشار پست ابتدا وارد حساب شو.");$("#authDialog").showModal();authView("login");return}if(bad(v))return toast("این محتوا با قوانین ایمنی سازگار نیست.");if(files.length>4)return toast("حداکثر ۴ عکس برای هر پست مجاز است.");if(files.some(f=>!["image/jpeg","image/png","image/webp"].includes(f.type)||f.size>2*1024*1024)||files.reduce((n,f)=>n+f.size,0)>8*1024*1024)return toast("هر عکس حداکثر ۲ مگابایت و مجموع عکس‌ها حداکثر ۸ مگابایت باشد.");const submit=e.submitter;submit.disabled=true;try{const mediaItems=await Promise.all(files.map(file=>new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve({mediaType:file.type,mediaBase64:String(reader.result).split(",")[1]||""});reader.onerror=reject;reader.readAsDataURL(file)})));const response=await fetch("/api/posts",{method:"POST",credentials:"same-origin",headers:{"content-type":"application/json"},body:JSON.stringify({body:v,mediaItems})});const data=await response.json().catch(()=>({}));if(!response.ok)throw new Error(data.error||"انتشار پست انجام نشد.");$("#postInput").value="";$("#postMediaInput").value="";$("#mediaFileName").textContent="تا ۴ عکس · هر عکس حداکثر ۲ مگابایت";$("#charCount").textContent="۰ / ۱۲۰۰";state.filter="all";if(data.status==="pending")toast(data.message||"پست برای بررسی نگه داشته شد.");else{await refreshServerPosts();toast("پست در یسناگرام منتشر شد.")}}catch(err){toast(err.message)}finally{submit.disabled=false}});
+$("#postForm")?.addEventListener("submit",async e=>{e.preventDefault();const v=$("#postInput").value.trim(),files=Array.from($("#postMediaInput")?.files||[]);if(!v&&!files.length)return;if(!state.user){toast("برای انتشار پست ابتدا وارد حساب شو.");$("#authDialog").showModal();authView("login");return}if(bad(v))return toast("این محتوا با قوانین ایمنی سازگار نیست.");if(files.length>10)return toast("حداکثر ۱۰ تصویر برای هر پست مجاز است.");if(files.some(f=>!["image/jpeg","image/png","image/webp"].includes(f.type)||f.size>8*1024*1024)||files.reduce((n,f)=>n+f.size,0)>60*1024*1024)return toast("هر تصویر حداکثر ۸ مگابایت و مجموع تصاویر حداکثر ۶۰ مگابایت باشد.");const submit=e.submitter;submit.disabled=true;try{const mediaItems=await Promise.all(files.map(file=>new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve({mediaType:file.type,mediaBase64:String(reader.result).split(",")[1]||""});reader.onerror=reject;reader.readAsDataURL(file)})));const response=await fetch("/api/posts",{method:"POST",credentials:"same-origin",headers:{"content-type":"application/json"},body:JSON.stringify({body:v,mediaItems})});const data=await response.json().catch(()=>({}));if(!response.ok)throw new Error(data.error||"انتشار پست انجام نشد.");$("#postInput").value="";$("#postMediaInput").value="";$("#mediaFileName").textContent="تا ۱۰ تصویر · هر تصویر حداکثر ۸ مگابایت";$("#charCount").textContent="۰ / ۱۲۰۰";state.filter="all";if(data.status==="pending")toast(data.message||"پست برای بررسی نگه داشته شد.");else{await refreshServerPosts();toast("پست در یسناگرام منتشر شد.")}}catch(err){toast(err.message)}finally{submit.disabled=false}});
 $("#postInput")?.addEventListener("input",e=>$("#charCount").textContent=fa(e.target.value.length)+" / ۱۲۰۰");
 $("#searchInput")?.addEventListener("input",render);
 document.querySelectorAll("[data-filter]").forEach(b=>b.onclick=async()=>{state.filter=b.dataset.filter;document.querySelectorAll("[data-filter]").forEach(x=>x.classList.toggle("active",x===b));if(state.filter==="saved"&&state.user){try{const response=await fetch("/api/saved",{credentials:"same-origin",cache:"no-store"});const data=await response.json();if(!response.ok)throw new Error(data.error||"ذخیره‌شده‌ها دریافت نشدند.");state.remoteSavedPosts=(data.posts||[]).map(p=>({id:p.id,userId:p.user_id,author:p.display_name||p.username,content:p.body,createdAt:Date.parse(p.created_at)||Date.now(),likes:p.likes_count||0,liked:!!p.liked,saved:true,comments:[],commentsCount:0,collectionName:p.collection_name||"عمومی",remote:true}));}catch(err){toast(err.message)}}else if(state.filter==="saved"&&!state.user){state.remoteSavedPosts=[];toast("برای دیدن ذخیره‌شده‌ها وارد حساب شو.")}render()});
@@ -440,33 +440,39 @@ async function openCloseFriendsManager(prefillUsername=""){
 }
 $("#addCloseFriend")?.addEventListener("click",async()=>{if(!state.user){toast("ابتدا وارد حساب شو.");return;}const username=$("#closeFriendUsername").value.trim();if(!username)return toast("نام کاربری را وارد کن.");try{const response=await fetch("/api/close-friends",{method:"POST",credentials:"same-origin",headers:{"content-type":"application/json"},body:JSON.stringify({username})});const data=await response.json();if(!response.ok)throw new Error(data.error||"افزودن انجام نشد.");$("#closeFriendUsername").value="";await refreshCloseFriends();toast("به فهرست دوستان نزدیک اضافه شد.");}catch(e){toast(e.message)}});
 async function fileBase64(file){return await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(String(reader.result).split(",")[1]||"");reader.onerror=reject;reader.readAsDataURL(file)});}
-$("#storyForm")?.addEventListener("submit",async e=>{
- e.preventDefault();const file=$("#storyMediaInput")?.files?.[0],music=$("#storyMusicInput")?.files?.[0],caption=$("#storyInput").value.trim(),overlayText=$("#storyOverlayInput").value.trim(),audience=$("#storyAudience").value;
+let storyPublishing=false;
+async function publishStory(e){
+ if(e?.preventDefault)e.preventDefault();
+ if(storyPublishing)return;
+ const file=$("#storyMediaInput")?.files?.[0],music=$("#storyMusicInput")?.files?.[0],caption=$("#storyInput")?.value.trim()||"",overlayText=$("#storyOverlayInput")?.value.trim()||"",audience=$("#storyAudience")?.value||"public";
  if(!caption&&!file&&!overlayText)return toast("متن یا رسانه استوری را وارد کن.");
  if(!state.user){toast("برای انتشار استوری ابتدا وارد حساب شو.");$("#authDialog").showModal();authView("login");return;}
  if(bad(caption)||bad(overlayText))return toast("این متن برای استوری مجاز نیست.");
- if(file&&file.size>5*1024*1024)return toast("رسانه استوری حداکثر ۵ مگابایت باشد.");
- if(music&&(!["audio/mpeg","audio/mp4","audio/ogg","audio/wav"].includes(music.type)||music.size>2*1024*1024))return toast("موسیقی باید MP3، M4A، OGG یا WAV و حداکثر ۲ مگابایت باشد.");
- const button=$("#storyPublishButton"),formButton=e.submitter;button.disabled=true;if(formButton)formButton.disabled=true;
+ if(file&&file.size>50*1024*1024)return toast("حجم رسانه استوری بیشتر از ۵۰ مگابایت است.");
+ if(music&&(!["audio/mpeg","audio/mp4","audio/ogg","audio/wav"].includes(music.type)||music.size>10*1024*1024))return toast("موسیقی باید MP3، M4A، OGG یا WAV و حداکثر ۱۰ مگابایت باشد.");
+ const button=$("#storyPublishButton");storyPublishing=true;button.disabled=true;button.setAttribute("aria-busy","true");button.textContent="…";
  try{
   let mediaBase64="",mediaType=file?.type||"";
   if(file&&file.type.startsWith("image/")){
    const img=new Image();img.src=storyMediaUrl;await img.decode();
-   const canvas=document.createElement("canvas");canvas.width=img.naturalWidth;canvas.height=img.naturalHeight;
-   const ctx=canvas.getContext("2d");ctx.filter=storyFilters[storyFilterIndex];ctx.drawImage(img,0,0);ctx.filter="none";
-   if(storyCanvas.width===canvas.width&&storyCanvas.height===canvas.height)ctx.drawImage(storyCanvas,0,0);
+   const scale=Math.min(1,2560/Math.max(img.naturalWidth,img.naturalHeight));
+   const canvas=document.createElement("canvas");canvas.width=Math.max(1,Math.round(img.naturalWidth*scale));canvas.height=Math.max(1,Math.round(img.naturalHeight*scale));
+   const ctx=canvas.getContext("2d");ctx.filter=storyFilters[storyFilterIndex];ctx.drawImage(img,0,0,canvas.width,canvas.height);ctx.filter="none";
+   if(storyCanvas.width>1&&storyCanvas.height>1)ctx.drawImage(storyCanvas,0,0,canvas.width,canvas.height);
    if(overlayText){ctx.fillStyle="#0008";ctx.fillRect(canvas.width*.06,canvas.height*.72,canvas.width*.88,Math.min(canvas.height*.18,150));ctx.fillStyle="#fff";ctx.textAlign="center";ctx.font="bold "+Math.max(28,canvas.width*.045)+"px sans-serif";ctx.fillText(overlayText.slice(0,70),canvas.width/2,canvas.height*.82,canvas.width*.82);}
    const dataUrl=canvas.toDataURL(file.type==="image/png"?"image/png":"image/jpeg",.88);mediaBase64=dataUrl.split(",")[1]||"";mediaType=dataUrl.slice(5,dataUrl.indexOf(";"));
   }else if(file){mediaBase64=await fileBase64(file);}
   const musicBase64=music?await fileBase64(music):"";
   const combinedText=[caption,overlayText&&!file?overlayText:""].filter(Boolean).join(" · ").slice(0,160);
   const response=await fetch("/api/stories",{method:"POST",credentials:"same-origin",headers:{"content-type":"application/json"},body:JSON.stringify({text:combinedText,mediaType,mediaBase64,audience,musicType:music?.type||"",musicBase64})});
-  const data=await response.json();if(!response.ok)throw new Error(data.error||"انتشار استوری انجام نشد.");
+  const data=await response.json().catch(()=>({}));if(!response.ok)throw new Error(data.error||"انتشار استوری انجام نشد.");
   $("#storyDialog").close();resetStoryEditor();
   if(data.status==="pending")toast(data.message||"استوری برای بررسی نگه داشته شد.");else{await refreshServerStories();toast(audience==="close_friends"?"استوری برای دوستان نزدیک منتشر شد.":"استوری برای ۲۴ ساعت منتشر شد.");}
  }catch(err){toast(err.message||"انتشار استوری انجام نشد.");}
- finally{button.disabled=false;if(formButton)formButton.disabled=false;}
-});
+ finally{storyPublishing=false;button.disabled=false;button.removeAttribute("aria-busy");button.textContent="➜";}
+}
+$("#storyForm")?.addEventListener("submit",publishStory);
+$("#storyPublishButton")?.addEventListener("click",e=>{e.preventDefault();publishStory(e);});
 $("#themeToggle")?.addEventListener("click",()=>{state.theme=state.theme==="dark"?"light":"dark";document.documentElement.dataset.theme=state.theme;save()});
 document.querySelectorAll("[data-topic]").forEach(b=>b.onclick=()=>{$("#searchInput").value=b.dataset.topic;render();$("#searchInput").scrollIntoView({behavior:"smooth",block:"center"})});
 }
