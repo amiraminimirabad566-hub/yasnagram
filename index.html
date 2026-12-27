@@ -4,6 +4,11 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="theme-color" content="#087fbd">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
   <meta name="description" content="یسناگرام؛ جامعه‌ای برای ایده‌ها، لحظه‌ها و ارتباط‌های تازه">
   <title>یسناگرام</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -35,6 +40,7 @@
         <button class="ig-more" id="profileOpen" type="button" aria-label="حساب کاربری"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></svg></button>
       </div>
       <div class="ig-side-actions">
+        <button class="ig-quiet-button pwa-install-button" id="pwaInstallButton" type="button" hidden>نصب یسناگرام</button>
         <button class="ig-quiet-button" id="authOpen" type="button">ورود / ثبت‌نام</button>
         <button class="ig-quiet-button" id="adminOpen" type="button" hidden>مدیریت گزارش‌ها</button>
         <button class="ig-quiet-button" id="adminReelsOpen" type="button" hidden>بررسی و انتشار ریلزها</button>
@@ -196,5 +202,6 @@
   <script type="module" src="/social-ui.js?v=chat-calls-v2"></script>
   <script type="module" src="/reels-ui.js?v=advanced-suite-v1"></script>
   <script type="module" src="/advanced-ui.js?v=webrtc-live-v2"></script>
+  <script src="/pwa.js?v=pwa-v1" defer></script>
 </body>
 </html>

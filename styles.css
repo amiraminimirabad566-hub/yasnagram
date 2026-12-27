@@ -2928,3 +2928,8 @@ body.auth-pending,body.auth-gate{background:#fff!important;min-height:100dvh}
 .message-send-button:hover{transform:translateY(-1px);filter:brightness(1.06);box-shadow:0 5px 14px #315fe83b}
 .message-rail-button:focus-visible,.message-header-action:focus-visible,.message-composer-icon:focus-visible,.message-send-button:focus-visible{outline:3px solid #93c5fd;outline-offset:2px}
 @media(max-width:760px){.message-header-action{width:35px;height:35px}.message-composer-icon{width:34px;height:34px}}
+
+
+/* PWA install control */
+.pwa-install-button{display:flex;align-items:center;justify-content:center;gap:8px;border:1px solid var(--line);border-radius:10px;padding:10px 14px;background:var(--surface);color:var(--text);font-weight:700;}
+.pwa-install-button:hover{background:var(--soft);border-color:var(--primary);}
