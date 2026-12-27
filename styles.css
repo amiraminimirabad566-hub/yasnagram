@@ -2873,3 +2873,38 @@ body.auth-pending,body.auth-gate{background:#fff!important;min-height:100dvh}
 .sponsored-label{display:inline-flex;align-items:center;width:max-content;padding:4px 10px;border-radius:999px;background:#e8f1ff;color:#174a86;font-size:12px;font-weight:700;margin:10px 0 4px}
 .sponsored-title{font-size:17px;margin:6px 0;color:#142d4e}
 .sponsored-link{display:inline-flex;margin-top:8px;padding:8px 14px;border-radius:10px;background:#174a86;color:#fff;text-decoration:none;font-weight:700}
+
+/* Unified YasnaGram icon language — 24px canvas, rounded 1.8px strokes */
+.ui-icon,
+.ig-nav-item > span svg,
+.mobile-tab > span svg,
+.post-actions .icon-action svg,
+.message-rail-button svg {
+  width: 22px;
+  height: 22px;
+  display: block;
+  flex: 0 0 auto;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.ig-nav-item > span,
+.mobile-tab > span { display:grid; place-items:center; }
+.ig-search > .ui-icon { width:20px; height:20px; }
+.ig-more { display:grid; place-items:center; padding:0; color:var(--muted); }
+.ig-more .ui-icon { width:19px; height:19px; }
+.ig-quiet-button .ui-icon,
+.outline-button .ui-icon,
+.primary-button .ui-icon { width:18px; height:18px; vertical-align:middle; }
+.story-circle .ui-icon { width:26px; height:26px; }
+.add-circle .ui-icon { width:25px; height:25px; }
+.story-empty-plus .ui-icon { width:32px; height:32px; }
+.story-editor-mark .ui-icon { width:23px; height:23px; }
+.safety-mark { display:grid; place-items:center; }
+.safety-mark .ui-icon { width:22px; height:22px; }
+.ig-nav-item.active > span { color:var(--primary); }
+.ig-nav-item:hover > span, .mobile-tab:hover > span { color:var(--primary); }
+.ig-nav-item > span svg, .mobile-tab > span svg { transition:transform .18s ease, color .18s ease; }
+.ig-nav-item:hover > span svg { transform:translateY(-1px); }
