@@ -2953,6 +2953,8 @@ body.auth-pending,body.auth-gate{background:#fff!important;min-height:100dvh}
 }
 
 /* Reliable story publish tap target on mobile */
-.story-editor-share{pointer-events:auto!important;position:absolute;z-index:20;}
-.story-share-send{pointer-events:auto!important;position:relative;z-index:21;touch-action:manipulation;cursor:pointer;}
-.story-share-send:disabled{opacity:.65;}
+@media(max-width:700px){
+ .story-editor-share{pointer-events:auto!important;position:absolute;z-index:20;}
+ .story-share-send{pointer-events:auto!important;position:relative;z-index:21;touch-action:manipulation;cursor:pointer;}
+ .story-share-send:disabled{opacity:.65;}
+}
