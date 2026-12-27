@@ -1,12 +1,11 @@
 const CACHE_PREFIX = "yasnagram-pwa-";
-const CACHE_VERSION = "v2";
+const CACHE_VERSION = "v3";
 const CACHE_NAME = CACHE_PREFIX + CACHE_VERSION;
 const CORE_ASSETS = [
   "/",
   "/index.html",
   "/offline.html",
   "/manifest.webmanifest",
-  "/assets/yasna-mark.svg",
   "/icons/icon-192.png",
   "/icons/icon-512.png",
   "/icons/apple-touch-icon.png"
