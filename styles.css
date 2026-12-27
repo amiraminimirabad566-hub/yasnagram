@@ -2867,3 +2867,9 @@ body.auth-pending,body.auth-gate{background:#fff!important;min-height:100dvh}
 .account-delete-warning{margin:0;color:#9f3342;font-size:12px;line-height:1.9}
 .danger-button{min-height:44px;padding:9px 14px;border:0;border-radius:10px;background:#b83245;color:#fff;font-size:12px;font-weight:800;cursor:pointer}
 .danger-button:disabled{opacity:.6;cursor:wait}
+
+/* Clearly labeled sponsored placements */
+.sponsored-post{border:1px solid #d8e4f4;background:linear-gradient(180deg,#f8fbff,#fff)}
+.sponsored-label{display:inline-flex;align-items:center;width:max-content;padding:4px 10px;border-radius:999px;background:#e8f1ff;color:#174a86;font-size:12px;font-weight:700;margin:10px 0 4px}
+.sponsored-title{font-size:17px;margin:6px 0;color:#142d4e}
+.sponsored-link{display:inline-flex;margin-top:8px;padding:8px 14px;border-radius:10px;background:#174a86;color:#fff;text-decoration:none;font-weight:700}
