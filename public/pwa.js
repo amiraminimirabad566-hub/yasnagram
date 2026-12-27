@@ -1,6 +1,6 @@
 (() => {
-  const button = document.getElementById("pwaInstallButton");
-  if (!button) return;
+  const buttons = Array.from(document.querySelectorAll("#pwaInstallButton, #pwaInstallButtonMobile"));
+  if (!buttons.length) return;
 
   let installPrompt = null;
   const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent) && !window.MSStream;
@@ -13,35 +13,45 @@
     if (!node) return;
     node.textContent = message;
     node.classList.add("show");
-    window.setTimeout(() => node.classList.remove("show"), 3200);
+    window.setTimeout(() => node.classList.remove("show"), 4200);
   };
 
-  const updateButton = () => {
-    button.hidden = isInstalled();
+  const updateButtons = () => {
+    const standalone = isInstalled();
+    buttons.forEach(button => {
+      button.hidden = standalone;
+      button.textContent = standalone ? "یسناگرام نصب است" : (button.id === "pwaInstallButtonMobile" ? "نصب" : "نصب یسناگرام");
+      button.setAttribute("aria-label", standalone ? "یسناگرام نصب شده است" : "نصب یسناگرام");
+    });
   };
 
-  updateButton();
+  updateButtons();
 
   window.addEventListener("beforeinstallprompt", event => {
     event.preventDefault();
     installPrompt = event;
-    updateButton();
+    updateButtons();
   });
 
   window.addEventListener("appinstalled", () => {
     installPrompt = null;
-    updateButton();
-    toast("یسناگرام با موفقیت نصب شد.");
+    updateButtons();
+    toast("یسناگرام نصب شد. اگر آیکون روی صفحهٔ اصلی نیست، فهرست برنامه‌های گوشی را بررسی کن و یسناگرام را به صفحهٔ اصلی اضافه کن.");
   });
 
-  button.addEventListener("click", async () => {
+  buttons.forEach(button => button.addEventListener("click", async () => {
+    if (isInstalled()) {
+      toast("یسناگرام نصب شده است؛ برای نمایش آیکون، آن را از فهرست برنامه‌های گوشی به صفحهٔ اصلی اضافه کن.");
+      return;
+    }
+
     if (isIOS && !installPrompt) {
       toast("در Safari گزینهٔ Share و سپس Add to Home Screen را انتخاب کن.");
       return;
     }
 
     if (!installPrompt) {
-      toast("از منوی مرورگر گزینهٔ Install app یا Add to Home Screen را انتخاب کن.");
+      toast("برای نصب، منوی سه‌نقطهٔ Chrome را باز کن و «نصب برنامه» را بزن. اگر نصب شده ولی آیکون نیست، فهرست برنامه‌های گوشی را بررسی کن.");
       return;
     }
 
@@ -49,15 +59,15 @@
       installPrompt.prompt();
       const choice = await installPrompt.userChoice;
       if (choice?.outcome === "accepted") {
-        toast("درخواست نصب یسناگرام پذیرفته شد.");
+        toast("درخواست نصب پذیرفته شد؛ پس از نصب، آیکون یسناگرام را در فهرست برنامه‌ها هم می‌توانی پیدا کنی.");
       }
     } catch {
       toast("نصب خودکار در این مرورگر در دسترس نیست؛ از منوی مرورگر استفاده کن.");
     } finally {
       installPrompt = null;
-      updateButton();
+      updateButtons();
     }
-  });
+  }));
 
   window.addEventListener("online", () => toast("اتصال اینترنت برقرار شد."));
   window.addEventListener("offline", () => toast("آفلاین شدی؛ فقط پوستهٔ ذخیره‌شده در دسترس است."));
