@@ -2352,7 +2352,7 @@ body {
  .story-share-target:nth-child(2):before{content:"✳ ";color:#5fe28b}
  .story-share-send{width:46px;height:46px;flex:0 0 46px;box-shadow:0 4px 16px #0005}
  .story-editor-submit{display:none}
- .story-editor-dialog>.modal-close{position:fixed;right:12px;left:auto;top:12px;z-index:15;width:40px;height:40px;padding:0;pointer-events:auto}.story-editor-file{left:16px;right:auto;top:18px}
+ .story-editor-dialog>.modal-close{position:fixed;right:12px;left:auto;top:12px;z-index:15;width:40px;height:40px;padding:0;pointer-events:auto}.story-editor-file{display:none!important}.story-editor-quick-tools{left:14px;right:auto;top:18%;}
  .story-editor-dialog .close-button{width:40px;height:40px;border-radius:50%;background:#1119;border:1px solid #ffffff55;color:#fff}
 }
 \n
