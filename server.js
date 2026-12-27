@@ -14,7 +14,7 @@ const ROOT = path.dirname(fileURLToPath(import.meta.url));
 const pool = new Pool({ connectionString: process.env.DATABASE_URL, ssl: process.env.DATABASE_URL ? { rejectUnauthorized: false } : undefined, max: 10 });
 app.set("trust proxy", 1);
 app.disable("x-powered-by");
-app.use(express.json({ limit: "12mb" }));
+app.use(express.json({ limit: "100mb" }));
 // Allow the official Capacitor app origins to call the same API with secure cookies.
 app.use((req,res,next)=>{
   const origin=req.get("origin");
@@ -419,11 +419,11 @@ app.get("/api/posts",async(req,res,next)=>{try{
  }catch(e){next(e)}});app.post("/api/posts",requireUser,async(req,res,next)=>{const client=await pool.connect();try{
  if(!originOk(req))return jsonError(res,403,"درخواست نامعتبر است.");
  const body=String(req.body.body||"").trim(),incoming=Array.isArray(req.body.mediaItems)?req.body.mediaItems:(req.body.mediaBase64?[{mediaType:req.body.mediaType,mediaBase64:req.body.mediaBase64}]:[]);
- if(body.length>1200||(!body&&!incoming.length))return jsonError(res,400,"متن یا تصویر پست را وارد کن.");
- if(incoming.length>4)return jsonError(res,400,"در هر پست حداکثر ۴ عکس می‌توانی قرار بدهی.");
+ if(body.length>5000||(!body&&!incoming.length))return jsonError(res,400,"متن یا تصویر پست را وارد کن.");
+ if(incoming.length>10)return jsonError(res,400,"در هر پست حداکثر ۱۰ تصویر می‌توانی قرار بدهی.");
  const allowed=["image/jpeg","image/png","image/webp"],mediaItems=[];let totalBytes=0;
- for(const item of incoming){const type=String(item?.mediaType||""),encoded=String(item?.mediaBase64||"");if(!allowed.includes(type)||!encoded||!/^[A-Za-z0-9+/]+={0,2}$/.test(encoded))return jsonError(res,400,"فرمت یکی از عکس‌ها معتبر نیست.");const data=Buffer.from(encoded,"base64");totalBytes+=data.length;if(!data.length||data.length>2*1024*1024)return jsonError(res,413,"حجم هر عکس باید حداکثر ۲ مگابایت باشد.");mediaItems.push({type,data});}
- if(totalBytes>8*1024*1024)return jsonError(res,413,"مجموع حجم عکس‌ها نباید بیشتر از ۸ مگابایت باشد.");
+ for(const item of incoming){const type=String(item?.mediaType||""),encoded=String(item?.mediaBase64||"");if(!allowed.includes(type)||!encoded||!/^[A-Za-z0-9+/]+={0,2}$/.test(encoded))return jsonError(res,400,"فرمت یکی از عکس‌ها معتبر نیست.");const data=Buffer.from(encoded,"base64");totalBytes+=data.length;if(!data.length||data.length>8*1024*1024)return jsonError(res,413,"حجم هر تصویر باید حداکثر ۸ مگابایت باشد.");mediaItems.push({type,data});}
+ if(totalBytes>60*1024*1024)return jsonError(res,413,"مجموع حجم تصاویر این پست نباید بیشتر از ۶۰ مگابایت باشد.");
  const {rows}=await pool.query("SELECT count(*)::int total FROM posts WHERE user_id=$1 AND created_at>now()-interval '10 minutes'",[req.user.id]);if(rows[0].total>=5)return jsonError(res,429,"برای جلوگیری از هرزنامه کمی بعد دوباره تلاش کن.");
  const flagged=needsReview(body),id=crypto.randomUUID(),first=mediaItems[0]||null;await client.query("BEGIN");
  const {rows:post}=await client.query("INSERT INTO posts(id,user_id,body,status,media_type,media_data) VALUES($1,$2,$3,$4,$5,$6) RETURNING id,body,media_type,created_at",[id,req.user.id,body,flagged?"pending":"published",first?.type||null,first?.data||null]);
@@ -576,10 +576,10 @@ app.post("/api/stories",requireUser,async(req,res,next)=>{try{
  if(text.length>160||(!text&&!encoded))return jsonError(res,400,"متن یا تصویر استوری را وارد کن.");
  if(encoded&&(!["image/jpeg","image/png","image/webp","video/mp4","video/webm"].includes(mediaType)||!/^[A-Za-z0-9+/]+={0,2}$/.test(encoded)))return jsonError(res,400,"فرمت رسانه استوری معتبر نیست.");
  const media=encoded?Buffer.from(encoded,"base64"):null;
- if(media&&(!media.length||media.length>5*1024*1024))return jsonError(res,413,"رسانه استوری باید حداکثر ۵ مگابایت باشد.");
+ if(media&&(!media.length||media.length>50*1024*1024))return jsonError(res,413,"رسانه استوری باید حداکثر ۵۰ مگابایت باشد.");
  if(musicEncoded&&(!["audio/mpeg","audio/mp4","audio/ogg","audio/wav"].includes(musicType)||!/^[A-Za-z0-9+/]+={0,2}$/.test(musicEncoded)))return jsonError(res,400,"فرمت موسیقی معتبر نیست.");
  const music=musicEncoded?Buffer.from(musicEncoded,"base64"):null;
- if(music&&(!music.length||music.length>2*1024*1024))return jsonError(res,413,"فایل موسیقی باید حداکثر ۲ مگابایت باشد.");
+ if(music&&(!music.length||music.length>10*1024*1024))return jsonError(res,413,"فایل موسیقی باید حداکثر ۱۰ مگابایت باشد.");
  if(audience==="close_friends"){const friends=await pool.query("SELECT 1 FROM close_friends WHERE owner_id=$1 LIMIT 1",[req.user.id]);if(!friends.rowCount)return jsonError(res,400,"ابتدا دست‌کم یک دوست نزدیک اضافه کن.");}
  if(needsReview(text))return res.status(202).json({ok:true,status:"pending",message:"این متن برای بررسی نگه داشته شد."});
  const storyId=crypto.randomUUID();
