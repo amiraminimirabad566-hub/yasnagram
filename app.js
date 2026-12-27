@@ -440,7 +440,8 @@ async function openCloseFriendsManager(prefillUsername=""){
 }
 $("#addCloseFriend")?.addEventListener("click",async()=>{if(!state.user){toast("ابتدا وارد حساب شو.");return;}const username=$("#closeFriendUsername").value.trim();if(!username)return toast("نام کاربری را وارد کن.");try{const response=await fetch("/api/close-friends",{method:"POST",credentials:"same-origin",headers:{"content-type":"application/json"},body:JSON.stringify({username})});const data=await response.json();if(!response.ok)throw new Error(data.error||"افزودن انجام نشد.");$("#closeFriendUsername").value="";await refreshCloseFriends();toast("به فهرست دوستان نزدیک اضافه شد.");}catch(e){toast(e.message)}});
 async function fileBase64(file){return await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(String(reader.result).split(",")[1]||"");reader.onerror=reject;reader.readAsDataURL(file)});}
-$("#storyForm")?.addEventListener("submit",async e=>{
+$("#storyPublishButton")?.addEventListener("click",()=>$("#storyForm")?.requestSubmit());
+ $("#storyForm")?.addEventListener("submit",async e=>{
  e.preventDefault();const file=$("#storyMediaInput")?.files?.[0],music=$("#storyMusicInput")?.files?.[0],caption=$("#storyInput").value.trim(),overlayText=$("#storyOverlayInput").value.trim(),audience=$("#storyAudience").value;
  if(!caption&&!file&&!overlayText)return toast("متن یا رسانه استوری را وارد کن.");
  if(!state.user){toast("برای انتشار استوری ابتدا وارد حساب شو.");$("#authDialog").showModal();authView("login");return;}
