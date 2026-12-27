@@ -6,7 +6,14 @@ on:
     branches: [main]
     paths:
       - "package.json"
+      - "package-lock.json"
       - "capacitor.config.json"
+      - "index.html"
+      - "app.js"
+      - "styles.css"
+      - "server.js"
+      - "reels-ui.js"
+      - "public/**"
       - ".github/workflows/android-apk.yml"
 
 permissions:
@@ -29,7 +36,7 @@ jobs:
           distribution: temurin
           java-version: "21"
       - name: Install dependencies
-        run: npm install
+        run: npm ci
       - name: Build web assets
         run: npm run build
       - name: Add Android platform
