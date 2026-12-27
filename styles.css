@@ -2873,3 +2873,72 @@ body.auth-pending,body.auth-gate{background:#fff!important;min-height:100dvh}
 .sponsored-label{display:inline-flex;align-items:center;width:max-content;padding:4px 10px;border-radius:999px;background:#e8f1ff;color:#174a86;font-size:12px;font-weight:700;margin:10px 0 4px}
 .sponsored-title{font-size:17px;margin:6px 0;color:#142d4e}
 .sponsored-link{display:inline-flex;margin-top:8px;padding:8px 14px;border-radius:10px;background:#174a86;color:#fff;text-decoration:none;font-weight:700}
+
+
+/* Unified professional SVG iconography for the messenger */
+#messagesDialog .ui-icon{
+  display:block;
+  width:20px;
+  height:20px;
+  flex:0 0 20px;
+  pointer-events:none;
+}
+#messagesDialog .message-header-action{
+  width:40px;
+  height:40px;
+  border:1px solid #dce6f0;
+  background:#fff;
+  color:#2469a5;
+  box-shadow:0 2px 7px rgba(20,54,88,.06);
+  transition:background .18s,border-color .18s,transform .18s,box-shadow .18s;
+}
+#messagesDialog .message-header-action:hover{
+  background:#edf6ff;
+  border-color:#a9cbea;
+  box-shadow:0 4px 12px rgba(30,94,151,.12);
+  transform:translateY(-1px);
+}
+#messagesDialog .message-header-action:focus-visible,
+#messagesDialog .message-composer-icon:focus-visible,
+#messagesDialog .message-send-button:focus-visible{
+  outline:3px solid rgba(37,115,190,.25);
+  outline-offset:2px;
+}
+#messagesDialog .message-header-action svg{width:19px;height:19px}
+#messagesDialog .message-composer-icon{
+  width:38px;
+  height:38px;
+  border:1px solid transparent;
+  border-radius:12px;
+  color:#526b84;
+  transition:background .18s,color .18s,border-color .18s;
+}
+#messagesDialog .message-composer-icon svg{width:20px;height:20px}
+#messagesDialog .message-composer-icon:hover{
+  border-color:#dbe8f5;
+  background:#edf5fc;
+  color:#176ba8;
+}
+#messagesDialog .message-composer-icon.recording{
+  border-color:#fecaca;
+  background:#fff1f2;
+  color:#be123c;
+}
+#messagesDialog .message-send-button{
+  display:grid;
+  place-items:center;
+  min-width:42px;
+  width:42px;
+  height:42px;
+  padding:0;
+  border-radius:14px;
+  box-shadow:0 5px 13px rgba(49,95,232,.2);
+}
+#messagesDialog .message-send-button svg{width:19px;height:19px}
+#messagesDialog .message-send-button:after{content:none!important;display:none!important}
+#messagesDialog .message-attach .ui-icon{width:18px;height:18px}
+@media(max-width:760px){
+  #messagesDialog .message-header-action{width:36px;height:36px}
+  #messagesDialog .message-composer-icon{width:34px;height:36px;border-radius:10px}
+  #messagesDialog .message-send-button{width:38px;height:38px;min-width:38px}
+}
