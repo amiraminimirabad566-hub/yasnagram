@@ -451,7 +451,7 @@ app.put("/api/posts/:id/pin",requireUser,async(req,res,next)=>{const client=awai
 }catch(e){await client.query("ROLLBACK").catch(()=>{});next(e)}finally{client.release()}});
 app.patch("/api/posts/:id",requireUser,async(req,res,next)=>{try{
  if(!originOk(req))return jsonError(res,403,"درخواست نامعتبر است.");
- const body=String(req.body.body||"").trim();if(!validText(body,1200))return jsonError(res,400,"متن پست باید بین ۱ تا ۱۲۰۰ نویسه باشد.");
+ const body=String(req.body.body||"").trim();if(!validText(body,5000))return jsonError(res,400,"متن پست باید بین ۱ تا ۵۰۰۰ نویسه باشد.");
  const {rows}=await pool.query("UPDATE posts SET body=$1,status=$2,updated_at=now() WHERE id=$3 AND user_id=$4 AND status IN ('published','pending') RETURNING id,body,status,created_at",[body,needsReview(body)?"pending":"published",req.params.id,req.user.id]);
  if(!rows.length)return jsonError(res,404,"پست پیدا نشد یا اجازه ویرایش آن را نداری.");
  res.json({ok:true,post:rows[0]});
