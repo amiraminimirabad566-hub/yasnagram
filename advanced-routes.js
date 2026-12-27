@@ -82,10 +82,22 @@ export async function installAdvancedFeatures(app,pool,requireUser){
 
  app.post("/api/rooms",requireUser,async(req,res,next)=>{try{if(!originOk(req))return fail(res,403,"درخواست نامعتبر است.");const kind=["live","voice","call"].includes(req.body?.kind)?req.body.kind:"call";let invitee=null;if(kind!=="live"){const username=clean(req.body?.username,24).toLowerCase();const target=await pool.query("SELECT id FROM users WHERE lower(username)=$1 AND is_active=true",[username]);if(!target.rowCount||target.rows[0].id===req.user.id)return fail(res,404,"کاربر مقصد پیدا نشد.");invitee=target.rows[0].id;const blocked=await pool.query("SELECT 1 FROM blocks WHERE (blocker_id=$1 AND blocked_id=$2) OR (blocker_id=$2 AND blocked_id=$1)",[req.user.id,invitee]);if(blocked.rowCount)return fail(res,403,"امکان تماس با این حساب وجود ندارد.");const relation=await pool.query("SELECT 1 FROM follows WHERE follower_id=$1 AND followed_id=$2 AND status='accepted' UNION SELECT 1 FROM conversation_members a JOIN conversation_members b ON a.conversation_id=b.conversation_id WHERE a.user_id=$1 AND b.user_id=$2 LIMIT 1",[req.user.id,invitee]);if(!relation.rowCount)return fail(res,403,"برای تماس باید ارتباط دنبال‌کردن یا گفت‌وگوی قبلی داشته باشید.");}const id=uid();await pool.query("INSERT INTO yasna_rooms(id,host_id,invitee_id,kind) VALUES($1,$2,$3,$4)",[id,req.user.id,invitee,kind]);await pool.query("INSERT INTO yasna_room_members(room_id,user_id) VALUES($1,$2)",[id,req.user.id]);res.status(201).json({ok:true,id,kind,invitee_id:invitee});}catch(e){next(e)}});
  app.get("/api/rooms/ice-config",requireUser,async(req,res,next)=>{try{
-   const iceServers=[{urls:"stun:stun.l.google.com:19302"}],urls=String(process.env.TURN_URLS||"").split(",").map(x=>x.trim()).filter(x=>/^turns?:/i.test(x));
-   if(urls.length&&process.env.TURN_SHARED_SECRET){const expiry=Math.floor(Date.now()/1000)+3600,username=expiry+":"+req.user.id,credential=crypto.createHmac("sha1",process.env.TURN_SHARED_SECRET).update(username).digest("base64");iceServers.push({urls,username,credential});}
-   else if(urls.length&&process.env.TURN_USERNAME&&process.env.TURN_CREDENTIAL){iceServers.push({urls,username:process.env.TURN_USERNAME,credential:process.env.TURN_CREDENTIAL});}
-   res.json({iceServers,turnEnabled:iceServers.length>1,credentialMode:process.env.TURN_SHARED_SECRET?"ephemeral":process.env.TURN_USERNAME?"static":"none"});
+   const iceServers=[{urls:["stun:stun.cloudflare.com:3478","stun:stun.cloudflare.com:443"]}];
+   const keyId=String(process.env.TURN_KEY_ID||"").trim(),keyToken=String(process.env.TURN_KEY_API_TOKEN||"").trim();
+   if(keyId&&keyToken){
+    const response=await fetch("https://rtc.live.cloudflare.com/v1/turn/keys/"+encodeURIComponent(keyId)+"/credentials/generate-ice-servers",{
+     method:"POST",
+     headers:{"Authorization":"Bearer "+keyToken,"Content-Type":"application/json"},
+     body:JSON.stringify({ttl:86400})
+    });
+    if(!response.ok)throw new Error("Cloudflare TURN credential request failed ("+response.status+")");
+    const payload=await response.json();
+    if(!Array.isArray(payload.iceServers)||!payload.iceServers.some(server=>(Array.isArray(server.urls)?server.urls:[server.urls]).some(url=>/^turns?:/i.test(String(url||"")))))throw new Error("Cloudflare TURN returned an invalid ICE configuration");
+    res.set("Cache-Control","no-store");
+    return res.json({iceServers:payload.iceServers,turnEnabled:true,credentialMode:"cloudflare"});
+   }
+   res.set("Cache-Control","no-store");
+   res.json({iceServers,turnEnabled:false,credentialMode:"stun-only"});
   }catch(e){next(e)}});
   app.get("/api/rooms/invites",requireUser,async(req,res,next)=>{try{const r=await pool.query("SELECT r.id,r.kind,r.created_at,u.username FROM yasna_rooms r JOIN users u ON u.id=r.host_id WHERE r.invitee_id=$1 AND r.status='active' ORDER BY r.created_at DESC",[req.user.id]);res.json({invites:r.rows});}catch(e){next(e)}});
  app.get("/api/advanced/my-stories",requireUser,async(req,res,next)=>{try{const r=await pool.query("SELECT id,text,created_at FROM stories WHERE user_id=$1 AND expires_at>now() ORDER BY created_at DESC",[req.user.id]);res.json({stories:r.rows});}catch(e){next(e)}});
