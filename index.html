@@ -10,13 +10,13 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
   <link rel="icon" type="image/svg+xml" href="/assets/yasna-mark.svg">
-  <link rel="stylesheet" href="/styles.css?v=desktop-icons-only-v2">
+  <link rel="stylesheet" href="/styles.css?v=unified-icons-v1">
 </head>
 <body class="auth-pending">
   <div class="ig-layout" id="home">
     <aside class="ig-left">
       <a class="ig-brand" href="#home" aria-label="یسناگرام"><img class="ig-brand-logo" src="/assets/yasna-mark.svg" alt=""><span>یسناگرام</span></a>
-      <label class="ig-search"><span aria-hidden="true">⌕</span><input id="searchInput" type="search" placeholder="جست‌وجو" aria-label="جست‌وجو در یسناگرام"></label>
+      <label class="ig-search"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.8"/><path d="m16 16 5 5"/></svg><input id="searchInput" type="search" placeholder="جست‌وجو" aria-label="جست‌وجو در یسناگرام"></label>
       <nav class="ig-nav side-nav" aria-label="منوی اصلی">
         <button class="ig-nav-item active" data-filter="all" type="button" aria-label="خانه" title="خانه"><span><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3 10.8 12 3l9 7.8v9.1a1.1 1.1 0 0 1-1.1 1.1h-4.8v-6.2H8.9V21H4.1A1.1 1.1 0 0 1 3 19.9z"/></svg></span><b>خانه</b></button>
         <button class="ig-nav-item" data-open-social="explore" type="button" aria-label="کاوش" title="کاوش"><span><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M20.2 20.2 15.8 15.8M17 10.5a6.5 6.5 0 1 1-13 0 6.5 6.5 0 0 1 13 0Z"/></svg></span><b>کاوش</b></button>
@@ -32,13 +32,13 @@
       <div class="ig-account">
         <button class="ig-avatar account-avatar-button" id="headerAvatar" type="button" aria-label="مدیریت حساب‌ها" title="مدیریت حساب‌ها">ی</button>
         <span class="ig-account-text"><strong id="headerName">کاربر مهمان</strong><small>حساب یسناگرام</small></span>
-        <button class="ig-more" id="profileOpen" type="button" aria-label="حساب کاربری">•••</button>
+        <button class="ig-more" id="profileOpen" type="button" aria-label="حساب کاربری"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></svg></button>
       </div>
       <div class="ig-side-actions">
         <button class="ig-quiet-button" id="authOpen" type="button">ورود / ثبت‌نام</button>
         <button class="ig-quiet-button" id="adminOpen" type="button" hidden>مدیریت گزارش‌ها</button>
         <button class="ig-quiet-button" id="adminReelsOpen" type="button" hidden>بررسی و انتشار ریلزها</button>
-        <button class="ig-quiet-button" id="themeToggle" type="button">☼ حالت نمایش</button>
+        <button class="ig-quiet-button" id="themeToggle" type="button"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42M2 12h2m16 0h2M4.93 19.07l1.42-1.42m11.3-11.3 1.42-1.42"/></svg> حالت نمایش</button>
       </div>
     </aside>
 
@@ -54,7 +54,7 @@
       <section class="ig-stories">
         <div class="ig-section-title"><h2>استوری‌ها</h2><span class="ig-live">● تازه</span></div>
         <div class="stories-row" id="storiesRow">
-          <button class="story add-story" id="addStory" type="button"><span class="story-circle add-circle">＋</span><span>استوری تو</span></button>
+          <button class="story add-story" id="addStory" type="button"><span class="story-circle add-circle"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></span><span>استوری تو</span></button>
         </div>
       </section>
 
@@ -82,7 +82,7 @@
         <div class="ig-section-title"><h2>پیشنهادهایی برای تو</h2><button data-open-social="explore" type="button">همه</button></div>
         <div id="suggestionList" class="suggestion-list"><p class="muted">در حال پیدا کردن حساب‌های پیشنهادی…</p></div>
       </section>
-      <section class="ig-safety"><span>♡</span><div><strong>جامعه امن‌تر</strong><p>محتوای نامناسب را گزارش کن و اطلاعات خصوصی‌ات را محافظت کن.</p></div></section>
+      <section class="ig-safety"><span class="safety-mark"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1.1-1.1a5.5 5.5 0 0 0-7.8 7.8L12 21l7.8-7.5a5.5 5.5 0 0 0 1-8.9Z"/></svg></span><div><strong>جامعه امن‌تر</strong><p>محتوای نامناسب را گزارش کن و اطلاعات خصوصی‌ات را محافظت کن.</p></div></section>
       <p class="ig-footer">درباره · راهنما · حریم خصوصی · YASNAGRAM</p>
     </aside>
   </div>
@@ -95,7 +95,7 @@
     <form method="dialog" class="modal-close"><button aria-label="بستن" class="close-button">×</button></form>
     <div class="story-editor-shell">
       <div class="story-editor-preview" id="storyEditorPreview">
-        <div class="story-editor-empty" id="storyEditorEmpty"><span>＋</span><strong>لحظه‌ات را بساز</strong><small>عکس انتخاب کن یا یک متن زیبا بنویس</small></div>
+        <div class="story-editor-empty" id="storyEditorEmpty"><span class="story-empty-plus"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></span><strong>لحظه‌ات را بساز</strong><small>عکس انتخاب کن یا یک متن زیبا بنویس</small></div>
         <img id="storyEditorImage" alt="پیش‌نمایش استوری" hidden>
         <canvas id="storyDrawCanvas" hidden></canvas>
         <div class="story-editor-overlay-text" id="storyOverlayText"></div>
@@ -103,14 +103,14 @@
         <div class="story-editor-quick-tools" aria-label="ابزارهای استوری">
           <button type="button" class="story-quick-upload" id="storyQuickUpload" aria-label="انتخاب عکس یا ویدئو">‹</button>
           <button type="button" data-story-tool="music" aria-label="افزودن موسیقی">♫</button>
-          <button type="button" data-story-tool="filter" aria-label="افکت و فیلتر">✦</button>
+          <button type="button" data-story-tool="filter" aria-label="افکت و فیلتر"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m12 2 1.8 7.2L21 12l-7.2 2.8L12 22l-1.8-7.2L3 12l7.2-2.8Z"/></svg></button>
           <button type="button" data-story-tool="sticker" aria-label="افزودن استیکر">☻</button>
           <button type="button" data-story-tool="text" aria-label="افزودن متن">Aa</button>
           <span class="story-music-status" id="storyMusicStatus" hidden></span>
         </div>
       </div>
       <div class="story-editor-tools">
-        <div class="story-editor-heading"><span class="story-editor-mark">✦</span><div><h2>ساخت استوری</h2><p>لحظه‌ات را به سبک یسناگرام منتشر کن</p></div></div>
+        <div class="story-editor-heading"><span class="story-editor-mark"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m12 2 1.8 7.2L21 12l-7.2 2.8L12 22l-1.8-7.2L3 12l7.2-2.8Z"/></svg></span><div><h2>ساخت استوری</h2><p>لحظه‌ات را به سبک یسناگرام منتشر کن</p></div></div>
         <label class="story-editor-file">▧ انتخاب عکس یا ویدئو<input id="storyMediaInput" type="file" accept="image/jpeg,image/png,image/webp,video/mp4,video/webm"></label>
         <label class="story-editor-field">متن روی استوری<textarea id="storyOverlayInput" maxlength="160" placeholder="یک جمله کوتاه و قشنگ..."></textarea></label>
         <div class="story-tool-grid">
@@ -180,7 +180,7 @@
           <label>رمز عبور<input id="registerPassword" type="password" autocomplete="new-password" minlength="10" maxlength="128" required><small>حداقل ۱۰ نویسه</small></label>
           <button class="primary-button full" type="submit">ساخت حساب</button>
         </form>
-        <div id="authAccount" hidden><p class="account-name" id="authAccountName"></p><div id="authAccounts" class="auth-accounts"></div><button class="outline-button full" id="addAccountButton" type="button">＋ افزودن حساب کاربری</button><button class="outline-button full" id="logoutButton" type="button">خروج از این حساب</button><button class="outline-button full account-delete-toggle" id="showDeleteAccount" type="button">حذف دائمی این حساب</button><form id="deleteAccountForm" class="modal-form account-delete-form" hidden><p class="account-delete-warning">این کار برگشت‌پذیر نیست و پست‌ها، پیام‌ها و اطلاعات همین حساب را حذف می‌کند.</p><label>نام کاربری برای تأیید<input id="deleteAccountUsername" autocomplete="off" required></label><label>رمز عبور فعلی<input id="deleteAccountPassword" type="password" autocomplete="current-password"></label><button class="danger-button full" type="submit">تأیید و حذف دائمی حساب</button><button class="outline-button full" id="cancelDeleteAccount" type="button">انصراف</button></form></div>
+        <div id="authAccount" hidden><p class="account-name" id="authAccountName"></p><div id="authAccounts" class="auth-accounts"></div><button class="outline-button full" id="addAccountButton" type="button"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg> افزودن حساب کاربری</button><button class="outline-button full" id="logoutButton" type="button">خروج از این حساب</button><button class="outline-button full account-delete-toggle" id="showDeleteAccount" type="button">حذف دائمی این حساب</button><form id="deleteAccountForm" class="modal-form account-delete-form" hidden><p class="account-delete-warning">این کار برگشت‌پذیر نیست و پست‌ها، پیام‌ها و اطلاعات همین حساب را حذف می‌کند.</p><label>نام کاربری برای تأیید<input id="deleteAccountUsername" autocomplete="off" required></label><label>رمز عبور فعلی<input id="deleteAccountPassword" type="password" autocomplete="current-password"></label><button class="danger-button full" type="submit">تأیید و حذف دائمی حساب</button><button class="outline-button full" id="cancelDeleteAccount" type="button">انصراف</button></form></div>
       </section>
     </div>
   </dialog>
@@ -192,7 +192,7 @@
     <button type="button" class="mobile-tab" data-open-social="explore" aria-label="جست‌وجو و کاوش"><span><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M20.2 20.2 15.8 15.8M17 10.5a6.5 6.5 0 1 1-13 0 6.5 6.5 0 0 1 13 0Z"/></svg></span><small>کاوش</small></button>
     <button type="button" class="mobile-tab" id="mobileProfile" aria-label="پروفایل"><span><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M20 21a8 8 0 0 0-16 0M12 12a4.2 4.2 0 1 0 0-8.4 4.2 4.2 0 0 0 0 8.4Z"/></svg></span><small>پروفایل</small></button>
   </footer>
-  <script type="module" src="/app.js?v=advanced-suite-v1"></script>
+  <script type="module" src="/app.js?v=unified-icons-v1"></script>
   <script type="module" src="/social-ui.js?v=voice-messages-v1"></script>
   <script type="module" src="/reels-ui.js?v=advanced-suite-v1"></script>
   <script type="module" src="/advanced-ui.js?v=advanced-suite-v1"></script>
