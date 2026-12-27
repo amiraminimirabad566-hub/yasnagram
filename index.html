@@ -40,7 +40,7 @@
         <button class="ig-more" id="profileOpen" type="button" aria-label="حساب کاربری"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></svg></button>
       </div>
       <div class="ig-side-actions">
-        <button class="ig-quiet-button pwa-install-button" id="pwaInstallButton" type="button" hidden>نصب یسناگرام</button>
+        
         <button class="ig-quiet-button" id="authOpen" type="button">ورود / ثبت‌نام</button>
         <button class="ig-quiet-button" id="adminOpen" type="button" hidden>مدیریت گزارش‌ها</button>
         <button class="ig-quiet-button" id="adminReelsOpen" type="button" hidden>بررسی و انتشار ریلزها</button>
@@ -67,8 +67,8 @@
       <section class="composer" id="composer">
         <div class="composer-top"><span class="mini-avatar composer-avatar" id="composerAvatar">ی</span><div><strong id="composerName">کاربر مهمان</strong><span>چه چیزی دوست داری به اشتراک بذاری؟</span></div></div>
         <form id="postForm">
-          <textarea id="postInput" maxlength="1200" placeholder="یک فکر خوب، یک اتفاق قشنگ یا یک ایده تازه بنویس..."></textarea>
-          <div class="post-media-tools"><label class="media-pick" for="postMediaInput">▧ افزودن عکس<input id="postMediaInput" type="file" accept="image/jpeg,image/png,image/webp" multiple></label><span id="mediaFileName">تا ۴ عکس · هر عکس حداکثر ۲ مگابایت</span></div>
+          <textarea id="postInput" maxlength="5000" placeholder="یک فکر خوب، یک اتفاق قشنگ یا یک ایده تازه بنویس..."></textarea>
+          <div class="post-media-tools"><label class="media-pick" for="postMediaInput">▧ افزودن عکس<input id="postMediaInput" type="file" accept="image/jpeg,image/png,image/webp" multiple></label><span id="mediaFileName">تا ۱۰ تصویر · هر تصویر حداکثر ۸ مگابایت</span></div>
           <div class="composer-bottom"><span id="charCount">۰ / ۱۲۰۰</span><button class="primary-button" type="submit">انتشار پست <span>↗</span></button></div>
         </form>
       </section>
@@ -135,7 +135,7 @@
         <div class="story-editor-share">
           <button type="button" class="story-share-target" data-story-audience="public">◉ استوری تو</button>
           <button type="button" class="story-share-target" data-story-audience="close_friends">✳ دوستان نزدیک</button>
-          <button type="submit" class="story-share-send" id="storyPublishButton" aria-label="انتشار استوری">➜</button>
+          <button type="button" class="story-share-send" id="storyPublishButton" aria-label="انتشار استوری">➜</button>
         </div>
         
       </form>
