@@ -2873,3 +2873,18 @@ body.auth-pending,body.auth-gate{background:#fff!important;min-height:100dvh}
 .sponsored-label{display:inline-flex;align-items:center;width:max-content;padding:4px 10px;border-radius:999px;background:#e8f1ff;color:#174a86;font-size:12px;font-weight:700;margin:10px 0 4px}
 .sponsored-title{font-size:17px;margin:6px 0;color:#142d4e}
 .sponsored-link{display:inline-flex;margin-top:8px;padding:8px 14px;border-radius:10px;background:#174a86;color:#fff;text-decoration:none;font-weight:700}
+
+
+/* Consistent vector icon system for the private messaging interface */
+#messagesDialog .message-header-action{width:38px;height:38px;border-radius:12px;background:#f7faff;border-color:#dce7f5;color:#2563eb;transition:background .18s ease,border-color .18s ease,transform .18s ease}
+#messagesDialog .message-header-action:hover{background:#eaf3ff;border-color:#a9c9f4;transform:translateY(-1px)}
+#messagesDialog .message-header-action svg,#messagesDialog .message-composer-icon svg,#messagesDialog .message-attach svg,#messagesDialog .message-send-button svg{display:block;width:19px;height:19px;flex:0 0 auto}
+#messagesDialog .message-composer-icon{display:inline-grid;place-items:center;width:38px;height:38px;border:1px solid #dce7f5;border-radius:12px;background:#fff;color:#48617e;cursor:pointer;transition:background .18s ease,border-color .18s ease,color .18s ease,transform .18s ease}
+#messagesDialog .message-composer-icon:hover{background:#eff6ff;border-color:#b9d2f3;color:#1d5fb8;transform:translateY(-1px)}
+#messagesDialog .message-composer-icon.recording{background:#fff1f2;border-color:#fecdd3;color:#be123c}
+#messagesDialog .message-attach{display:inline-grid;place-items:center;width:38px;height:38px;padding:0;border-radius:12px;background:#fff;color:#48617e;border-color:#dce7f5}
+#messagesDialog .message-attach:hover{background:#eff6ff;border-color:#b9d2f3;color:#1d5fb8}
+#messagesDialog .message-send-button{display:inline-grid;place-items:center;min-width:42px;width:42px;height:42px;padding:0;border-radius:13px;background:linear-gradient(135deg,#3478f6,#4f46e5);box-shadow:0 5px 14px #315fe52b}
+#messagesDialog .message-send-button:hover{filter:brightness(1.05);transform:translateY(-1px)}
+#messagesDialog .message-send-button svg{width:20px;height:20px;color:#fff}
+#messagesDialog .message-composer-tools{align-items:center}
