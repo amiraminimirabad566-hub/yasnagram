@@ -2933,3 +2933,21 @@ body.auth-pending,body.auth-gate{background:#fff!important;min-height:100dvh}
 /* PWA install control */
 .pwa-install-button{display:flex;align-items:center;justify-content:center;gap:8px;border:1px solid var(--line);border-radius:10px;padding:10px 14px;background:var(--surface);color:var(--text);font-weight:700;}
 .pwa-install-button:hover{background:var(--soft);border-color:var(--primary);}
+
+
+/* Mobile PWA install shortcut */
+@media (max-width: 760px) {
+  .ig-mobile-actions .pwa-mobile-install {
+    display: inline-flex;
+    width: auto;
+    min-width: 54px;
+    height: 34px;
+    padding: 0 10px;
+    border: 1px solid var(--primary);
+    border-radius: 9px;
+    background: var(--surface);
+    color: var(--primary);
+    font: 800 11px/1 "Vazirmatn", Tahoma, sans-serif;
+    white-space: nowrap;
+  }
+}
