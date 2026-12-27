@@ -230,7 +230,7 @@
       await loadMessages(activeConversation,threadTitle.textContent);await loadConversations();toast("پیام صوتی ارسال شد.");
     }catch(err){toast(err.message||"ارسال پیام صوتی ناموفق بود.");if(sendVoice){sendVoice.disabled=false;sendVoice.textContent="تلاش دوباره برای ارسال";}}
   }
-  micButton.addEventListener("click",async()=>{
+  micButton.onclick=async event=>{event.preventDefault();toast("در حال آماده‌سازی ضبط پیام صوتی…");
     if(voiceRecorder?.state==="recording"){voiceRecorder.stop();return;}
     if(voiceBlob){toast("ابتدا پیام صوتی آماده را ارسال یا لغو کن.");return;}
     if(!activeConversation){toast("ابتدا یک گفت‌وگو انتخاب کن.");return;}
@@ -254,7 +254,7 @@
       voiceRecorder.start(250);micButton.disabled=false;micButton.textContent="■";micButton.classList.add("recording");toast("ضبط شروع شد؛ برای پایان دوباره روی میکروفون بزن.");
       voiceTimer=setTimeout(()=>{if(voiceRecorder?.state==="recording"){voiceRecorder.stop();toast("ضبط پس از ۶۰ ثانیه متوقف شد.");}},60000);
     }catch(err){voiceStream?.getTracks().forEach(t=>t.stop());voiceStream=null;voiceRecorder=null;micButton.disabled=false;micButton.textContent="♩";toast(err.name==="NotAllowedError"?"اجازه استفاده از میکروفون داده نشد.":"دسترسی به میکروفون ممکن نیست.");}
-  });
+  };
   messageFile.addEventListener("change",()=>{
     if(imagePreviewUrl)URL.revokeObjectURL(imagePreviewUrl);imagePreviewUrl=null;imagePreview.replaceChildren();const file=messageFile.files?.[0];if(!file){imagePreview.hidden=true;return;}
     if(!["image/jpeg","image/png","image/webp"].includes(file.type)||file.size>5*1024*1024){messageFile.value="";imagePreview.hidden=true;toast("تصویر باید JPG، PNG یا WebP و حداکثر ۵ مگابایت باشد.");return;}
