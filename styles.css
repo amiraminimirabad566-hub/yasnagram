@@ -2908,3 +2908,23 @@ body.auth-pending,body.auth-gate{background:#fff!important;min-height:100dvh}
 .ig-nav-item:hover > span, .mobile-tab:hover > span { color:var(--primary); }
 .ig-nav-item > span svg, .mobile-tab > span svg { transition:transform .18s ease, color .18s ease; }
 .ig-nav-item:hover > span svg { transform:translateY(-1px); }
+
+
+/* Refined, consistent SVG icon system for private messaging */
+.message-icon-rail{align-items:center}
+.message-rail-button{display:grid;place-items:center;width:44px;height:44px;border:1px solid transparent;border-radius:14px;background:transparent;color:var(--muted,#64748b);transition:background .18s ease,color .18s ease,border-color .18s ease,transform .18s ease}
+.message-rail-button svg{display:block;width:22px;height:22px}
+.message-rail-button:hover{background:#eff6ff;color:#2563eb;border-color:#dbeafe;transform:translateY(-1px)}
+.message-rail-button.active{background:linear-gradient(145deg,#eaf2ff,#f4f0ff);color:#315fe8;border-color:#c7d7ff;box-shadow:0 4px 12px #315fe81a}
+.message-header-action{width:39px;height:39px;border:1px solid #e2e8f0;background:linear-gradient(145deg,#fff,#f6f8fc);color:#536b8e;box-shadow:0 2px 7px #0f172a0b;transition:all .18s ease}
+.message-header-action svg{width:19px;height:19px;display:block}
+.message-header-action:hover{transform:translateY(-2px);background:#edf4ff;border-color:#b9d0ff;color:#2459d6;box-shadow:0 5px 13px #2563eb1c}
+.message-composer-icon{width:38px;height:38px;border:1px solid transparent;border-radius:12px;color:#64748b;transition:all .18s ease}
+.message-composer-icon svg{width:20px;height:20px;display:block}
+.message-composer-icon:hover{transform:translateY(-2px);border-color:#dbeafe;background:#eff6ff;color:#2459d6}
+.message-send-button{display:grid;place-items:center}
+.message-send-button:after{content:none!important}
+.message-send-button svg{width:19px;height:19px;display:block}
+.message-send-button:hover{transform:translateY(-1px);filter:brightness(1.06);box-shadow:0 5px 14px #315fe83b}
+.message-rail-button:focus-visible,.message-header-action:focus-visible,.message-composer-icon:focus-visible,.message-send-button:focus-visible{outline:3px solid #93c5fd;outline-offset:2px}
+@media(max-width:760px){.message-header-action{width:35px;height:35px}.message-composer-icon{width:34px;height:34px}}
