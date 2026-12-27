@@ -2,6 +2,22 @@
   "use strict";
   const $ = (s, root=document) => root.querySelector(s);
   const el = (tag, cls, text) => { const n=document.createElement(tag); if(cls)n.className=cls; if(text!==undefined)n.textContent=text; return n; };
+  function messageIcon(name){
+    const paths={
+      phone:'<path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.4 19.4 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1 1 .4 2 .7 2.9a2 2 0 0 1-.5 2.1L8 9.9a16 16 0 0 0 6 6l1.2-1.3a2 2 0 0 1 2.1-.5c.9.3 1.9.6 2.9.7a2 2 0 0 1 1.8 2.1Z"/>',
+      video:'<rect x="3" y="6" width="13" height="12" rx="2"/><path d="m16 10 5-3v10l-5-3z"/>',
+      image:'<rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15-5-5L5 21"/>',
+      gallery:'<rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15-5-5L5 21"/>',
+      sticker:'<circle cx="12" cy="12" r="9"/><path d="M8 14s1.5 2 4 2 4-2 4-2M9 9h.01M15 9h.01"/>',
+      mic:'<rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10v2a7 7 0 0 0 14 0v-2M12 19v3M8 22h8"/>',
+      send:'<path d="m22 2-7 20-4-9-9-4Z"/><path d="M22 2 11 13"/>'
+    };
+    const svg=document.createElementNS("http://www.w3.org/2000/svg","svg");
+    svg.setAttribute("viewBox","0 0 24 24");svg.setAttribute("width","20");svg.setAttribute("height","20");
+    svg.setAttribute("fill","none");svg.setAttribute("stroke","currentColor");svg.setAttribute("stroke-width","1.8");
+    svg.setAttribute("stroke-linecap","round");svg.setAttribute("stroke-linejoin","round");svg.setAttribute("aria-hidden","true");
+    svg.innerHTML=paths[name]||"";return svg;
+  }
   function appendExploreTokens(target,value){
  const source=String(value||""),pattern=/(#[\p{L}\p{N}_]{2,40}|@[a-zA-Z0-9_]{3,24})/gu;
  let cursor=0,match;
@@ -55,14 +71,14 @@
   const inboxTools=el("div","inbox-tools"),threadSearch=el("input","thread-search");threadSearch.placeholder="جست‌وجوی گفت‌وگو...";threadSearch.setAttribute("aria-label","جست‌وجوی گفت‌وگوها");
   const unreadOnlyButton=el("button","message-tool","خوانده‌نشده‌ها");unreadOnlyButton.type="button";unreadOnlyButton.setAttribute("aria-pressed","false");
   inboxTools.append(threadSearch,unreadOnlyButton);
-  const threadHeading=el("div","message-thread-heading"),threadAvatar=el("span","message-header-avatar","ی"),threadHeadCopy=el("div","message-header-copy"),threadTitle=el("strong","","یک گفت‌وگو انتخاب کن"),threadSubtitle=el("small","muted","پیام‌های خصوصی و گروهی"),threadHeadActions=el("div","message-header-actions"),voiceCall=el("button","message-header-action","☎"),videoCall=el("button","message-header-action","▣");voiceCall.type=videoCall.type="button";voiceCall.setAttribute("aria-label","تماس صوتی");videoCall.setAttribute("aria-label","تماس تصویری");voiceCall.onclick=()=>window.openYasnaCalls?.();videoCall.onclick=()=>window.openYasnaCalls?.();threadHeadCopy.append(threadTitle,threadSubtitle);threadHeadActions.append(voiceCall,videoCall);threadHeading.append(threadAvatar,threadHeadCopy,threadHeadActions);
+  const threadHeading=el("div","message-thread-heading"),threadAvatar=el("span","message-header-avatar","ی"),threadHeadCopy=el("div","message-header-copy"),threadTitle=el("strong","","یک گفت‌وگو انتخاب کن"),threadSubtitle=el("small","muted","پیام‌های خصوصی و گروهی"),threadHeadActions=el("div","message-header-actions"),voiceCall=el("button","message-header-action"),videoCall=el("button","message-header-action");voiceCall.type=videoCall.type="button";voiceCall.setAttribute("aria-label","تماس صوتی");videoCall.setAttribute("aria-label","تماس تصویری");voiceCall.title="تماس صوتی";videoCall.title="تماس تصویری";voiceCall.append(messageIcon("phone"));videoCall.append(messageIcon("video"));voiceCall.onclick=()=>window.openYasnaCalls?.();videoCall.onclick=()=>window.openYasnaCalls?.();threadHeadCopy.append(threadTitle,threadSubtitle);threadHeadActions.append(voiceCall,videoCall);threadHeading.append(threadAvatar,threadHeadCopy,threadHeadActions);
   const messageList=el("div","message-list"),sendForm=el("form","message-send"),messageInput=el("input","message-composer-input");messageInput.placeholder="پیامت را بنویس...";messageInput.maxLength=4000;messageInput.autocomplete="off";
   const composerTools=el("div","message-composer-tools"),emojiTools=el("div","message-emoji-tools"),composerQuickTools=el("div","message-quick-tools");
   ["😊","❤️","😂","👍","🎉","🙏"].forEach(emoji=>{const b=el("button","message-tool message-emoji",emoji);b.type="button";b.setAttribute("aria-label","افزودن "+emoji);b.onclick=()=>{messageInput.value+=emoji;messageInput.focus();};emojiTools.append(b);});
   const messageFile=el("input","message-image-input");messageFile.type="file";messageFile.accept="image/jpeg,image/png,image/webp";messageFile.setAttribute("aria-label","افزودن تصویر به پیام");
-  const attach=el("label","message-attach","▧");attach.title="افزودن عکس";attach.setAttribute("aria-label","افزودن عکس");attach.append(messageFile);
-  const galleryButton=el("button","message-composer-icon","▣"),stickerButton=el("button","message-composer-icon","☺"),micButton=el("button","message-composer-icon","♩");galleryButton.type=stickerButton.type=micButton.type="button";galleryButton.title="گالری";stickerButton.title="استیکر و ایموجی";micButton.title="ضبط پیام صوتی";micButton.setAttribute("aria-label","شروع یا توقف ضبط پیام صوتی");galleryButton.onclick=()=>messageFile.click();stickerButton.onclick=()=>{let panel=sendForm.querySelector(".message-sticker-panel");if(panel){panel.remove();return;}panel=el("div","message-sticker-panel");["😀","🥰","😂","✨","❤️","🔥","👏","🎉","👍","🙏","🌹","💙"].forEach(value=>{const b=el("button","message-sticker",value);b.type="button";b.onclick=()=>{messageInput.value+=value;messageInput.focus();panel.remove();};panel.append(b);});sendForm.insertBefore(panel,composerTools);};composerQuickTools.append(micButton,galleryButton,stickerButton);
-  const send=el("button","primary-button message-send-button","ارسال");send.type="submit";composerTools.append(emojiTools,composerQuickTools,send);
+  const attach=el("label","message-attach");attach.title="افزودن عکس";attach.setAttribute("aria-label","افزودن عکس");attach.append(messageIcon("image"),messageFile);
+  const galleryButton=el("button","message-composer-icon"),stickerButton=el("button","message-composer-icon"),micButton=el("button","message-composer-icon");galleryButton.type=stickerButton.type=micButton.type="button";galleryButton.title="گالری";galleryButton.setAttribute("aria-label","گالری");galleryButton.append(messageIcon("gallery"));stickerButton.title="استیکر و ایموجی";stickerButton.setAttribute("aria-label","استیکر و ایموجی");stickerButton.append(messageIcon("sticker"));micButton.title="ضبط پیام صوتی";micButton.setAttribute("aria-label","شروع یا توقف ضبط پیام صوتی");micButton.append(messageIcon("mic"));galleryButton.onclick=()=>messageFile.click();stickerButton.onclick=()=>{let panel=sendForm.querySelector(".message-sticker-panel");if(panel){panel.remove();return;}panel=el("div","message-sticker-panel");["😀","🥰","😂","✨","❤️","🔥","👏","🎉","👍","🙏","🌹","💙"].forEach(value=>{const b=el("button","message-sticker",value);b.type="button";b.onclick=()=>{messageInput.value+=value;messageInput.focus();panel.remove();};panel.append(b);});sendForm.insertBefore(panel,composerTools);};composerQuickTools.append(micButton,galleryButton,stickerButton);
+  const send=el("button","primary-button message-send-button");send.type="submit";send.title="ارسال پیام";send.setAttribute("aria-label","ارسال پیام");send.append(messageIcon("send"));composerTools.append(emojiTools,composerQuickTools,send);
   const replyBanner=el("div","message-reply-banner");replyBanner.hidden=true;
   const cancelReply=el("button","message-tool","لغو");cancelReply.type="button";cancelReply.onclick=()=>{delete messageInput.dataset.replyTo;replyBanner.hidden=true;messageInput.placeholder="پیامت را بنویس...";};
   const replyLabel=el("span","","در حال پاسخ به پیام");replyBanner.append(replyLabel,cancelReply);
