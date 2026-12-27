@@ -216,15 +216,27 @@
     try{
       const data=await new Promise((resolve,reject)=>{
         const xhr=new XMLHttpRequest();activeUpload=xhr;
-        xhr.open("POST","/api/reels",true);xhr.withCredentials=true;xhr.timeout=5*60*1000;
+        xhr.open("POST","/api/reels",true);xhr.withCredentials=true;xhr.timeout=10*60*1000;
+        const uploadStartedAt=performance.now();
         xhr.setRequestHeader("Content-Type","application/octet-stream");
         xhr.setRequestHeader("X-Reel-Mime",file.type);
         xhr.setRequestHeader("X-Reel-Caption",encodeURIComponent(caption));
         if(activeRemixSource)xhr.setRequestHeader("X-Reel-Remix-Source",activeRemixSource);
         xhr.upload.addEventListener("progress",event=>{
-          if(event.lengthComputable){const percent=Math.round(event.loaded/event.total*100);uploadProgress.value=percent;uploadStatus.textContent="در حال ارسال ویدئو: "+percent+"٪";}
-          else uploadStatus.textContent="در حال ارسال ویدئو...";
+          if(event.lengthComputable){
+            const percent=Math.round(event.loaded/event.total*100);
+            const elapsed=Math.max(.25,(performance.now()-uploadStartedAt)/1000);
+            const speed=event.loaded/elapsed;
+            const remaining=speed>0?(event.total-event.loaded)/speed:0;
+            const mbps=(speed/1024/1024).toFixed(2);
+            const eta=remaining>=60?Math.ceil(remaining/60)+" دقیقه":Math.ceil(remaining)+" ثانیه";
+            uploadProgress.value=percent;
+            uploadStatus.textContent=percent<100
+              ? "ارسال ویدئو: "+percent+"٪ · سرعت "+mbps+" مگابایت/ثانیه · زمان باقی‌مانده حدود "+eta
+              : "ارسال فایل تمام شد؛ در حال ذخیره‌سازی روی سرور...";
+          } else uploadStatus.textContent="در حال ارسال ویدئو...";
         });
+        xhr.upload.addEventListener("load",()=>{uploadProgress.value=100;uploadStatus.textContent="ارسال فایل تمام شد؛ سرور در حال ذخیره‌سازی و ثبت ریلز است...";});
         xhr.addEventListener("load",()=>{
           let result={};try{result=JSON.parse(xhr.responseText||"{}")}catch{}
           if(xhr.status>=200&&xhr.status<300)resolve(result);
